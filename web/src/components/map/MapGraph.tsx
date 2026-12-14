@@ -19,6 +19,7 @@ import { useEffect, useMemo } from "react";
 import { cx } from "@/components/ui";
 import { markInfo, markOf, type MapEdge, type MapItem, type MapLayer, type Mark, type Overlay } from "@/lib/map";
 import { useTheme } from "@/lib/theme";
+import { tr } from "@/lib/tr";
 
 // De kaart: Proxmox-hosts zijn vakken met hun VM's en lokale storage
 // (fysiek) of hun bridges (netwerk). De fysieke laag staat in een vast
@@ -97,7 +98,7 @@ function Card({ data }: NodeProps<CardNode>) {
         {it.self && (
           <span
             className="ml-auto shrink-0 rounded bg-brand-600 px-1 text-[10px] font-semibold text-white"
-            title="Hier draait ClusterForge"
+            title={tr("c.map.mapgraph.hier_draait_clusterforge")}
           >
             CF
           </span>

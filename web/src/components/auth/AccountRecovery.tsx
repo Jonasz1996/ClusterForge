@@ -7,6 +7,7 @@ import { Alert, Button, Input, Label } from "@/components/ui";
 import { api, ApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { meQueryKey } from "@/lib/auth";
+import { tr } from "@/lib/tr";
 
 type RecoveryHelp = components["schemas"]["RecoveryHelp"];
 
@@ -28,8 +29,8 @@ export function RecoveryForm({ initial, onBack }: { initial: string; onBack: () 
     try {
       setHelp(unwrap(await api.POST("/auth/recovery", { body: { username: username.trim() } })));
     } catch (err) {
-      if (err instanceof ApiError && err.status === 429) setError("Te veel aanvragen. Probeer het over een minuut opnieuw.");
-      else setError(err instanceof Error ? err.message : "Er ging iets mis.");
+      if (err instanceof ApiError && err.status === 429) setError(tr("c.auth.accountrecovery.te_veel_aanvragen_probeer_het"));
+      else setError(err instanceof Error ? err.message : tr("common.er_ging_iets_mis"));
     } finally {
       setBusy(false);
     }
@@ -37,16 +38,14 @@ export function RecoveryForm({ initial, onBack }: { initial: string; onBack: () 
 
   return (
     <div className={box}>
-      <h2 className="text-base font-semibold">Wachtwoord vergeten of kan niet inloggen?</h2>
+      <h2 className="text-base font-semibold">{tr("c.auth.accountrecovery.wachtwoord_vergeten_of_kan_niet")}</h2>
       {error && <Alert>{error}</Alert>}
       {!help ? (
         <form onSubmit={onSubmit} className="space-y-4">
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Vul je login in. Je krijgt een herstelcode die je aan je systeembeheerder geeft; die maakt er een tijdelijk wachtwoord
-            mee.
-          </p>
+            {tr("c.auth.accountrecovery.vul_je_login_in_je")}</p>
           <div>
-            <Label htmlFor="recover-username">Gebruikersnaam of e-mailadres</Label>
+            <Label htmlFor="recover-username">{tr("c.auth.accountrecovery.gebruikersnaam_of_e_mailadres")}</Label>
             <Input
               id="recover-username"
               autoComplete="username"
@@ -58,23 +57,20 @@ export function RecoveryForm({ initial, onBack }: { initial: string; onBack: () 
             />
           </div>
           <Button type="submit" disabled={busy} className="w-full">
-            {busy ? "Bezig…" : "Herstelcode aanvragen"}
+            {busy ? tr("common.bezig_3") : tr("c.auth.accountrecovery.herstelcode_aanvragen")}
           </Button>
         </form>
       ) : (
         <div className="space-y-4 text-sm">
           <Alert kind="success">
-            Je aanvraag is ontvangen. Als er een account bij deze login hoort, kan je beheerder het met deze code herstellen.
-          </Alert>
+            {tr("c.auth.accountrecovery.je_aanvraag_is_ontvangen_als")}</Alert>
           <div className="space-y-1">
-            <p className="font-medium">Je herstelcode</p>
+            <p className="font-medium">{tr("c.auth.accountrecovery.je_herstelcode")}</p>
             <CommandLine text={help.code} large />
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Geldig tot {new Date(help.expires_at).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" })}, één keer
-              te gebruiken.
-            </p>
+              {tr("c.auth.accountrecovery.geldig_tot")}{" "}{new Date(help.expires_at).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" })}{tr("c.auth.accountrecovery.een_keer_te_gebruiken")}</p>
           </div>
-          <p className="font-medium">Geef deze code aan je systeembeheerder en vraag dit uit te voeren:</p>
+          <p className="font-medium">{tr("c.auth.accountrecovery.geef_deze_code_aan_je")}</p>
           {help.commands.map((c) => (
             <div key={c.command} className="space-y-1">
               <p className="text-xs text-slate-500 dark:text-slate-400">{c.label}</p>
@@ -82,14 +78,11 @@ export function RecoveryForm({ initial, onBack }: { initial: string; onBack: () 
             </div>
           ))}
           <p className="text-slate-600 dark:text-slate-400">
-            Je beheerder krijgt dan een tijdelijk wachtwoord voor je. Het werkt één keer en verloopt na {help.ttl_minutes} minuten.
-            Daarna stel je meteen een nieuw wachtwoord en een nieuwe tweestapsverificatie in.
-          </p>
+            {tr("c.auth.accountrecovery.je_beheerder_krijgt_dan_een", { ttl_minutes: help.ttl_minutes })}</p>
         </div>
       )}
       <Button type="button" variant="ghost" className="w-full" onClick={onBack}>
-        Terug naar inloggen
-      </Button>
+        {tr("c.auth.accountrecovery.terug_naar_inloggen")}</Button>
     </div>
   );
 }
@@ -112,7 +105,7 @@ function CommandLine({ text, large = false }: { text: string; large?: boolean })
           }
         }}
       >
-        {copied ? "Gekopieerd" : "Kopieer"}
+        {copied ? tr("c.auth.accountrecovery.gekopieerd") : tr("c.auth.accountrecovery.kopieer")}
       </button>
     </div>
   );
@@ -120,11 +113,11 @@ function CommandLine({ text, large = false }: { text: string; large?: boolean })
 
 function errorText(err: unknown): string {
   if (err instanceof ApiError) {
-    if (err.code === "invalid_totp") return "Deze code klopt niet of is al gebruikt. Wacht op de volgende code.";
-    if (err.status === 429) return "Te veel pogingen. Probeer het over een minuut opnieuw.";
+    if (err.code === "invalid_totp") return tr("c.auth.accountrecovery.deze_code_klopt_niet_of");
+    if (err.status === 429) return tr("c.auth.accountrecovery.te_veel_pogingen_probeer_het");
     return err.message;
   }
-  return err instanceof Error ? err.message : "Er ging iets mis.";
+  return err instanceof Error ? err.message : tr("common.er_ging_iets_mis");
 }
 
 // AccountSetup is de verplichte stap na een reset: eerst een nieuw
@@ -141,8 +134,7 @@ export function AccountSetup({
     <div className={box}>
       {mustChangePassword ? <NewPassword /> : <NewTotp />}
       <Button type="button" variant="ghost" className="w-full" onClick={onLogout}>
-        Uitloggen
-      </Button>
+        {tr("c.auth.accountrecovery.uitloggen")}</Button>
     </div>
   );
 }
@@ -158,7 +150,7 @@ function NewPassword() {
     e.preventDefault();
     setError(null);
     if (pw !== pw2) {
-      setError("De wachtwoorden komen niet overeen.");
+      setError(tr("c.auth.accountrecovery.de_wachtwoorden_komen_niet_overeen"));
       return;
     }
     setBusy(true);
@@ -174,21 +166,20 @@ function NewPassword() {
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      <h2 className="text-base font-semibold">Stap 1 van 2: nieuw wachtwoord</h2>
+      <h2 className="text-base font-semibold">{tr("c.auth.accountrecovery.stap_1_van_2_nieuw")}</h2>
       <p className="text-sm text-slate-600 dark:text-slate-400">
-        Je account is hersteld met een tijdelijk wachtwoord. Kies nu je eigen wachtwoord van minstens 12 tekens.
-      </p>
+        {tr("c.auth.accountrecovery.je_account_is_hersteld_met")}</p>
       {error && <Alert>{error}</Alert>}
       <div>
-        <Label htmlFor="new-password">Nieuw wachtwoord</Label>
+        <Label htmlFor="new-password">{tr("c.auth.accountrecovery.nieuw_wachtwoord")}</Label>
         <Input id="new-password" type="password" autoComplete="new-password" autoFocus required minLength={12} value={pw} onChange={(e) => setPw(e.target.value)} />
       </div>
       <div>
-        <Label htmlFor="new-password-2">Herhaal het wachtwoord</Label>
+        <Label htmlFor="new-password-2">{tr("c.auth.accountrecovery.herhaal_het_wachtwoord")}</Label>
         <Input id="new-password-2" type="password" autoComplete="new-password" required minLength={12} value={pw2} onChange={(e) => setPw2(e.target.value)} />
       </div>
       <Button type="submit" disabled={busy} className="w-full">
-        {busy ? "Bezig…" : "Wachtwoord instellen"}
+        {busy ? tr("common.bezig_3") : tr("c.auth.accountrecovery.wachtwoord_instellen")}
       </Button>
     </form>
   );
@@ -234,21 +225,19 @@ function NewTotp() {
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      <h2 className="text-base font-semibold">Stap 2 van 2: tweestapsverificatie</h2>
+      <h2 className="text-base font-semibold">{tr("c.auth.accountrecovery.stap_2_van_2_tweestapsverificatie")}</h2>
       <p className="text-sm text-slate-600 dark:text-slate-400">
-        Je oude tweestapsverificatie is uitgeschakeld. Verwijder het oude ClusterForge-item uit je authenticator-app en scan deze
-        nieuwe code.
-      </p>
+        {tr("c.auth.accountrecovery.je_oude_tweestapsverificatie_is_uitgesch")}</p>
       {error && <Alert>{error}</Alert>}
       {setup ? (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element -- data-URL, geen optimalisatie nodig */}
-          <img src={setup.qr} alt="QR-code voor je authenticator-app" className="mx-auto h-48 w-48 rounded bg-white p-1" />
+          <img src={setup.qr} alt={tr("c.auth.accountrecovery.qr_code_voor_je_authenticator")} className="mx-auto h-48 w-48 rounded bg-white p-1" />
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Of voer deze sleutel handmatig in: <code className="break-all font-mono">{setup.secret}</code>
+            {tr("c.auth.accountrecovery.of_voer_deze_sleutel_handmatig")}{" "}<code className="break-all font-mono">{setup.secret}</code>
           </p>
           <div>
-            <Label htmlFor="setup-code">Code uit de app</Label>
+            <Label htmlFor="setup-code">{tr("c.auth.accountrecovery.code_uit_de_app")}</Label>
             <Input
               id="setup-code"
               inputMode="numeric"
@@ -263,11 +252,11 @@ function NewTotp() {
             />
           </div>
           <Button type="submit" disabled={busy} className="w-full">
-            {busy ? "Bezig…" : "Bevestigen en verder"}
+            {busy ? tr("common.bezig_3") : tr("c.auth.accountrecovery.bevestigen_en_verder")}
           </Button>
         </>
       ) : (
-        !error && <p className="text-sm text-slate-500">Bezig…</p>
+        !error && <p className="text-sm text-slate-500">{tr("common.bezig_3")}</p>
       )}
     </form>
   );

@@ -28,9 +28,10 @@ import {
   type Overlay,
 } from "@/lib/map";
 import { useWhatIf } from "@/lib/risk";
+import { tr } from "@/lib/tr";
 
 // React Flow en dagre laden alleen op deze pagina en alleen in de browser.
-const loading = () => <div className="flex h-full items-center justify-center text-sm text-slate-500">Kaart laden…</div>;
+const loading = () => <div className="flex h-full items-center justify-center text-sm text-slate-500">{tr("p.kaart.kaart_laden")}</div>;
 const MapGraph = dynamic(() => import("@/components/map/MapGraph"), { ssr: false, loading });
 const DepGraphView = dynamic(() => import("@/components/deps/Graph"), { ssr: false, loading });
 
@@ -39,18 +40,18 @@ type Laag = "fysiek" | "netwerk" | "diensten";
 const lagen: { id: Laag; label: string; hint: string }[] = [
   {
     id: "fysiek",
-    label: "Fysiek",
-    hint: "Per Proxmox-host de VM's, containers en storage, met een lijn naar de storage van hun schijven.",
+    label: tr("p.kaart.fysiek"),
+    hint: tr("p.kaart.per_proxmox_host_de_vm"),
   },
   {
     id: "netwerk",
-    label: "Netwerk",
-    hint: "Bridges en VLAN's van de hosts, de subnetten met hun nodes, de gateways en de VIP's met hun huidige eigenaar.",
+    label: tr("p.kaart.netwerk"),
+    hint: tr("p.kaart.bridges_en_vlan_s_van"),
   },
   {
     id: "diensten",
-    label: "Diensten",
-    hint: "De afhankelijkheden tussen diensten, zoals op Afhankelijkheden. Het getal op een lijn is hoe vaak de agents de afgelopen 24 uur een verbinding zagen.",
+    label: tr("common.diensten"),
+    hint: tr("p.kaart.de_afhankelijkheden_tussen_diensten_zoal"),
   },
 ];
 
@@ -129,15 +130,15 @@ function MapInner() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Kaart" description={lagen.find((l) => l.id === laag)!.hint} />
+      <PageHeader title={tr("p.kaart.kaart")} description={lagen.find((l) => l.id === laag)!.hint} />
 
       {overlay !== null && (
         <OverlayBanner
           kind={incidentId ? "incident" : "wat-als"}
           title={
             incidentId
-              ? `Incident #${incident.data?.incident.number}: ${incident.data?.incident.title}`
-              : `Wat als ${whatIf.data!.components.map((c) => c.name).join(" en ")} uitvalt`
+              ? tr("p.kaart.incident", { number: incident.data?.incident.number, title: incident.data?.incident.title })
+              : tr("p.kaart.wat_als_uitvalt", { v: whatIf.data!.components.map((c) => c.name).join(" en ") })
           }
           back={
             incidentId
@@ -148,17 +149,17 @@ function MapInner() {
         />
       )}
       {whatIf.isError && (
-        <Alert>De wat-als kon niet gerekend worden: {whatIf.error instanceof Error ? whatIf.error.message : ""}</Alert>
+        <Alert>{tr("p.kaart.de_wat_als_kon_niet", { message: whatIf.error instanceof Error ? whatIf.error.message : "" })}</Alert>
       )}
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <Select
-          aria-label="Omgeving"
+          aria-label={tr("p.kaart.omgeving")}
           className="w-auto"
           value={environment}
           onChange={(e) => go({ omgeving: e.target.value || null })}
         >
-          <option value="">Alle omgevingen</option>
+          <option value="">{tr("p.kaart.alle_omgevingen")}</option>
           {environments.map((e) => (
             <option key={e.value} value={e.value}>
               {e.label}
@@ -166,12 +167,12 @@ function MapInner() {
           ))}
         </Select>
         <Select
-          aria-label="Cluster"
+          aria-label={tr("common.cluster")}
           className="w-auto"
           value={clusterId}
           onChange={(e) => go({ cluster_id: e.target.value || null })}
         >
-          <option value="">Alle clusters</option>
+          <option value="">{tr("p.kaart.alle_clusters")}</option>
           {(clusters.data ?? [])
             .slice()
             .sort((a, b) => a.name.localeCompare(b.name))
@@ -183,7 +184,7 @@ function MapInner() {
         </Select>
         {proposals > 0 && (
           <Link href="/proxmox#koppelvoorstellen" className="text-brand-700 hover:underline dark:text-sky-300">
-            {proposals === 1 ? "1 VM lijkt een node te zijn" : `${proposals} VM's lijken een node te zijn`}
+            {proposals === 1 ? tr("p.kaart.n1_vm_lijkt_een_node") : tr("p.kaart.vm_s_lijken_een_node", { proposals })}
           </Link>
         )}
       </div>
@@ -201,8 +202,7 @@ function MapInner() {
         <QueryState q={deps}>
           {deps.data && deps.data.services.length === 0 ? (
             <Empty>
-              Nog geen diensten. Ze komen uit een uitrol, uit voorstellen van de agents of met de hand op Afhankelijkheden.
-            </Empty>
+              {tr("p.kaart.nog_geen_diensten_ze_komen")}</Empty>
           ) : (
             deps.data && (
               <div className="flex gap-4">
@@ -295,17 +295,16 @@ function OverlayBanner({
         <span className="font-semibold">{title}.</span>{" "}
         <span className="text-slate-600 dark:text-slate-400">
           {kind === "wat-als"
-            ? "Gekleurd is wat uitvalt of door HA herstart; de rest is gedimd. Er is niets aangeraakt."
-            : "Gekleurd is wat het incident raakte; de rest is gedimd."}
+            ? tr("p.kaart.gekleurd_is_wat_uitvalt_of")
+            : tr("p.kaart.gekleurd_is_wat_het_incident")}
         </span>
       </div>
       <div className="flex shrink-0 gap-2">
         <Link href={back} className="rounded-md px-2.5 py-1 font-medium text-brand-700 hover:underline dark:text-sky-300">
-          {kind === "wat-als" ? "Terug naar de wat-als" : "Naar het incident"}
+          {kind === "wat-als" ? tr("p.kaart.terug_naar_de_wat_als") : tr("p.kaart.naar_het_incident")}
         </Link>
         <Button variant="secondary" className="px-2.5 py-1" onClick={onClear}>
-          Overlay weghalen
-        </Button>
+          {tr("p.kaart.overlay_weghalen")}</Button>
       </div>
     </div>
   );
@@ -316,10 +315,10 @@ function Empty({ layer, filtered, children }: { layer?: MapLayer["layer"]; filte
     <div className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-700">
       {children ??
         (filtered
-          ? "Niets op de kaart met deze filters. Op de kaart staan alleen nodes die aan een VM gekoppeld zijn (fysiek) of die een agent hebben (netwerk)."
+          ? tr("p.kaart.niets_op_de_kaart_met")
           : layer === "network"
-            ? "Nog geen netwerk bekend. Het komt uit de agents op de nodes en uit Proxmox."
-            : "Nog geen Proxmox-hosts. Koppel Proxmox om de fysieke laag te zien.")}
+            ? tr("p.kaart.nog_geen_netwerk_bekend_het")
+            : tr("p.kaart.nog_geen_proxmox_hosts_koppel"))}
     </div>
   );
 }
@@ -334,7 +333,7 @@ function neighbours(map: MapLayer, it: MapItem) {
     if (!o) continue;
     let label = edgeLabels[e.kind];
     if (e.kind === "owner") label = e.from === it.id ? "eigenaar" : "VIP";
-    if (e.kind === "disk") label = e.from === it.id ? "schijf op" : "schijf van";
+    if (e.kind === "disk") label = e.from === it.id ? tr("p.kaart.schijf_op") : tr("p.kaart.schijf_van");
     if (e.kind === "member") label = e.from === it.id ? "node in subnet" : "in subnet";
     if (e.label && e.kind !== "owner") label += ` (${e.label})`;
     out.push({ it: o, label });
@@ -343,10 +342,10 @@ function neighbours(map: MapLayer, it: MapItem) {
 }
 
 function linkText(href: string) {
-  if (href.startsWith("/nodes/")) return "Naar de node";
-  if (href.startsWith("/clusters/")) return "Naar het cluster";
-  if (href.startsWith("/proxmox")) return "Naar Proxmox";
-  return "Openen";
+  if (href.startsWith("/nodes/")) return tr("p.kaart.naar_de_node");
+  if (href.startsWith("/clusters/")) return tr("p.kaart.naar_het_cluster");
+  if (href.startsWith("/proxmox")) return tr("p.kaart.naar_proxmox");
+  return tr("p.kaart.openen");
 }
 
 function ItemPanel({
@@ -376,12 +375,12 @@ function ItemPanel({
             </span>
           </div>
         </div>
-        <Button variant="ghost" className="px-2 py-1" onClick={() => onSelect(null)} aria-label="Sluiten">
+        <Button variant="ghost" className="px-2 py-1" onClick={() => onSelect(null)} aria-label={tr("common.sluiten")}>
           ✕
         </Button>
       </div>
       {mark && <Badge tone={markInfo[mark].tone}>{markInfo[mark].label}</Badge>}
-      {it.self && <Alert kind="info">Hier draait ClusterForge zelf.</Alert>}
+      {it.self && <Alert kind="info">{tr("p.kaart.hier_draait_clusterforge_zelf")}</Alert>}
       {it.detail && <p className="text-slate-600 dark:text-slate-400">{it.detail}</p>}
       {it.facts.length > 0 && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
@@ -395,7 +394,7 @@ function ItemPanel({
       )}
       {near.length > 0 && (
         <div>
-          <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-slate-500 uppercase">Verbonden met</h3>
+          <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-slate-500 uppercase">{tr("p.kaart.verbonden_met")}</h3>
           <ul className="space-y-1">
             {near.map((n, i) => (
               <li key={i}>
@@ -423,8 +422,7 @@ function ItemPanel({
             href={`/risico?tab=wat-als&onderdeel=${encodeURIComponent(whatIfKey(it)!)}`}
             className="text-brand-700 hover:underline dark:text-sky-300"
           >
-            Wat als dit uitvalt?
-          </Link>
+            {tr("p.kaart.wat_als_dit_uitvalt")}</Link>
         )}
       </div>
     </aside>
@@ -450,11 +448,11 @@ const listOrder: Record<MapLayer["layer"], MapItemKind[]> = {
 };
 
 const listTitles: Partial<Record<MapItemKind, string>> = {
-  subnet: "Subnetten",
-  vip: "VIP's",
-  gateway: "Gateways",
-  bridge: "Bridges",
-  node: "Nodes",
+  subnet: tr("p.kaart.subnetten"),
+  vip: tr("p.kaart.vip_s"),
+  gateway: tr("p.kaart.gateways"),
+  bridge: tr("p.kaart.bridges"),
+  node: tr("common.nodes"),
 };
 
 // ListView is de kaart onder 640 px: fysiek per host, het netwerk per soort.
@@ -475,7 +473,7 @@ function ListView({
       sections.push({ key: h.id, title: h.name, status: h.status, items: map.items.filter((i) => i.parent === h.id) });
     }
     const shared = map.items.filter((i) => i.kind === "storage" && !i.parent);
-    if (shared.length) sections.push({ key: "shared", title: "Gedeelde storage", items: shared });
+    if (shared.length) sections.push({ key: "shared", title: tr("p.kaart.gedeelde_storage"), items: shared });
   } else {
     for (const k of listOrder.network) {
       if (k === "host") continue;
@@ -501,7 +499,7 @@ function ListView({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-medium">
                         {it.name}
-                        {parent && <span className="font-normal text-slate-500"> op {parent}</span>}
+                        {parent && <span className="font-normal text-slate-500"> {" "}{tr("p.kaart.op", { parent })}</span>}
                       </span>
                       {mark ? (
                         <Badge tone={markInfo[mark].tone}>{markInfo[mark].label}</Badge>
@@ -547,19 +545,17 @@ function Legend({
       ))}
       {layer === "physical" ? (
         <span className="inline-flex items-center gap-1.5">
-          {line({ borderColor: "#cbd5e1", borderTopWidth: 1 })} schijf op storage
-        </span>
+          {line({ borderColor: "#cbd5e1", borderTopWidth: 1 })} {" "}{tr("p.kaart.schijf_op_storage")}</span>
       ) : (
         <>
-          <span className="inline-flex items-center gap-1.5">{line({ borderColor: "#475569" })} bridge naar subnet</span>
+          <span className="inline-flex items-center gap-1.5">{line({ borderColor: "#475569" })} {" "}{tr("p.kaart.bridge_naar_subnet")}</span>
           <span className="inline-flex items-center gap-1.5">
             {line({ borderColor: "#94a3b8", borderTopWidth: 1 })} node in subnet
           </span>
-          <span className="inline-flex items-center gap-1.5">{line({ borderColor: "#7c3aed" })} gateway</span>
-          <span className="inline-flex items-center gap-1.5">{line({ borderColor: "#059669" })} VIP bij eigenaar</span>
+          <span className="inline-flex items-center gap-1.5">{line({ borderColor: "#7c3aed" })} {" "}{tr("p.kaart.gateway")}</span>
+          <span className="inline-flex items-center gap-1.5">{line({ borderColor: "#059669" })} {" "}{tr("p.kaart.vip_bij_eigenaar")}</span>
           <span className="inline-flex items-center gap-1.5">
-            {line({ borderColor: "#64748b", borderTopStyle: "dashed" })} VRRP-peers
-          </span>
+            {line({ borderColor: "#64748b", borderTopStyle: "dashed" })} {" "}{tr("p.kaart.vrrp_peers")}</span>
         </>
       )}
       {overlay &&

@@ -20,6 +20,7 @@ import {
   type GitRepo,
 } from "@/lib/gitops";
 import { useClusters, useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 export default function GitOpsPage() {
   const status = useGitRepo();
@@ -31,13 +32,11 @@ export default function GitOpsPage() {
     <div className="space-y-6">
       <PageHeader
         title="GitOps"
-        description="Clusters uit een template beheren vanuit één GitHub-repository. ClusterForge leest elke minuut, controleert elk bestand en toont wat een wijziging op elke node zou doen."
+        description={tr("p.gitops.clusters_uit_een_template_beheren")}
       />
       {!enabled && (
         <Alert kind="info">
-          De server heeft nog geen masterkey om het GitHub-token versleuteld te bewaren. Zet <code className="font-mono">CF_MASTER_KEY</code> in de
-          omgeving van de server (maak er een met <code className="font-mono">openssl rand -hex 32</code>) en herstart hem.
-        </Alert>
+          {tr("p.gitops.de_server_heeft_nog_geen")}{" "}<code className="font-mono">CF_MASTER_KEY</code> {" "}{tr("p.gitops.in_de_omgeving_van_de")}{" "}<code className="font-mono">openssl rand -hex 32</code>{tr("p.gitops.en_herstart_hem")}</Alert>
       )}
       <QueryState q={status}>
         {status.data && enabled && <RepoCard repo={repo} isAdmin={isAdmin} interval={status.data.interval_seconds} />}
@@ -60,9 +59,9 @@ function RepoCard({ repo, isAdmin, interval }: { repo: GitRepo | null; isAdmin: 
   const [editing, setEditing] = useState(false);
 
   if (!repo || editing) {
-    if (!isAdmin) return <Empty>Er is nog geen Git-repository gekoppeld. Een beheerder kan dat hier doen.</Empty>;
+    if (!isAdmin) return <Empty>{tr("p.gitops.er_is_nog_geen_git")}</Empty>;
     return (
-      <Card title={repo ? "Koppeling wijzigen" : "Repository koppelen"}>
+      <Card title={repo ? tr("p.gitops.koppeling_wijzigen") : tr("p.gitops.repository_koppelen")}>
         <TokenHelp />
         <RepoForm
           initial={repo ?? undefined}
@@ -79,66 +78,63 @@ function RepoCard({ repo, isAdmin, interval }: { repo: GitRepo | null; isAdmin: 
     <Card
       title={
         <span className="flex flex-wrap items-center justify-between gap-2">
-          <span>Koppeling</span>
+          <span>{tr("p.gitops.koppeling")}</span>
           {isAdmin && (
             <span className="flex flex-wrap gap-2">
               <Button variant="secondary" disabled={sync.isPending} onClick={() => sync.mutate()}>
-                {sync.isPending ? "Synchroniseren…" : "Nu synchroniseren"}
+                {sync.isPending ? tr("p.gitops.synchroniseren") : tr("p.gitops.nu_synchroniseren")}
               </Button>
               <Button variant="secondary" onClick={() => setEditing(true)}>
-                Bewerken
-              </Button>
+                {tr("common.bewerken")}</Button>
               <Button
                 variant="ghost"
                 disabled={remove.isPending}
                 onClick={async () => {
                   if (
                     await askConfirm(
-                      `Koppeling met ${repo.repository} verwijderen? Alle clusters worden ontkoppeld en zijn daarna weer in ClusterForge te wijzigen; wachtende wijzigingen vervallen.`,
+                      tr("p.gitops.koppeling_met_verwijderen_alle_clusters", { repository: repo.repository }),
                     )
                   )
                     remove.mutate();
                 }}
               >
-                Verwijderen
-              </Button>
+                {tr("common.verwijderen")}</Button>
             </span>
           )}
         </span>
       }
     >
       <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[10rem_1fr]">
-        <dt className="text-slate-500">Repository</dt>
+        <dt className="text-slate-500">{tr("common.repository")}</dt>
         <dd>
           <a href={repo.web_url} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline dark:text-sky-300">
             {repo.repository}
           </a>
         </dd>
-        <dt className="text-slate-500">Branch en map</dt>
+        <dt className="text-slate-500">{tr("p.gitops.branch_en_map")}</dt>
         <dd>
           <code className="text-xs">{repo.branch}</code> · <code className="text-xs">{repo.path}/</code>
         </dd>
-        <dt className="text-slate-500">Adres van ClusterForge</dt>
+        <dt className="text-slate-500">{tr("p.gitops.adres_van_clusterforge")}</dt>
         <dd>
           {repo.server_url ? (
             <code className="text-xs break-all">{repo.server_url}</code>
           ) : (
             <span className="text-amber-700 dark:text-amber-300">
-              Niet ingevuld; nodig om uit Git omhoog te schalen of een nieuw cluster uit te rollen. Kies Bewerken.
-            </span>
+              {tr("p.gitops.niet_ingevuld_nodig_om_uit")}</span>
           )}
         </dd>
-        <dt className="text-slate-500">Laatste commit</dt>
-        <dd>{repo.head ? <CommitLine c={repo.head} /> : <span className="text-slate-400">Nog niet gelezen</span>}</dd>
-        <dt className="text-slate-500">Gelezen</dt>
+        <dt className="text-slate-500">{tr("p.gitops.laatste_commit")}</dt>
+        <dd>{repo.head ? <CommitLine c={repo.head} /> : <span className="text-slate-400">{tr("p.gitops.nog_niet_gelezen")}</span>}</dd>
+        <dt className="text-slate-500">{tr("p.gitops.gelezen")}</dt>
         <dd>
-          {repo.last_sync_at ? ago(repo.last_sync_at) : "nog niet"}{" "}
-          <span className="text-slate-500">· elke {interval >= 60 ? `${Math.round(interval / 60)} minuut` : `${interval} seconden`}</span>
+          {repo.last_sync_at ? ago(repo.last_sync_at) : tr("common.nog_niet")}{" "}
+          <span className="text-slate-500">{tr("p.gitops.elke")}{" "}{interval >= 60 ? `${Math.round(interval / 60)} minuut` : `${interval} seconden`}</span>
         </dd>
       </dl>
       {repo.last_error && (
         <div className="mt-4">
-          <Alert>De laatste synchronisatie mislukte: {repo.last_error}. ClusterForge houdt de vorige stand tot het weer lukt.</Alert>
+          <Alert>{tr("p.gitops.de_laatste_synchronisatie_mislukte_clust", { last_error: repo.last_error })}</Alert>
         </div>
       )}
       {sync.isError && (
@@ -153,11 +149,11 @@ function RepoCard({ repo, isAdmin, interval }: { repo: GitRepo | null; isAdmin: 
 function FilesCard({ repo, isAdmin }: { repo: GitRepo; isAdmin: boolean }) {
   const files = useGitFiles();
   return (
-    <Card title="Bestanden">
+    <Card title={tr("p.gitops.bestanden")}>
       <QueryState q={files}>
         {files.data?.length === 0 ? (
           <Empty>
-            Geen clusterbestanden onder <code className="font-mono">{repo.path}/</code>. Exporteer hieronder een cluster en commit het als{" "}
+            {tr("p.gitops.geen_clusterbestanden_onder")}{" "}<code className="font-mono">{repo.path}/</code>{tr("p.gitops.exporteer_hieronder_een_cluster_en")}{" "}
             <code className="font-mono">{repo.path}/&lt;slug&gt;/cluster.yaml</code>.
           </Empty>
         ) : (
@@ -165,10 +161,10 @@ function FilesCard({ repo, isAdmin }: { repo: GitRepo; isAdmin: boolean }) {
             <table className={tableClass}>
               <thead className="border-b border-slate-200 dark:border-slate-800">
                 <tr>
-                  <th className={thClass}>Bestand</th>
-                  <th className={thClass}>Cluster</th>
-                  <th className={thClass}>Commit</th>
-                  <th className={thClass}>Toestand</th>
+                  <th className={thClass}>{tr("p.gitops.bestand")}</th>
+                  <th className={thClass}>{tr("common.cluster")}</th>
+                  <th className={thClass}>{tr("common.commit")}</th>
+                  <th className={thClass}>{tr("p.gitops.toestand")}</th>
                   <th className={thClass} />
                 </tr>
               </thead>
@@ -183,7 +179,7 @@ function FilesCard({ repo, isAdmin }: { repo: GitRepo; isAdmin: boolean }) {
                         <ul className="mt-2 space-y-1 text-xs text-red-700 dark:text-red-300">
                           {f.errors.map((e, i) => (
                             <li key={i}>
-                              {e.line > 0 && <span className="font-medium">regel {e.line}</span>}
+                              {e.line > 0 && <span className="font-medium">{tr("p.gitops.regel", { line: e.line })}</span>}
                               {e.line > 0 && " · "}
                               <code>{e.field}</code>: {e.message}
                             </li>
@@ -192,9 +188,7 @@ function FilesCard({ repo, isAdmin }: { repo: GitRepo; isAdmin: boolean }) {
                       )}
                       {f.secret && (
                         <p className="mt-1 text-xs text-slate-500">
-                          Er staat een geheim in dit bestand. ClusterForge bewaart de inhoud niet; haal het geheim uit de geschiedenis van de
-                          repository en vervang het.
-                        </p>
+                          {tr("p.gitops.er_staat_een_geheim_in")}</p>
                       )}
                     </td>
                     <td className={tdClass}>
@@ -215,7 +209,7 @@ function FilesCard({ repo, isAdmin }: { repo: GitRepo; isAdmin: boolean }) {
                     <td className={`${tdClass} text-right whitespace-nowrap`}>
                       {f.change_id && (
                         <Link href={`/gitops/wijziging?id=${f.change_id}`} className="text-sm text-brand-700 hover:underline dark:text-sky-300">
-                          {f.state === "pending" || f.state === "new" ? "Plan bekijken" : "Wijziging bekijken"}
+                          {f.state === "pending" || f.state === "new" ? tr("p.gitops.plan_bekijken") : tr("p.gitops.wijziging_bekijken")}
                         </Link>
                       )}
                       {f.state === "unlinked" && isAdmin && f.cluster_id && <LinkButton clusterId={f.cluster_id} path={f.path} small />}
@@ -234,10 +228,10 @@ function FilesCard({ repo, isAdmin }: { repo: GitRepo; isAdmin: boolean }) {
 function ChangesCard() {
   const changes = useGitChanges({});
   return (
-    <Card title="Wijzigingen">
+    <Card title={tr("p.gitops.wijzigingen")}>
       <QueryState q={changes}>
         {changes.data?.length === 0 ? (
-          <Empty>Nog geen wijzigingen. Een commit die een gekoppeld cluster verandert, verschijnt hier als plan.</Empty>
+          <Empty>{tr("p.gitops.nog_geen_wijzigingen_een_commit")}</Empty>
         ) : (
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {changes.data?.map((c) => (
@@ -245,7 +239,7 @@ function ChangesCard() {
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <Link href={`/gitops/wijziging?id=${c.id}`} className="font-medium text-brand-700 hover:underline dark:text-sky-300">
-                      {c.kind === "create" ? `Nieuw cluster ${c.cluster_name || c.slug}` : `Wijziging voor ${c.cluster_name || c.slug}`}
+                      {c.kind === "create" ? tr("p.gitops.nieuw_cluster", { cluster_name: c.cluster_name || c.slug }) : tr("p.gitops.wijziging_voor", { cluster_name: c.cluster_name || c.slug })}
                     </Link>
                     <EnvBadge env={c.cluster_environment} />
                     <ChangeStatusBadge status={c.status} />
@@ -260,8 +254,7 @@ function ChangesCard() {
                       <>
                         {" · "}
                         <Link href={`/taken/detail?id=${c.job_id}`} className="text-brand-700 hover:underline dark:text-sky-300">
-                          taak
-                        </Link>
+                          {tr("common.taak")}</Link>
                       </>
                     )}
                   </p>
@@ -283,11 +276,9 @@ function NotInGitCard({ isAdmin, hasRepo }: { isAdmin: boolean; hasRepo: boolean
   const list = (clusters.data ?? []).filter((c) => c.template_name && !c.git_managed);
   if (list.length === 0) return null;
   return (
-    <Card title="Clusters nog niet in Git">
+    <Card title={tr("p.gitops.clusters_nog_niet_in_git")}>
       <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
-        Exporteer een cluster, commit het bestand ongewijzigd
-        {hasRepo ? " en koppel het daarna bij Bestanden" : ""}. Vanaf dan is Git de bron van waarheid. Geheimen staan niet in de export.
-      </p>
+        {tr("p.gitops.exporteer_een_cluster_commit_het")}{hasRepo ? tr("p.gitops.en_koppel_het_daarna_bij") : ""}{tr("p.gitops.vanaf_dan_is_git_de")}</p>
       <ul className="divide-y divide-slate-100 dark:divide-slate-800">
         {list.map((c) => (
           <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
@@ -305,12 +296,11 @@ function NotInGitCard({ isAdmin, hasRepo }: { isAdmin: boolean; hasRepo: boolean
               download
               className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             >
-              Exporteren
-            </a>
+              {tr("p.gitops.exporteren")}</a>
           </li>
         ))}
       </ul>
-      {!isAdmin && <p className="mt-3 text-xs text-slate-500">Koppelen kan alleen een beheerder.</p>}
+      {!isAdmin && <p className="mt-3 text-xs text-slate-500">{tr("p.gitops.koppelen_kan_alleen_een_beheerder")}</p>}
     </Card>
   );
 }

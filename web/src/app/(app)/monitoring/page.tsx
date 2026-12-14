@@ -5,6 +5,7 @@ import { ago, Empty, QueryState, StatusBadge } from "@/components/inventory/bits
 import { bySeverity, ClusterHealth } from "@/components/monitoring/ClusterHealth";
 import { Alert, Card, PageHeader } from "@/components/ui";
 import { statuses, useClusters, useInfo, useNodes, type Status } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 const order: Status[] = ["healthy", "degraded", "down", "split_brain", "unknown"];
 
@@ -26,7 +27,7 @@ export default function MonitoringPage() {
     ...(nodes.data ?? [])
       .filter((n) => n.status !== "healthy" && n.status !== "unknown" && !resting(n.lifecycle))
       .map((n) => ({
-        key: n.id, href: `/nodes/detail?id=${n.id}`, name: n.hostname, kind: n.cluster_name ? `Node in ${n.cluster_name}` : "Node",
+        key: n.id, href: `/nodes/detail?id=${n.id}`, name: n.hostname, kind: n.cluster_name ? tr("p.monitoring.node_in", { cluster_name: n.cluster_name }) : tr("common.node"),
         status: n.status, reason: n.status_reason, since: n.status_since,
       })),
   ].sort(bySeverity);
@@ -35,23 +36,22 @@ export default function MonitoringPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Monitoring" description="Status van clusters en nodes, live bijgewerkt." />
+      <PageHeader title={tr("p.monitoring.monitoring")} description={tr("p.monitoring.status_van_clusters_en_nodes")} />
 
       {info.data && !info.data.metrics_enabled && (
         <Alert kind="info">
-          Er is geen VictoriaMetrics ingesteld, dus de grafieken bij nodes en clusters staan uit. De status hieronder werkt wel.
-        </Alert>
+          {tr("p.monitoring.er_is_geen_victoriametrics_ingesteld")}</Alert>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Counts title="Clusters" items={clusters.data} />
-        <Counts title="Nodes" items={nodes.data?.filter((n) => n.agent)} />
+        <Counts title={tr("common.clusters")} items={clusters.data} />
+        <Counts title={tr("common.nodes")} items={nodes.data?.filter((n) => n.agent)} />
       </div>
 
-      <Card title="Problemen">
+      <Card title={tr("p.monitoring.problemen")}>
         <QueryState q={nodes}>
           {problems.length === 0 ? (
-            <p className="text-sm text-slate-500">Geen problemen. Alles met een agent is gezond.</p>
+            <p className="text-sm text-slate-500">{tr("p.monitoring.geen_problemen_alles_met_een")}</p>
           ) : (
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
               {problems.map((p) => (
@@ -73,29 +73,27 @@ export default function MonitoringPage() {
           )}
           {inMaintenance > 0 && (
             <p className="mt-3 text-xs text-slate-500">
-              {inMaintenance} {inMaintenance === 1 ? "node staat" : "nodes staan"} in onderhoud en{" "}
-              {inMaintenance === 1 ? "telt" : "tellen"} niet mee.
-            </p>
+              {inMaintenance} {inMaintenance === 1 ? "node staat" : tr("p.monitoring.nodes_staan")} {" "}{tr("p.monitoring.in_onderhoud_en")}{" "}
+              {inMaintenance === 1 ? tr("p.monitoring.telt") : tr("p.monitoring.tellen")} {" "}{tr("p.monitoring.niet_mee")}</p>
           )}
           {withoutAgent > 0 && (
             <p className="mt-3 text-xs text-slate-500">
-              {withoutAgent} {withoutAgent === 1 ? "node heeft" : "nodes hebben"} nog geen agent en {withoutAgent === 1 ? "telt" : "tellen"}{" "}
-              niet mee.{" "}
+              {withoutAgent} {withoutAgent === 1 ? "node heeft" : tr("p.monitoring.nodes_hebben")} {" "}{tr("p.monitoring.nog_geen_agent_en")}{" "}{withoutAgent === 1 ? tr("p.monitoring.telt") : tr("p.monitoring.tellen")}{" "}
+              {tr("p.monitoring.niet_mee")}{" "}
               <Link href="/nodes" className="underline">
-                Naar Nodes
-              </Link>
+                {tr("p.monitoring.naar_nodes")}</Link>
             </p>
           )}
         </QueryState>
       </Card>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Clusters</h2>
+        <h2 className="text-lg font-semibold">{tr("common.clusters")}</h2>
         <QueryState q={clusters}>
           {clusters.data && clusters.data.length > 0 ? (
             <ClusterHealth clusters={clusters.data} />
           ) : (
-            <Empty>Nog geen clusters.</Empty>
+            <Empty>{tr("p.monitoring.nog_geen_clusters")}</Empty>
           )}
         </QueryState>
       </section>
@@ -119,7 +117,7 @@ function Counts({ title, items }: { title: string; items?: { status: Status }[] 
                 <span className="text-slate-600 dark:text-slate-400">{statuses[s].label.toLowerCase()}</span>
               </span>
             ))}
-          {items.length === 0 && <span className="text-slate-500">Nog niets om te tonen</span>}
+          {items.length === 0 && <span className="text-slate-500">{tr("p.monitoring.nog_niets_om_te_tonen")}</span>}
         </div>
       ) : (
         <div className="mt-2 text-sm text-slate-500">…</div>

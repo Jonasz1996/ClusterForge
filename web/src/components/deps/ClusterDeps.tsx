@@ -7,6 +7,7 @@ import { Alert, Badge, Button, Card, cx } from "@/components/ui";
 import { indexGraph, kindLabel, label, sources, strengthLabel, useDepGraph, useUpdateService, type DepEdge, type Index } from "@/lib/deps";
 import { DependencyDialog, ServiceDialog } from "./Dialogs";
 import { ServiceStatusText, StatusDot } from "./Panel";
+import { tr } from "@/lib/tr";
 
 // ClusterDepsCard is de kaart Diensten en afhankelijkheden op clusterdetail:
 // de diensten van het cluster, de pijlen naar en van andere clusters, en de
@@ -30,17 +31,15 @@ export function ClusterDepsCard({ clusterId, isAdmin }: { clusterId: string; isA
     <Card
       title={
         <span className="flex flex-wrap items-center justify-between gap-2">
-          <span>Diensten en afhankelijkheden</span>
+          <span>{tr("c.deps.clusterdeps.diensten_en_afhankelijkheden")}</span>
           <span className="flex flex-wrap gap-2 text-sm font-normal">
             {isAdmin && (
               <>
                 <Button variant="secondary" className="px-2.5 py-1" onClick={() => setDialog("service")}>
-                  Dienst toevoegen
-                </Button>
+                  {tr("common.dienst_toevoegen")}</Button>
                 {confirmed.length > 0 && (
                   <Button variant="secondary" className="px-2.5 py-1" onClick={() => setDialog("dependency")}>
-                    Afhankelijkheid toevoegen
-                  </Button>
+                    {tr("c.deps.clusterdeps.afhankelijkheid_toevoegen")}</Button>
                 )}
               </>
             )}
@@ -48,8 +47,7 @@ export function ClusterDepsCard({ clusterId, isAdmin }: { clusterId: string; isA
               href={`/afhankelijkheden?cluster_id=${clusterId}`}
               className="inline-flex items-center px-1 text-brand-700 hover:underline dark:text-sky-300"
             >
-              Graaf tonen
-            </Link>
+              {tr("c.deps.clusterdeps.graaf_tonen")}</Link>
           </span>
         </span>
       }
@@ -59,19 +57,18 @@ export function ClusterDepsCard({ clusterId, isAdmin }: { clusterId: string; isA
           {err && <Alert>{err}</Alert>}
           {own.length === 0 ? (
             <Empty>
-              Dit cluster heeft nog geen diensten. Zodra een agent een bekende unit zoals nginx of mariadb meldt, verschijnt hier een voorstel.
-            </Empty>
+              {tr("c.deps.clusterdeps.dit_cluster_heeft_nog_geen")}</Empty>
           ) : (
             <div className="-mx-5 overflow-x-auto">
               <table className={tableClass}>
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800">
-                    <th className={cx(thClass, "pl-5")}>Dienst</th>
-                    <th className={thClass}>Soort</th>
-                    <th className={thClass}>Unit</th>
-                    <th className={thClass}>Poort</th>
-                    <th className={thClass}>Status</th>
-                    <th className={cx(thClass, "pr-5")}>Bron</th>
+                    <th className={cx(thClass, "pl-5")}>{tr("common.dienst")}</th>
+                    <th className={thClass}>{tr("common.soort")}</th>
+                    <th className={thClass}>{tr("common.unit")}</th>
+                    <th className={thClass}>{tr("common.poort")}</th>
+                    <th className={thClass}>{tr("common.status")}</th>
+                    <th className={cx(thClass, "pr-5")}>{tr("common.bron")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -86,10 +83,10 @@ export function ClusterDepsCard({ clusterId, isAdmin }: { clusterId: string; isA
                         </Link>
                       </td>
                       <td className={tdClass}>{kindLabel(s.kind)}</td>
-                      <td className={cx(tdClass, "font-mono text-xs")}>{s.unit || <span className="text-slate-400">geen</span>}</td>
-                      <td className={tdClass}>{s.port ?? <span className="text-slate-400">geen</span>}</td>
+                      <td className={cx(tdClass, "font-mono text-xs")}>{s.unit || <span className="text-slate-400">{tr("common.geen_2")}</span>}</td>
+                      <td className={tdClass}>{s.port ?? <span className="text-slate-400">{tr("common.geen_2")}</span>}</td>
                       <td className={tdClass}>
-                        {s.state === "suggested" ? <Badge tone="blue">voorstel</Badge> : <ServiceStatusText s={s} />}
+                        {s.state === "suggested" ? <Badge tone="blue">{tr("common.voorstel")}</Badge> : <ServiceStatusText s={s} />}
                       </td>
                       <td className={cx(tdClass, "pr-5 whitespace-nowrap")}>
                         {s.state === "suggested" && isAdmin ? (
@@ -99,16 +96,14 @@ export function ClusterDepsCard({ clusterId, isAdmin }: { clusterId: string; isA
                               disabled={update.isPending}
                               onClick={() => update.mutate({ id: s.id, body: { state: "confirmed" } })}
                             >
-                              Bevestigen
-                            </Button>
+                              {tr("common.bevestigen")}</Button>
                             <Button
                               variant="secondary"
                               className="px-2 py-0.5 text-xs"
                               disabled={update.isPending}
                               onClick={() => update.mutate({ id: s.id, body: { state: "ignored" } })}
                             >
-                              Negeren
-                            </Button>
+                              {tr("common.negeren")}</Button>
                           </span>
                         ) : (
                           sources[s.source]
@@ -122,10 +117,10 @@ export function ClusterDepsCard({ clusterId, isAdmin }: { clusterId: string; isA
           )}
 
           <div className="grid gap-5 sm:grid-cols-2">
-            <Arrows title="Hangt af van" empty="Geen bekende afhankelijkheden van andere clusters." edges={uses} idx={idx} groupId={groupId} side="to" />
-            <Arrows title="Gebruikt door" empty="Geen bekend ander cluster gebruikt dit cluster." edges={usedBy} idx={idx} groupId={groupId} side="from" />
+            <Arrows title={tr("c.deps.clusterdeps.hangt_af_van")} empty={tr("c.deps.clusterdeps.geen_bekende_afhankelijkheden_van_andere")} edges={uses} idx={idx} groupId={groupId} side="to" />
+            <Arrows title={tr("common.gebruikt_door")} empty={tr("c.deps.clusterdeps.geen_bekend_ander_cluster_gebruikt")} edges={usedBy} idx={idx} groupId={groupId} side="from" />
           </div>
-          <p className="text-xs text-slate-500">Alleen bekende afhankelijkheden. De graaf beslist nooit of een actie mag.</p>
+          <p className="text-xs text-slate-500">{tr("c.deps.clusterdeps.alleen_bekende_afhankelijkheden_de_graaf")}</p>
         </div>
       </QueryState>
 

@@ -32,12 +32,13 @@ import {
   type Index,
 } from "@/lib/deps";
 import { environments, useIsAdmin, type Environment } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 // React Flow en dagre laden alleen op deze pagina en alleen in de browser,
 // zodat de rest van de static export niet groeit.
 const DepGraphView = dynamic(() => import("@/components/deps/Graph"), {
   ssr: false,
-  loading: () => <div className="flex h-full items-center justify-center text-sm text-slate-500">Graaf laden…</div>,
+  loading: () => <div className="flex h-full items-center justify-center text-sm text-slate-500">{tr("p.afhankelijkheden.graaf_laden")}</div>,
 });
 
 export default function DependenciesPage() {
@@ -118,42 +119,41 @@ function DependenciesInner() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Afhankelijkheden"
+        title={tr("p.afhankelijkheden.afhankelijkheden")}
         description={
           clusterId ? (
             <span>
-              {clusterName ?? "Dit cluster"} met zijn directe buren.{" "}
+              {clusterName ?? tr("p.afhankelijkheden.dit_cluster")} {" "}{tr("p.afhankelijkheden.met_zijn_directe_buren")}{" "}
               <Link href="/afhankelijkheden" className="text-brand-700 hover:underline dark:text-sky-300">
-                Alles tonen
-              </Link>
+                {tr("p.afhankelijkheden.alles_tonen")}</Link>
             </span>
           ) : (
-            "Welke dienst van welke andere afhangt, over alle clusters heen. Alleen bekende afhankelijkheden tellen mee."
+            tr("p.afhankelijkheden.welke_dienst_van_welke_andere")
           )
         }
-        actions={isAdmin && <Button onClick={() => setAdding(true)}>Dienst toevoegen</Button>}
+        actions={isAdmin && <Button onClick={() => setAdding(true)}>{tr("common.dienst_toevoegen")}</Button>}
       />
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
         <Select
-          aria-label="Omgeving"
+          aria-label={tr("p.afhankelijkheden.omgeving")}
           className="w-auto"
           value={environment}
           onChange={(e) => setEnvironment(e.target.value as Environment | "")}
         >
-          <option value="">Alle omgevingen</option>
+          <option value="">{tr("p.afhankelijkheden.alle_omgevingen")}</option>
           {environments.map((e) => (
             <option key={e.value} value={e.value}>
               {e.label}
             </option>
           ))}
         </Select>
-        <Toggle label="Alleen clusters" checked={onlyClusters} onChange={(v) => {
+        <Toggle label={tr("p.afhankelijkheden.alleen_clusters")} checked={onlyClusters} onChange={(v) => {
             setOnlyClusters(v);
             select(null);
           }} className="hidden sm:inline-flex" />
-        <Toggle label="Interne afhankelijkheden" checked={internal} onChange={setInternal} className="hidden sm:inline-flex" />
-        <Toggle label="Voorstellen tonen" checked={showSuggested} onChange={setShowSuggested} />
+        <Toggle label={tr("p.afhankelijkheden.interne_afhankelijkheden")} checked={internal} onChange={setInternal} className="hidden sm:inline-flex" />
+        <Toggle label={tr("p.afhankelijkheden.voorstellen_tonen")} checked={showSuggested} onChange={setShowSuggested} />
         {suggestionCount > 0 && (
           <button type="button" className="text-brand-700 hover:underline dark:text-sky-300" onClick={() => setTab("voorstellen")}>
             {suggestionCount === 1 ? "1 voorstel" : `${suggestionCount} voorstellen`}
@@ -163,8 +163,8 @@ function DependenciesInner() {
 
       <Tabs
         tabs={[
-          { key: "graaf", label: wide ? "Graaf" : "Lijst" },
-          { key: "voorstellen", label: "Voorstellen" },
+          { key: "graaf", label: wide ? tr("p.afhankelijkheden.graaf") : tr("p.afhankelijkheden.lijst") },
+          { key: "voorstellen", label: tr("p.afhankelijkheden.voorstellen") },
         ]}
         value={tab}
         onChange={setTab}
@@ -176,9 +176,7 @@ function DependenciesInner() {
         <QueryState q={graph}>
           {graph.data && graph.data.groups.length === 0 ? (
             <Empty>
-              Nog geen diensten. Een uitrol uit een template maakt ze aan, de agents stellen bekende units voor, en een beheerder voegt ze met de
-              hand toe.
-            </Empty>
+              {tr("p.afhankelijkheden.nog_geen_diensten_een_uitrol")}</Empty>
           ) : (
             graph.data &&
             (wide ? (
@@ -237,27 +235,21 @@ function Legend() {
   return (
     <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-500">
       <span className="inline-flex items-center gap-1.5">
-        <StatusDot status="healthy" /> gezond
-      </span>
+        <StatusDot status="healthy" /> {" "}{tr("p.afhankelijkheden.gezond")}</span>
       <span className="inline-flex items-center gap-1.5">
-        <StatusDot status="degraded" /> verminderd
-      </span>
+        <StatusDot status="degraded" /> {" "}{tr("p.afhankelijkheden.verminderd")}</span>
       <span className="inline-flex items-center gap-1.5">
-        <StatusDot status="down" /> down
-      </span>
+        <StatusDot status="down" /> {" "}{tr("p.afhankelijkheden.down")}</span>
       <span className="inline-flex items-center gap-1.5">
-        <StatusDot status="unknown" /> onbekend
-      </span>
+        <StatusDot status="unknown" /> {" "}{tr("common.onbekend_2")}</span>
       <span className="inline-flex items-center gap-1.5">
-        <span className="inline-block h-3 w-5 rounded-sm border-2 border-red-500" aria-hidden /> down door afhankelijkheid
-      </span>
+        <span className="inline-block h-3 w-5 rounded-sm border-2 border-red-500" aria-hidden /> {" "}{tr("p.afhankelijkheden.down_door_afhankelijkheid")}</span>
       <span className="inline-flex items-center gap-1.5">
-        <span className="inline-block h-3 w-5 rounded-sm border-2 border-amber-500" aria-hidden /> verminderd door afhankelijkheid
-      </span>
-      <span className="inline-flex items-center gap-1.5">{line({ borderColor: "#475569" })} hard</span>
-      <span className="inline-flex items-center gap-1.5">{line({ borderColor: "#94a3b8", borderTopWidth: 1 })} zacht</span>
-      <span className="inline-flex items-center gap-1.5">{line({ borderColor: "#475569", borderTopStyle: "dashed" })} voorstel</span>
-      <span>Een pijl loopt van afnemer naar leverancier.</span>
+        <span className="inline-block h-3 w-5 rounded-sm border-2 border-amber-500" aria-hidden /> {" "}{tr("p.afhankelijkheden.verminderd_door_afhankelijkheid")}</span>
+      <span className="inline-flex items-center gap-1.5">{line({ borderColor: "#475569" })} {" "}{tr("p.afhankelijkheden.hard")}</span>
+      <span className="inline-flex items-center gap-1.5">{line({ borderColor: "#94a3b8", borderTopWidth: 1 })} {" "}{tr("p.afhankelijkheden.zacht")}</span>
+      <span className="inline-flex items-center gap-1.5">{line({ borderColor: "#475569", borderTopStyle: "dashed" })} {" "}{tr("common.voorstel")}</span>
+      <span>{tr("p.afhankelijkheden.een_pijl_loopt_van_afnemer")}</span>
     </div>
   );
 }
@@ -284,14 +276,14 @@ function GroupPanel({
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             {g.kind !== "external" && <StatusBadge status={g.status} reason={g.status_reason} />}
             {g.environment && <EnvBadge env={g.environment} />}
-            <span className="text-slate-500">{g.kind === "cluster" ? "cluster" : g.kind === "node" ? "losse node" : "extern"}</span>
+            <span className="text-slate-500">{g.kind === "cluster" ? "cluster" : g.kind === "node" ? tr("p.afhankelijkheden.losse_node") : tr("p.afhankelijkheden.extern")}</span>
           </div>
         </div>
-        <Button variant="ghost" className="px-2 py-1" onClick={onClose} aria-label="Sluiten">
+        <Button variant="ghost" className="px-2 py-1" onClick={onClose} aria-label={tr("common.sluiten")}>
           ✕
         </Button>
       </div>
-      {g.impacted_by.length > 0 && <Alert>Geraakt door {g.impacted_by.join(", ")}.</Alert>}
+      {g.impacted_by.length > 0 && <Alert>{tr("p.afhankelijkheden.geraakt_door", { impacted_by: g.impacted_by.join(", ") })}</Alert>}
       {g.cluster_id && (
         <div className="flex flex-wrap gap-2">
           <Link
@@ -299,17 +291,15 @@ function GroupPanel({
             className="text-brand-700 hover:underline dark:text-sky-300"
             onClick={onClose}
           >
-            Diensten tonen
-          </Link>
+            {tr("p.afhankelijkheden.diensten_tonen")}</Link>
           <Link href={`/clusters/detail?id=${g.cluster_id}`} className="text-brand-700 hover:underline dark:text-sky-300">
-            Naar het cluster
-          </Link>
+            {tr("p.afhankelijkheden.naar_het_cluster")}</Link>
         </div>
       )}
       {g.kind !== "external" && (
         <div>
           <Button variant={impactOn ? "primary" : "secondary"} onClick={() => onImpact(!impactOn)} aria-pressed={impactOn}>
-            {impactOn ? "Impact verbergen" : "Wat raakt uitval?"}
+            {impactOn ? tr("p.afhankelijkheden.impact_verbergen") : tr("p.afhankelijkheden.wat_raakt_uitval")}
           </Button>
         </div>
       )}
@@ -367,11 +357,10 @@ function ListView({
                       </div>
                       {uses.length > 0 && (
                         <p className="mt-1 text-xs text-slate-500">
-                          Hangt af van {uses.map((e) => `${label(idx, e.to, g.id)} (${strengthLabel(e.strength)})`).join(", ")}
-                        </p>
+                          {tr("p.afhankelijkheden.hangt_af_van", { uses: uses.map((e) => `${label(idx, e.to, g.id)} (${strengthLabel(e.strength)})`).join(", ") })}</p>
                       )}
                       {usedBy.length > 0 && (
-                        <p className="mt-0.5 text-xs text-slate-500">Gebruikt door {usedBy.map((e) => label(idx, e.from, g.id)).join(", ")}</p>
+                        <p className="mt-0.5 text-xs text-slate-500">{tr("p.afhankelijkheden.gebruikt_door", { usedBy: usedBy.map((e) => label(idx, e.from, g.id)).join(", ") })}</p>
                       )}
                     </button>
                     {sel?.id === s.id && (
@@ -421,22 +410,20 @@ function Suggestions({ environment, clusterId, isAdmin }: { environment: Environ
       <div className="space-y-6">
         {err && <Alert>{err}</Alert>}
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          ClusterForge stelt een dienst voor als een agent een bekende unit ziet draaien, en een afhankelijkheid als een dienst
-          verbindingen maakt met een andere. Een voorstel telt pas mee na bevestigen.
-        </p>
+          {tr("p.afhankelijkheden.clusterforge_stelt_een_dienst_voor")}</p>
         <section>
-          <h2 className="mb-2 font-semibold">Diensten</h2>
+          <h2 className="mb-2 font-semibold">{tr("common.diensten")}</h2>
           {suggested.length === 0 ? (
-            <Empty>Geen voorgestelde diensten.</Empty>
+            <Empty>{tr("p.afhankelijkheden.geen_voorgestelde_diensten")}</Empty>
           ) : (
             <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
               <table className={tableClass}>
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800">
-                    <th className={thClass}>Dienst</th>
-                    <th className={thClass}>Soort</th>
-                    <th className={thClass}>Cluster</th>
-                    <th className={thClass}>Gezien</th>
+                    <th className={thClass}>{tr("common.dienst")}</th>
+                    <th className={thClass}>{tr("common.soort")}</th>
+                    <th className={thClass}>{tr("common.cluster")}</th>
+                    <th className={thClass}>{tr("common.gezien")}</th>
                     {isAdmin && <th className={thClass} />}
                   </tr>
                 </thead>
@@ -447,7 +434,7 @@ function Suggestions({ environment, clusterId, isAdmin }: { environment: Environ
                       <td className={tdClass}>{kindLabel(s.kind)}</td>
                       <td className={tdClass}>{groupName(s)}</td>
                       <td className={cx(tdClass, "text-slate-500")}>
-                        {s.address ? `door ${consumersOf(idx, s.id)}` : instancesText(s) || "nu niet"}
+                        {s.address ? tr("p.afhankelijkheden.door", { consumersOf: consumersOf(idx, s.id) }) : instancesText(s) || tr("p.afhankelijkheden.nu_niet")}
                       </td>
                       {isAdmin && (
                         <td className={cx(tdClass, "text-right whitespace-nowrap")}>
@@ -456,16 +443,14 @@ function Suggestions({ environment, clusterId, isAdmin }: { environment: Environ
                             disabled={busy}
                             onClick={() => update.mutate({ id: s.id, body: { state: "confirmed" } })}
                           >
-                            Bevestigen
-                          </Button>{" "}
+                            {tr("common.bevestigen")}</Button>{" "}
                           <Button
                             variant="secondary"
                             className="px-2.5 py-1"
                             disabled={busy}
                             onClick={() => update.mutate({ id: s.id, body: { state: "ignored" } })}
                           >
-                            Negeren
-                          </Button>
+                            {tr("common.negeren")}</Button>
                         </td>
                       )}
                     </tr>
@@ -476,9 +461,9 @@ function Suggestions({ environment, clusterId, isAdmin }: { environment: Environ
           )}
         </section>
         <section>
-          <h2 className="mb-2 font-semibold">Afhankelijkheden</h2>
+          <h2 className="mb-2 font-semibold">{tr("p.afhankelijkheden.afhankelijkheden")}</h2>
           {suggestedDeps.length === 0 ? (
-            <Empty>Geen voorgestelde afhankelijkheden.</Empty>
+            <Empty>{tr("p.afhankelijkheden.geen_voorgestelde_afhankelijkheden")}</Empty>
           ) : (
             <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white text-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
               {suggestedDeps.map((e) => (
@@ -497,8 +482,8 @@ function Suggestions({ environment, clusterId, isAdmin }: { environment: Environ
         </section>
         {(ignored.length > 0 || ignoredDeps.length > 0) && (
           <section>
-            <h2 className="mb-2 font-semibold">Genegeerd</h2>
-            <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">Deze diensten en afhankelijkheden tellen niet mee en worden niet opnieuw voorgesteld.</p>
+            <h2 className="mb-2 font-semibold">{tr("p.afhankelijkheden.genegeerd")}</h2>
+            <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">{tr("p.afhankelijkheden.deze_diensten_en_afhankelijkheden_tellen")}</p>
             <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white text-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
               {ignored.map((s) => (
                 <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
@@ -516,8 +501,7 @@ function Suggestions({ environment, clusterId, isAdmin }: { environment: Environ
                       disabled={busy}
                       onClick={() => update.mutate({ id: s.id, body: { state: s.source === "discovered" ? "suggested" : "confirmed" } })}
                     >
-                      Terugzetten
-                    </Button>
+                      {tr("common.terugzetten")}</Button>
                   )}
                 </li>
               ))}
@@ -525,7 +509,7 @@ function Suggestions({ environment, clusterId, isAdmin }: { environment: Environ
                 <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                   <span>
                     <span className="font-medium">{arrow(e)}</span>
-                    <span className="text-slate-500"> · afhankelijkheid · {sources[e.source]}</span>
+                    <span className="text-slate-500"> {" "}{tr("p.afhankelijkheden.afhankelijkheid", { v: sources[e.source] })}</span>
                   </span>
                   {isAdmin && (
                     <Button
@@ -534,8 +518,7 @@ function Suggestions({ environment, clusterId, isAdmin }: { environment: Environ
                       disabled={busy}
                       onClick={() => updateDep.mutate({ id: e.id, body: { state: e.source === "discovered" ? "suggested" : "confirmed" } })}
                     >
-                      Terugzetten
-                    </Button>
+                      {tr("common.terugzetten")}</Button>
                   )}
                 </li>
               ))}
@@ -581,33 +564,29 @@ function DepSuggestion({
         {isAdmin && (
           <span className="flex shrink-0 gap-2">
             <Button className="px-2.5 py-1" disabled={busy || !!ignoredEnd} onClick={() => onState("confirmed")}>
-              Bevestigen
-            </Button>
+              {tr("common.bevestigen")}</Button>
             <Button variant="secondary" className="px-2.5 py-1" disabled={busy} onClick={() => onState("ignored")}>
-              Negeren
-            </Button>
+              {tr("common.negeren")}</Button>
           </span>
         )}
       </div>
       <p className="text-slate-600 dark:text-slate-400">
-        {obs ? obs.text : "De agents zagen deze verbinding de afgelopen 24 uur niet meer."}
+        {obs ? obs.text : tr("p.afhankelijkheden.de_agents_zagen_deze_verbinding")}
       </p>
       {obs && obs.lines.length > 1 && (
         <ul className="space-y-0.5 text-xs text-slate-500">
           {obs.lines.map((l) => (
             <li key={`${l.node_id}-${l.unit}-${l.addr}-${l.port}`}>
-              {l.unit} op {l.hostname} naar {l.addr.includes(":") ? `[${l.addr}]` : l.addr}:{l.port} · {timesSeen(l.count)}
-            </li>
+              {tr("p.afhankelijkheden.op_naar", { unit: l.unit, hostname: l.hostname, v: l.addr.includes(":") ? `[${l.addr}]` : l.addr, port: l.port, timesSeen: timesSeen(l.count) })}</li>
           ))}
         </ul>
       )}
       {ignoredEnd ? (
-        <p className="text-xs text-amber-700 dark:text-amber-300">{ignoredEnd.name} is genegeerd; zet die dienst eerst terug om dit te bevestigen.</p>
+        <p className="text-xs text-amber-700 dark:text-amber-300">{tr("p.afhankelijkheden.is_genegeerd_zet_die_dienst", { name: ignoredEnd.name })}</p>
       ) : (
         ends.length > 0 && (
           <p className="text-xs text-slate-500">
-            Bevestigen bevestigt ook {ends.map((s) => s!.name).join(" en ")}, want {ends.length === 1 ? "die is" : "die zijn"} nog een voorstel.
-          </p>
+            {tr("p.afhankelijkheden.bevestigen_bevestigt_ook")}{" "}{ends.map((s) => s!.name).join(tr("p.afhankelijkheden.en"))}{tr("p.afhankelijkheden.want")}{" "}{ends.length === 1 ? tr("p.afhankelijkheden.die_is") : tr("p.afhankelijkheden.die_zijn")} {" "}{tr("p.afhankelijkheden.nog_een_voorstel")}</p>
         )
       )}
     </li>

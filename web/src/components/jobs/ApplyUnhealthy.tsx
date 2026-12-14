@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Alert } from "@/components/ui";
 import { useCluster } from "@/lib/inventory";
 import type { Job } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 type JobWithSteps = Job & { steps?: { error: string; log: string[] }[] };
 
@@ -26,19 +27,15 @@ export function ApplyUnhealthy({ job }: { job: JobWithSteps }) {
   const slug = cluster.data?.slug;
   return (
     <Alert kind="info">
-      <span className="font-medium">De nieuwe versie startte niet gezond.</span> De uitrol stopte op die node; de nodes
-      daarna draaien nog de vorige versie. Kijk eerst naar de laatste logregels hieronder.
-      <span className="mt-1 block">
-        Terug naar de vorige versie: zet bij het cluster <span className="font-medium">Versie</span> terug en kies
-        Toepassen. Migreerde de database al, gebruik dan in het draaiboek{" "}
-        <span className="font-medium">Back-up van vóór de update terugzetten</span>
+      <span className="font-medium">{tr("c.jobs.applyunhealthy.de_nieuwe_versie_startte_niet")}</span> {" "}{tr("c.jobs.applyunhealthy.de_uitrol_stopte_op_die")}<span className="mt-1 block">
+        {tr("c.jobs.applyunhealthy.terug_naar_de_vorige_versie")}{" "}<span className="font-medium">{tr("common.versie")}</span> {" "}{tr("c.jobs.applyunhealthy.terug_en_kies_toepassen_migreerde")}{" "}
+        <span className="font-medium">{tr("c.jobs.applyunhealthy.back_up_van_voor_de")}</span>
         {slug ? (
           <>
             {" "}
             (
             <Link href={`/documentatie?cluster=${encodeURIComponent(slug)}&hoofdstuk=draaiboek`} className="underline">
-              draaiboek openen
-            </Link>
+              {tr("c.jobs.applyunhealthy.draaiboek_openen")}</Link>
             )
           </>
         ) : null}

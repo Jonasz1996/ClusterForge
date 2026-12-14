@@ -18,6 +18,7 @@ import {
   type DriftSource,
 } from "@/lib/drift";
 import { useCluster, type ClusterDetail, type Node } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 const dayFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium" });
 
@@ -36,9 +37,9 @@ const typeDefaults: Record<ClusterDetail["type"], BaselineItems> = {
 
 // Waarom een node nu niet vast te leggen is, of null.
 function notCapturable(n: Node): string | null {
-  if (n.lifecycle !== "active") return "niet actief";
-  if (!n.agent) return "geen agent";
-  if (n.agent.connection === "offline") return "agent niet verbonden";
+  if (n.lifecycle !== "active") return tr("c.drift.baseline.niet_actief");
+  if (!n.agent) return tr("c.drift.baseline.geen_agent");
+  if (n.agent.connection === "offline") return tr("c.drift.baseline.agent_niet_verbonden");
   return null;
 }
 
@@ -67,7 +68,7 @@ export function BaselineWizard({
 }) {
   const cluster = useCluster(clusterId);
   return (
-    <Modal title={node ? "Baseline opnieuw vastleggen" : "Baseline vastleggen"} onClose={onClose} wide>
+    <Modal title={node ? tr("c.drift.baseline.baseline_opnieuw_vastleggen") : tr("c.drift.baseline.baseline_vastleggen")} onClose={onClose} wide>
       <QueryState q={cluster}>
         {cluster.data && <Wizard cluster={cluster.data} source={source} node={node} onClose={onClose} />}
       </QueryState>
@@ -148,12 +149,12 @@ function Wizard({
     await capture.mutateAsync({ ...input(), preview: false });
     onClose();
   };
-  const error = capture.error instanceof Error ? capture.error.message : capture.isError ? "Vastleggen mislukt" : null;
+  const error = capture.error instanceof Error ? capture.error.message : capture.isError ? tr("c.drift.baseline.vastleggen_mislukt") : null;
 
   return (
     <form onSubmit={save} className="space-y-4 text-sm">
       <ol className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
-        {["Nodes", "Wat vastleggen", "Bekijken en opslaan"].map((label, i) => (
+        {[tr("common.nodes"), tr("c.drift.baseline.wat_vastleggen"), tr("c.drift.baseline.bekijken_en_opslaan")].map((label, i) => (
           <li key={label} className={step === i + 1 ? "font-semibold text-slate-900 dark:text-slate-100" : undefined}>
             {i + 1}. {label}
           </li>
@@ -163,10 +164,8 @@ function Wizard({
       {step === 1 && (
         <div className="space-y-3">
           <p className="text-slate-600 dark:text-slate-400">
-            Een baseline onthoudt hoe de gekozen pakketten, services en bestanden er nu bij staan. Daarna meldt ClusterForge
-            elke afwijking. Nodes die je niet kiest, houden hun huidige baseline.
-          </p>
-          {cluster.nodes.length === 0 && <p className="text-slate-500">Dit cluster heeft nog geen nodes.</p>}
+            {tr("c.drift.baseline.een_baseline_onthoudt_hoe_de")}</p>
+          {cluster.nodes.length === 0 && <p className="text-slate-500">{tr("c.drift.baseline.dit_cluster_heeft_nog_geen")}</p>}
           <ul className="divide-y divide-slate-100 rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
             {cluster.nodes.map((n) => {
               const why = notCapturable(n);
@@ -189,26 +188,24 @@ function Wizard({
           </ul>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={onClose}>
-              Annuleren
-            </Button>
+              {tr("common.annuleren")}</Button>
             <Button type="button" disabled={chosen.length === 0} onClick={toStep2}>
-              Volgende
-            </Button>
+              {tr("common.volgende")}</Button>
           </div>
         </div>
       )}
 
       {step === 2 && (
         <div className="space-y-4">
-          <Field label="Pakketten" htmlFor="bl-packages" hint="Eén per regel. Een nieuwere versie telt niet als afwijking.">
+          <Field label={tr("c.drift.baseline.pakketten")} htmlFor="bl-packages" hint={tr("c.drift.baseline.een_per_regel_een_nieuwere")}>
             <Textarea id="bl-packages" rows={rows(packages)} value={packages} onChange={(e) => setPackages(e.target.value)} />
           </Field>
-          <Field label="Services" htmlFor="bl-services" hint="Eén per regel. ClusterForge onthoudt of ze ingeschakeld zijn en draaien.">
+          <Field label={tr("c.drift.baseline.services")} htmlFor="bl-services" hint={tr("c.drift.baseline.een_per_regel_clusterforge_onthoudt")}>
             <Textarea id="bl-services" rows={rows(services)} value={services} onChange={(e) => setServices(e.target.value)} />
           </Field>
           {seen.some((s) => !lines(services).includes(s)) && (
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="text-slate-500">Gezien op de nodes:</span>
+              <span className="text-slate-500">{tr("c.drift.baseline.gezien_op_de_nodes")}</span>
               {seen
                 .filter((s) => !lines(services).includes(s))
                 .map((s) => (
@@ -224,36 +221,33 @@ function Wizard({
             </div>
           )}
           <Field
-            label="Bestanden en mappen"
+            label={tr("c.drift.baseline.bestanden_en_mappen")}
             htmlFor="bl-files"
-            hint="Volledige paden, één per regel. Van een bestand onthoudt ClusterForge rechten, eigenaar en een vingerafdruk van de inhoud, nooit de inhoud zelf."
+            hint={tr("c.drift.baseline.volledige_paden_een_per_regel")}
           >
             <Textarea id="bl-files" rows={rows(files)} className="font-mono text-xs" value={files} onChange={(e) => setFiles(e.target.value)} />
           </Field>
           <div className="flex justify-between gap-2">
             <Button type="button" variant="secondary" onClick={() => setStep(1)}>
-              Terug
-            </Button>
+              {tr("common.terug")}</Button>
             <Button
               type="button"
               disabled={lines(packages).length + lines(services).length + lines(files).length === 0}
               onClick={toStep3}
             >
-              Bekijken
-            </Button>
+              {tr("common.bekijken_2")}</Button>
           </div>
         </div>
       )}
 
       {step === 3 && (
         <div className="space-y-4">
-          {capture.isPending && !preview && <p className="text-slate-500">De agents bekijken de nodes…</p>}
+          {capture.isPending && !preview && <p className="text-slate-500">{tr("c.drift.baseline.de_agents_bekijken_de_nodes")}</p>}
           {error && <Alert>{error}</Alert>}
           {preview && (
             <>
               <p className="text-slate-600 dark:text-slate-400">
-                Dit wordt vastgelegd. Er verandert niets op de nodes; een afwijking verschijnt pas na de volgende wijziging.
-              </p>
+                {tr("c.drift.baseline.dit_wordt_vastgelegd_er_verandert")}</p>
               {preview.nodes.map((n) => (
                 <PreviewNode key={n.node_id} hostname={n.hostname} items={n.items} notes={n.notes} />
               ))}
@@ -261,10 +255,9 @@ function Wizard({
           )}
           <div className="flex justify-between gap-2">
             <Button type="button" variant="secondary" onClick={() => setStep(2)}>
-              Terug
-            </Button>
+              {tr("common.terug")}</Button>
             <Button type="submit" disabled={!preview || capture.isPending}>
-              {capture.isPending && preview ? "Vastleggen…" : "Vastleggen"}
+              {capture.isPending && preview ? tr("c.drift.baseline.vastleggen") : tr("c.drift.baseline.vastleggen_2")}
             </Button>
           </div>
         </div>
@@ -278,7 +271,7 @@ function PreviewNode({ hostname, items, notes }: { hostname: string; items: Base
     <div className="rounded-md border border-slate-200 dark:border-slate-800">
       <div className="border-b border-slate-100 px-3 py-2 font-medium dark:border-slate-800">{hostname}</div>
       {items.length === 0 ? (
-        <p className="px-3 py-2 text-slate-500">Niets om vast te leggen.</p>
+        <p className="px-3 py-2 text-slate-500">{tr("c.drift.baseline.niets_om_vast_te_leggen")}</p>
       ) : (
         <table className="w-full text-left">
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -308,10 +301,10 @@ function PreviewNode({ hostname, items, notes }: { hostname: string; items: Base
 }
 
 const kindLabel: Record<BaselineItem["kind"], string> = {
-  package: "pakket",
+  package: tr("c.drift.baseline.pakket"),
   service: "service",
-  file: "bestand",
-  directory: "map",
+  file: tr("c.drift.baseline.bestand"),
+  directory: tr("c.drift.baseline.map"),
 };
 
 function itemText(it: BaselineItem) {
@@ -364,38 +357,35 @@ export function IgnoreForm({
       onSubmit={submit}
       className="mt-2 space-y-3 rounded-md border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/40"
     >
-      <Field label="Reden" htmlFor={`${id}-reason`} hint="Komt in het logboek en bij de regel te staan.">
+      <Field label={tr("common.reden")} htmlFor={`${id}-reason`} hint={tr("c.drift.baseline.komt_in_het_logboek_en")}>
         <Input id={`${id}-reason`} value={reason} required minLength={3} maxLength={500} onChange={(e) => setReason(e.target.value)} />
       </Field>
       <fieldset className="space-y-1">
-        <legend className="mb-1 text-sm font-medium text-slate-700 dark:text-slate-300">Waar</legend>
+        <legend className="mb-1 text-sm font-medium text-slate-700 dark:text-slate-300">{tr("common.waar")}</legend>
         <label className="flex items-center gap-2">
-          <input type="radio" checked={!everywhere} onChange={() => setEverywhere(false)} /> Alleen op {hostname}
-        </label>
+          <input type="radio" checked={!everywhere} onChange={() => setEverywhere(false)} /> {" "}{tr("c.drift.baseline.alleen_op", { hostname })}</label>
         <label className="flex items-center gap-2">
-          <input type="radio" checked={everywhere} onChange={() => setEverywhere(true)} /> Op alle nodes van dit cluster
-        </label>
+          <input type="radio" checked={everywhere} onChange={() => setEverywhere(true)} /> {" "}{tr("c.drift.baseline.op_alle_nodes_van_dit")}</label>
       </fieldset>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Tot en met" htmlFor={`${id}-until`} hint="Leeg: tot je de regel opheft.">
+        <Field label={tr("c.drift.baseline.tot_en_met")} htmlFor={`${id}-until`} hint={tr("c.drift.baseline.leeg_tot_je_de_regel")}>
           <Input id={`${id}-until`} type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
         </Field>
-        <Field label="Stap" htmlFor={`${id}-key`} hint="Eindig op * voor alles met dit begin.">
+        <Field label={tr("c.drift.baseline.stap")} htmlFor={`${id}-key`} hint={tr("c.drift.baseline.eindig_op_voor_alles_met")}>
           <Input id={`${id}-key`} className="font-mono text-xs" value={key} onChange={(e) => setKey(e.target.value)} />
         </Field>
       </div>
       {create.isError && (
         <Alert>
-          {field === "key" ? "Stap: " : field === "expires_at" ? "Einddatum: " : ""}
-          {create.error instanceof Error ? create.error.message : "Negeren mislukt"}
+          {field === "key" ? tr("c.drift.baseline.stap_2") : field === "expires_at" ? tr("c.drift.baseline.einddatum") : ""}
+          {create.error instanceof Error ? create.error.message : tr("c.drift.baseline.negeren_mislukt")}
         </Alert>
       )}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onDone}>
-          Annuleren
-        </Button>
+          {tr("common.annuleren")}</Button>
         <Button type="submit" disabled={create.isPending}>
-          {create.isPending ? "Negeren…" : "Negeren"}
+          {create.isPending ? tr("c.drift.baseline.negeren") : tr("common.negeren")}
         </Button>
       </div>
     </form>
@@ -415,8 +405,7 @@ export function IgnoredList({ clusterId, nodeId, isAdmin }: { clusterId: string;
         <span aria-hidden className="text-slate-400 transition group-open:rotate-90">
           ›
         </span>
-        Genegeerd ({rules.length})
-      </summary>
+        {tr("c.drift.baseline.genegeerd", { count: rules.length })}</summary>
       <ul className="divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800">
         {rules.map((r) => (
           <IgnoreRow key={r.id} r={r} isAdmin={isAdmin} pending={remove.isPending && remove.variables === r.id} onRemove={() => remove.mutate(r.id)} />
@@ -424,7 +413,7 @@ export function IgnoredList({ clusterId, nodeId, isAdmin }: { clusterId: string;
       </ul>
       {remove.isError && (
         <div className="px-3 pb-3">
-          <Alert>{remove.error instanceof Error ? remove.error.message : "Opheffen mislukt"}</Alert>
+          <Alert>{remove.error instanceof Error ? remove.error.message : tr("c.drift.baseline.opheffen_mislukt")}</Alert>
         </div>
       )}
     </details>
@@ -437,8 +426,8 @@ function IgnoreRow({ r, isAdmin, pending, onRemove }: { r: DriftIgnore; isAdmin:
       <div className="min-w-0 space-y-0.5">
         <div className="flex flex-wrap items-center gap-2">
           <code className="text-xs break-all">{r.key}</code>
-          <span className="text-xs text-slate-500">{r.hostname ? `op ${r.hostname}` : "op alle nodes"}</span>
-          {r.expired && <Badge>verlopen</Badge>}
+          <span className="text-xs text-slate-500">{r.hostname ? tr("c.drift.baseline.op", { hostname: r.hostname }) : tr("c.drift.baseline.op_alle_nodes")}</span>
+          {r.expired && <Badge>{tr("c.drift.baseline.verlopen")}</Badge>}
         </div>
         <div>{r.reason}</div>
         <div className="text-xs text-slate-500">
@@ -449,8 +438,7 @@ function IgnoreRow({ r, isAdmin, pending, onRemove }: { r: DriftIgnore; isAdmin:
       </div>
       {isAdmin && (
         <Button variant="secondary" className="px-2.5 py-1 text-xs" disabled={pending} onClick={onRemove}>
-          Opheffen
-        </Button>
+          {tr("c.drift.baseline.opheffen")}</Button>
       )}
     </li>
   );

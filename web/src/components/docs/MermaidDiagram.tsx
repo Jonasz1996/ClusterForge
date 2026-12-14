@@ -2,6 +2,7 @@
 
 import dagre from "@dagrejs/dagre";
 import { useId, useMemo } from "react";
+import { tr } from "@/lib/tr";
 
 // MermaidDiagram tekent de Mermaid-flowcharts die de documentatie schrijft,
 // als SVG met dagre. Het kent alleen dat deel van Mermaid: flowchart LR of
@@ -211,7 +212,7 @@ export function MermaidDiagram({ source }: { source: string }) {
     <div className="overflow-x-auto rounded-md border border-slate-200 bg-slate-50/60 p-2 dark:border-slate-800 dark:bg-slate-950/40">
       <svg
         role="img"
-        aria-label={"Diagram: " + title}
+        aria-label={tr("c.docs.mermaiddiagram.diagram") + title}
         width={lay.width}
         height={lay.height}
         viewBox={`0 0 ${lay.width} ${lay.height}`}

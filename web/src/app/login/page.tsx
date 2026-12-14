@@ -7,7 +7,7 @@ import { Alert, Button, Input, Label } from "@/components/ui";
 import { api, ApiError, setCsrfToken, unwrap } from "@/lib/api/client";
 import { AccountSetup, RecoveryForm } from "@/components/auth/AccountRecovery";
 import { meQueryKey, returnPath, setupPending, useLogout, useMe } from "@/lib/auth";
-import { useT } from "@/lib/i18n";
+import { useT, tr } from "@/lib/i18n";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -50,7 +50,7 @@ export default function LoginPage() {
   useEffect(() => {
     // Alleen in de browser leesbaar; bij de statische export is er geen URL.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setExpired(new URLSearchParams(window.location.search).has("terug"));
+    setExpired(new URLSearchParams(window.location.search).has(tr("p.login.terug")));
     const fout = new URLSearchParams(window.location.search).get("oidc_fout");
     setOidcError(fout);
     // Backlog 294: Authentik geweigerd, dan meteen de lokale login.

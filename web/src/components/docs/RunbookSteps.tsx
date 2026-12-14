@@ -6,6 +6,7 @@ import { RunCommandAction } from "@/components/RunCommandAction";
 import { Badge, Button, Card, Select } from "@/components/ui";
 import { useMe } from "@/lib/auth";
 import { call } from "@/lib/replace";
+import { tr } from "@/lib/tr";
 
 // Herstelknoppen in het draaiboek (backlog 1): elke stap toont eerst het
 // script en de nodes, en draait pas na "Uitvoeren" in dat venster, als
@@ -47,10 +48,9 @@ export function RunbookSteps({ cluster }: { cluster: string }) {
 
   return (
     <Card className="mb-6 print:hidden">
-      <h3 className="text-sm font-semibold">Herstelknoppen</h3>
+      <h3 className="text-sm font-semibold">{tr("c.docs.runbooksteps.herstelknoppen")}</h3>
       <p className="mt-1 text-xs text-slate-500">
-        De stappen uit dit draaiboek met één knop. Je ziet eerst het script en de nodes; pas na Uitvoeren draait het, met live uitvoer in de taak.
-      </p>
+        {tr("c.docs.runbooksteps.de_stappen_uit_dit_draaiboek")}</p>
       <div className="mt-3 space-y-4">
         {sections.map((sec) => (
           <div key={sec}>
@@ -65,7 +65,7 @@ export function RunbookSteps({ cluster }: { cluster: string }) {
                     <li key={s.key} className="flex flex-wrap items-center gap-2 py-2 text-sm">
                       <span className="min-w-0 flex-1">
                         {s.title}{" "}
-                        {s.read_only ? <Badge tone="slate">alleen lezen</Badge> : <Badge tone="amber">verandert iets</Badge>}
+                        {s.read_only ? <Badge tone="slate">{tr("c.docs.runbooksteps.alleen_lezen")}</Badge> : <Badge tone="amber">{tr("c.docs.runbooksteps.verandert_iets")}</Badge>}
                         <span className="block truncate font-mono text-xs text-slate-500" title={s.script}>
                           {s.script.split("\n")[0]}
                           {s.script.includes("\n") ? " …" : ""}
@@ -74,7 +74,7 @@ export function RunbookSteps({ cluster }: { cluster: string }) {
                       </span>
                       {choose ? (
                         <Select
-                          aria-label={`Node voor ${s.title}`}
+                          aria-label={tr("c.docs.runbooksteps.node_voor", { title: s.title })}
                           className="w-44"
                           value={pick[s.key] ?? online[0]?.id ?? ""}
                           onChange={(e) => setPick((p) => ({ ...p, [s.key]: e.target.value }))}
@@ -87,15 +87,14 @@ export function RunbookSteps({ cluster }: { cluster: string }) {
                           ))}
                         </Select>
                       ) : (
-                        <span className="text-xs text-slate-500">{ids.length > 0 ? hostnames(ids) : "geen node verbonden"}</span>
+                        <span className="text-xs text-slate-500">{ids.length > 0 ? hostnames(ids) : tr("c.docs.runbooksteps.geen_node_verbonden")}</span>
                       )}
                       <Button
                         variant="secondary"
                         disabled={ids.length === 0}
-                        onClick={() => setOpen({ title: `Draaiboek: ${s.title}`, script: s.script, nodeIds: ids })}
+                        onClick={() => setOpen({ title: tr("c.docs.runbooksteps.draaiboek", { title: s.title }), script: s.script, nodeIds: ids })}
                       >
-                        Uitvoeren…
-                      </Button>
+                        {tr("c.docs.runbooksteps.uitvoeren")}</Button>
                     </li>
                   );
                 })}

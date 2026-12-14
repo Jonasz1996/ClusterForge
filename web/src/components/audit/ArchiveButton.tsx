@@ -4,13 +4,14 @@ import { useState } from "react";
 import { Modal } from "@/components/Modal";
 import { Alert, Button, Field, Select } from "@/components/ui";
 import { archiveUrl, useAuditArchive, useSetAuditArchive } from "@/lib/audit";
+import { tr } from "@/lib/tr";
 
 const choices = [0, 12, 24, 36, 60, 120];
 
 const label = (m: number) =>
   m === 0
-    ? "Alles in het logboek houden (uit)"
-    : `${m} maanden in het logboek, ouder naar het archief`;
+    ? tr("c.audit.archivebutton.alles_in_het_logboek_houden")
+    : tr("c.audit.archivebutton.maanden_in_het_logboek_ouder", { m });
 
 const size = (b: number) =>
   b > 1_000_000
@@ -24,8 +25,7 @@ export function ArchiveButton() {
   return (
     <>
       <Button variant="secondary" onClick={() => setOpen(true)}>
-        Archief
-      </Button>
+        {tr("c.audit.archivebutton.archief")}</Button>
       {open && <ArchiveModal onClose={() => setOpen(false)} />}
     </>
   );
@@ -38,31 +38,24 @@ function ArchiveModal({ onClose }: { onClose: () => void }) {
   const a = archive.data;
   const value = keep ?? a?.keep_months ?? 0;
   return (
-    <Modal title="Archief van het logboek" onClose={onClose} wide>
+    <Modal title={tr("c.audit.archivebutton.archief_van_het_logboek")} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         <p className="text-slate-600 dark:text-slate-400">
-          Oude maanden gaan gecomprimeerd naar het archief. Ze blijven in de
-          database van ClusterForge (en dus in elke back-up) en zijn hieronder
-          per maand te downloaden. Wat in het archief zit, staat niet meer in de
-          lijst en telt niet meer mee voor rapporten en &quot;Wat is er
-          stuk&quot;. Het verwijderen van clusters en nodes blijft altijd in het
-          logboek.
-        </p>
+          {tr("c.audit.archivebutton.oude_maanden_gaan_gecomprimeerd_naar")}</p>
         {archive.error && <Alert>{String(archive.error)}</Alert>}
         {a && (
           <>
             <p>
-              Nu in het logboek:{" "}
-              <strong>{a.events.toLocaleString("nl-BE")}</strong> regels
-              {a.oldest && (
-                <> sinds {new Date(a.oldest).toLocaleDateString("nl-BE")}</>
+              {tr("c.audit.archivebutton.nu_in_het_logboek")}{" "}
+              <strong>{a.events.toLocaleString("nl-BE")}</strong> {" "}{tr("c.audit.archivebutton.regels")}{a.oldest && (
+                <> {" "}{tr("c.audit.archivebutton.sinds")}{" "}{new Date(a.oldest).toLocaleDateString("nl-BE")}</>
               )}
               .
             </p>
             <Field
-              label="Bewaartermijn"
+              label={tr("c.audit.archivebutton.bewaartermijn")}
               htmlFor="archief-termijn"
-              hint={`Minstens ${a.min_months} maanden; de database houdt zich daar zelf ook aan.`}
+              hint={tr("c.audit.archivebutton.minstens_maanden_de_database_houdt", { min_months: a.min_months })}
             >
               <Select
                 id="archief-termijn"
@@ -79,35 +72,31 @@ function ArchiveModal({ onClose }: { onClose: () => void }) {
             {save.error && <Alert>{String(save.error)}</Alert>}
             {save.isSuccess && keep === null && (
               <Alert kind="success">
-                Bewaard. Het archiveren loopt binnen enkele uren, een maand per
-                keer.
-              </Alert>
+                {tr("c.audit.archivebutton.bewaard_het_archiveren_loopt_binnen")}</Alert>
             )}
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={onClose}>
-                Sluiten
-              </Button>
+                {tr("common.sluiten")}</Button>
               <Button
                 disabled={save.isPending || value === a.keep_months}
                 onClick={() =>
                   save.mutate(value, { onSuccess: () => setKeep(null) })
                 }
               >
-                Bewaren
-              </Button>
+                {tr("common.bewaren_2")}</Button>
             </div>
             <div>
-              <h3 className="mb-2 font-semibold">Gearchiveerde maanden</h3>
+              <h3 className="mb-2 font-semibold">{tr("c.audit.archivebutton.gearchiveerde_maanden")}</h3>
               {a.months.length === 0 ? (
-                <p className="text-slate-500">Nog niets gearchiveerd.</p>
+                <p className="text-slate-500">{tr("c.audit.archivebutton.nog_niets_gearchiveerd")}</p>
               ) : (
                 <table className="w-full text-left">
                   <thead className="text-xs text-slate-500">
                     <tr>
-                      <th className="py-1">Maand</th>
-                      <th>Regels</th>
-                      <th>Grootte</th>
-                      <th>Controle (sha256)</th>
+                      <th className="py-1">{tr("c.audit.archivebutton.maand")}</th>
+                      <th>{tr("c.audit.archivebutton.regels_2")}</th>
+                      <th>{tr("c.audit.archivebutton.grootte")}</th>
+                      <th>{tr("c.audit.archivebutton.controle_sha256")}</th>
                       <th />
                     </tr>
                   </thead>
@@ -128,8 +117,7 @@ function ArchiveModal({ onClose }: { onClose: () => void }) {
                             className="text-brand-700 hover:underline dark:text-brand-400"
                             href={archiveUrl(m.month)}
                           >
-                            Downloaden
-                          </a>
+                            {tr("common.downloaden")}</a>
                         </td>
                       </tr>
                     ))}

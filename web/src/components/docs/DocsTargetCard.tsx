@@ -16,8 +16,9 @@ import {
   type DocsTarget,
   type DocsTargetInput,
 } from "@/lib/docs";
+import { tr } from "@/lib/tr";
 
-const title = "Documentatie naar GitHub";
+const title = tr("c.docs.docstargetcard.documentatie_naar_github");
 
 // DocsTargetCard koppelt een eigen GitHub-repository waar ClusterForge de
 // documentatie in schrijft, en toont de laatste commit. Het token komt nooit
@@ -32,9 +33,7 @@ export function DocsTargetCard({ isAdmin }: { isAdmin: boolean }) {
     return (
       <Card title={title}>
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Zet <code className="font-mono">CF_MASTER_KEY</code> om de documentatie naar een eigen GitHub-repository te schrijven;
-          het token wordt daarmee versleuteld bewaard.
-        </p>
+          {tr("c.docs.docstargetcard.zet")}{" "}<code className="font-mono">CF_MASTER_KEY</code> {" "}{tr("c.docs.docstargetcard.om_de_documentatie_naar_een")}</p>
       </Card>
     );
   }
@@ -43,20 +42,16 @@ export function DocsTargetCard({ isAdmin }: { isAdmin: boolean }) {
       return (
         <Card title={title}>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Nog niet gekoppeld. Een beheerder kan ClusterForge de documentatie hier naar een eigen GitHub-repository laten
-            schrijven.
-          </p>
+            {tr("c.docs.docstargetcard.nog_niet_gekoppeld_een_beheerder")}</p>
         </Card>
       );
     }
     return (
-      <Card title={t ? "Documentatie naar GitHub: koppeling wijzigen" : title}>
+      <Card title={t ? tr("c.docs.docstargetcard.documentatie_naar_github_koppeling_wijzi") : title}>
         <div className="space-y-4">
           {!t && (
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              ClusterForge schrijft de documentatie tien minuten na een wijziging en elke nacht naar een eigen repository: één
-              commit met alleen de bestanden die veranderden. Neem niet de repository van GitOps; GitOps schrijft nooit naar Git.
-            </p>
+              {tr("c.docs.docstargetcard.clusterforge_schrijft_de_documentatie_ti")}</p>
           )}
           <TokenHelp />
           <TargetForm
@@ -101,11 +96,10 @@ function TargetStatus({
                   publish.mutate(undefined, { onSuccess: setResult });
                 }}
               >
-                {publish.isPending ? "Publiceren…" : "Nu publiceren"}
+                {publish.isPending ? tr("c.docs.docstargetcard.publiceren") : tr("c.docs.docstargetcard.nu_publiceren")}
               </Button>
               <Button variant="secondary" onClick={onEdit}>
-                Bewerken
-              </Button>
+                {tr("common.bewerken")}</Button>
               <Button
                 variant="secondary"
                 disabled={save.isPending}
@@ -119,47 +113,45 @@ function TargetStatus({
                   })
                 }
               >
-                {t.enabled ? "Pauzeren" : "Weer aanzetten"}
+                {t.enabled ? tr("c.docs.docstargetcard.pauzeren") : tr("common.weer_aanzetten")}
               </Button>
               <Button
                 variant="ghost"
                 disabled={remove.isPending}
                 onClick={async () => {
-                  if (await askConfirm(`Koppeling met ${t.repository} verwijderen? Wat al in de repository staat, blijft daar.`))
+                  if (await askConfirm(tr("c.docs.docstargetcard.koppeling_met_verwijderen_wat_al", { repository: t.repository })))
                     remove.mutate();
                 }}
               >
-                Verwijderen
-              </Button>
+                {tr("common.verwijderen")}</Button>
             </span>
           )}
         </span>
       }
     >
       <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[10rem_1fr]">
-        <dt className="text-slate-500">Repository</dt>
+        <dt className="text-slate-500">{tr("common.repository")}</dt>
         <dd>
           <a href={t.web_url} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline dark:text-sky-300">
             {t.repository}
           </a>
         </dd>
-        <dt className="text-slate-500">Branch en map</dt>
+        <dt className="text-slate-500">{tr("c.docs.docstargetcard.branch_en_map")}</dt>
         <dd>
           <a href={t.folder_url} target="_blank" rel="noreferrer" className="hover:underline">
             <code className="text-xs">{t.branch}</code> · <code className="text-xs">{t.path ? `${t.path}/` : "hoofdmap"}</code>
           </a>
         </dd>
-        <dt className="text-slate-500">Publiceren</dt>
+        <dt className="text-slate-500">{tr("c.docs.docstargetcard.publiceren_2")}</dt>
         <dd>
           {t.enabled ? (
-            "Tien minuten na een wijziging en elke nacht om 06:00"
+            tr("c.docs.docstargetcard.tien_minuten_na_een_wijziging")
           ) : (
             <span className="inline-flex flex-wrap items-center gap-2">
-              <Badge tone="amber">Gepauzeerd</Badge> ClusterForge publiceert alleen met Nu publiceren
-            </span>
+              <Badge tone="amber">{tr("c.docs.docstargetcard.gepauzeerd")}</Badge> {" "}{tr("c.docs.docstargetcard.clusterforge_publiceert_alleen_met_nu")}</span>
           )}
         </dd>
-        <dt className="text-slate-500">Laatste commit</dt>
+        <dt className="text-slate-500">{tr("c.docs.docstargetcard.laatste_commit")}</dt>
         <dd>
           {commit ? (
             <span className="inline-flex flex-wrap items-center gap-x-2">
@@ -169,21 +161,19 @@ function TargetStatus({
               </span>
             </span>
           ) : (
-            <span className="text-slate-400">Nog geen</span>
+            <span className="text-slate-400">{tr("c.docs.docstargetcard.nog_geen")}</span>
           )}
         </dd>
-        <dt className="text-slate-500">Gecontroleerd</dt>
+        <dt className="text-slate-500">{tr("c.docs.docstargetcard.gecontroleerd")}</dt>
         <dd>
-          {t.last_checked_at ? ago(t.last_checked_at) : "nog niet gecontroleerd"}
-          {pending && !t.last_error && <span className="text-slate-500"> · er wacht een publicatie</span>}
+          {t.last_checked_at ? ago(t.last_checked_at) : tr("c.docs.docstargetcard.nog_niet_gecontroleerd")}
+          {pending && !t.last_error && <span className="text-slate-500"> {" "}{tr("c.docs.docstargetcard.er_wacht_een_publicatie")}</span>}
         </dd>
       </dl>
       {t.last_error && (
         <div className="mt-4">
           <Alert>
-            De laatste poging mislukte: {t.last_error}. ClusterForge probeert het om de vijf minuten opnieuw, en de documentatie
-            in ClusterForge zelf blijft gewoon bij.
-          </Alert>
+            {tr("c.docs.docstargetcard.de_laatste_poging_mislukte_clusterforge", { last_error: t.last_error })}</Alert>
         </div>
       )}
       {result && (
@@ -191,11 +181,11 @@ function TargetStatus({
           <Alert kind="success">
             {result.commit ? (
               <>
-                Commit <CommitLink sha={result.commit.sha} url={result.commit.url} /> met{" "}
+                {tr("common.commit")}{" "}<CommitLink sha={result.commit.sha} url={result.commit.url} /> {" "}{tr("c.docs.docstargetcard.met")}{" "}
                 {result.files.length === 1 ? "1 bestand" : `${result.files.length} bestanden`}.
               </>
             ) : (
-              "Alles stond al in GitHub; er kwam geen commit."
+              tr("c.docs.docstargetcard.alles_stond_al_in_github")
             )}
           </Alert>
         </div>
@@ -236,19 +226,19 @@ function TargetForm({ initial, onDone, onCancel }: { initial?: DocsTarget; onDon
   return (
     <form onSubmit={submit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Repository" htmlFor="docs-repo" hint="eigenaar/naam, of de link naar de repository op GitHub.">
+        <Field label={tr("common.repository")} htmlFor="docs-repo" hint={tr("c.docs.docstargetcard.eigenaar_naam_of_de_link")}>
           <Input
             id="docs-repo"
             value={repository}
             onChange={(e) => setRepository(e.target.value)}
             required
-            placeholder="Jonasz1996/clusterforge-docs"
+            placeholder={tr("c.docs.docstargetcard.jonasz1996_clusterforge_docs")}
           />
         </Field>
         <Field
-          label="Token"
+          label={tr("c.docs.docstargetcard.token")}
           htmlFor="docs-token"
-          hint={initial ? "Leeg laten om het huidige te houden." : "Een fine-grained token met alleen Contents: Read and write."}
+          hint={initial ? tr("c.docs.docstargetcard.leeg_laten_om_het_huidige") : tr("c.docs.docstargetcard.een_fine_grained_token_met")}
         >
           <Input
             id="docs-token"
@@ -261,33 +251,31 @@ function TargetForm({ initial, onDone, onCancel }: { initial?: DocsTarget; onDon
           />
         </Field>
         <Field
-          label="Branch"
+          label={tr("c.docs.docstargetcard.branch")}
           htmlFor="docs-branch"
-          hint="Bestaat ze nog niet, dan maakt ClusterForge ze met alleen de documentatie."
+          hint={tr("c.docs.docstargetcard.bestaat_ze_nog_niet_dan")}
         >
-          <Input id="docs-branch" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="main" />
+          <Input id="docs-branch" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder={tr("c.docs.docstargetcard.main")} />
         </Field>
         <Field
-          label="Map"
+          label={tr("c.docs.docstargetcard.map")}
           htmlFor="docs-path"
-          hint="Leeg is de hoofdmap van de repository; daar vervangt het overzicht README.md."
+          hint={tr("c.docs.docstargetcard.leeg_is_de_hoofdmap_van")}
         >
-          <Input id="docs-path" value={path} onChange={(e) => setPath(e.target.value)} placeholder="docs" />
+          <Input id="docs-path" value={path} onChange={(e) => setPath(e.target.value)} placeholder={tr("c.docs.docstargetcard.docs")} />
         </Field>
       </div>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-0.5" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
         <span>
-          Automatisch publiceren
-          <span className="block text-xs text-slate-500">
-            Tien minuten na een wijziging en elke nacht. Uit: alleen met Nu publiceren.
-          </span>
+          {tr("c.docs.docstargetcard.automatisch_publiceren")}<span className="block text-xs text-slate-500">
+            {tr("c.docs.docstargetcard.tien_minuten_na_een_wijziging_2")}</span>
         </span>
       </label>
       <details className="text-sm">
-        <summary className="cursor-pointer text-slate-600 dark:text-slate-400">GitHub Enterprise</summary>
+        <summary className="cursor-pointer text-slate-600 dark:text-slate-400">{tr("c.docs.docstargetcard.github_enterprise")}</summary>
         <div className="mt-3 max-w-md">
-          <Field label="API-adres" htmlFor="docs-api" hint="Leeg voor github.com; bij GitHub Enterprise https://host/api/v3.">
+          <Field label={tr("c.docs.docstargetcard.api_adres")} htmlFor="docs-api" hint={tr("c.docs.docstargetcard.leeg_voor_github_com_bij")}>
             <Input
               id="docs-api"
               value={apiUrl}
@@ -301,17 +289,16 @@ function TargetForm({ initial, onDone, onCancel }: { initial?: DocsTarget; onDon
       {save.isError && <Alert>{save.error.message}</Alert>}
       {test.data && (
         <Alert kind="success">
-          De verbinding werkt en het token mag schrijven.{" "}
+          {tr("c.docs.docstargetcard.de_verbinding_werkt_en_het")}{" "}
           {test.data.branch_exists
             ? `Branch ${branch || "main"} bestaat; ${test.data.files === 0 ? "er staan nog geen documenten" : `er staan al ${test.data.files} documenten`} in ${path.trim() ? `${path.trim()}/` : "de hoofdmap"}.`
-            : `Branch ${branch} bestaat nog niet; ClusterForge maakt ze bij de eerste publicatie.`}
+            : tr("c.docs.docstargetcard.branch_bestaat_nog_niet_clusterforge", { branch })}
         </Alert>
       )}
       <div className="flex flex-wrap justify-end gap-2">
         {onCancel && (
           <Button type="button" variant="secondary" onClick={onCancel}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
         )}
         <Button
           type="button"
@@ -319,10 +306,10 @@ function TargetForm({ initial, onDone, onCancel }: { initial?: DocsTarget; onDon
           disabled={repository.trim() === "" || test.isPending}
           onClick={() => test.mutate(input())}
         >
-          {test.isPending ? "Testen…" : "Testen"}
+          {test.isPending ? tr("common.testen") : tr("c.docs.docstargetcard.testen")}
         </Button>
         <Button type="submit" disabled={save.isPending}>
-          {save.isPending ? "Verbinding testen…" : "Opslaan"}
+          {save.isPending ? tr("common.verbinding_testen") : tr("common.opslaan")}
         </Button>
       </div>
     </form>
@@ -333,21 +320,17 @@ function TargetForm({ initial, onDone, onCancel }: { initial?: DocsTarget; onDon
 function TokenHelp() {
   return (
     <details className="rounded-md bg-slate-50 p-3 text-sm dark:bg-slate-800/50">
-      <summary className="cursor-pointer font-medium">Zo maak je de repository en het token op GitHub</summary>
+      <summary className="cursor-pointer font-medium">{tr("c.docs.docstargetcard.zo_maak_je_de_repository")}</summary>
       <ol className="mt-2 list-decimal space-y-1 pl-5 text-slate-600 dark:text-slate-400">
         <li>
-          Maak een private repository, bijvoorbeeld <code className="font-mono">clusterforge-docs</code>, en vink &ldquo;Add a
-          README file&rdquo; aan: in een lege repository kan ClusterForge niet schrijven.
-        </li>
-        <li>Ga naar Settings → Developer settings → Personal access tokens → Fine-grained tokens en kies Generate new token.</li>
-        <li>Kies bij Repository access &ldquo;Only select repositories&rdquo; en alleen die repository.</li>
-        <li>Zet bij Permissions alleen Contents op Read and write. Meer is niet nodig.</li>
-        <li>Kopieer het token en plak het hieronder; het wordt versleuteld bewaard en komt nooit terug.</li>
+          {tr("c.docs.docstargetcard.maak_een_private_repository_bijvoorbeeld")}{" "}<code className="font-mono">clusterforge-docs</code>{tr("c.docs.docstargetcard.en_vink_add_a_readme")}</li>
+        <li>{tr("c.docs.docstargetcard.ga_naar_settings_developer_settings")}</li>
+        <li>{tr("c.docs.docstargetcard.kies_bij_repository_access_only")}</li>
+        <li>{tr("c.docs.docstargetcard.zet_bij_permissions_alleen_contents")}</li>
+        <li>{tr("c.docs.docstargetcard.kopieer_het_token_en_plak")}</li>
       </ol>
       <p className="mt-2 text-slate-600 dark:text-slate-400">
-        ClusterForge schrijft alleen in de branch en map die je hier kiest, met ClusterForge als auteur. Een bestand dat je zelf
-        in de map zet, blijft staan.
-      </p>
+        {tr("c.docs.docstargetcard.clusterforge_schrijft_alleen_in_de")}</p>
     </details>
   );
 }

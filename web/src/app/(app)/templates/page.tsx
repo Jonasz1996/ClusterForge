@@ -6,6 +6,7 @@ import { Badge, Card, PageHeader } from "@/components/ui";
 import { paramTypes, useTemplates, type Template } from "@/lib/deploy";
 import { kindLabel } from "@/lib/deps";
 import { typeLabel, useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 export default function TemplatesPage() {
   const templates = useTemplates();
@@ -13,10 +14,7 @@ export default function TemplatesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Templates"
-        description="Recepten voor een volledig cluster: de VM's, de software erop en de controles achteraf. Ze zitten in de server ingebouwd."
-      />
+      <PageHeader title={tr("p.templates.templates")} description={tr("p.templates.recepten_voor_een_volledig_cluster")} />
       <QueryState q={templates}>
         {templates.data?.map((t) => (
           <TemplateCard key={t.name} t={t} isAdmin={isAdmin} />
@@ -47,7 +45,7 @@ function TemplateCard({ t, isAdmin }: { t: Template; isAdmin: boolean }) {
               href={`/clusters/uitrollen?template=${encodeURIComponent(t.name)}`}
               className="rounded-md bg-brand-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-brand-700"
             >
-              Uitrollen
+              {tr("p.templates.uitrollen")}
             </Link>
           )}
         </span>
@@ -55,13 +53,13 @@ function TemplateCard({ t, isAdmin }: { t: Template; isAdmin: boolean }) {
     >
       <p className="text-sm text-slate-700 dark:text-slate-300">{t.description}</p>
       <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[10rem_1fr]">
-        <dt className="text-slate-500">Clustertype</dt>
+        <dt className="text-slate-500">{tr("p.templates.clustertype")}</dt>
         <dd>{typeLabel(t.cluster_type)}</dd>
-        <dt className="text-slate-500">Rollen</dt>
+        <dt className="text-slate-500">{tr("p.templates.rollen")}</dt>
         <dd>{roles}</dd>
         {t.services.length > 0 && (
           <>
-            <dt className="text-slate-500">Diensten</dt>
+            <dt className="text-slate-500">{tr("common.diensten")}</dt>
             <dd>
               <Services t={t} />
             </dd>
@@ -72,10 +70,10 @@ function TemplateCard({ t, isAdmin }: { t: Template; isAdmin: boolean }) {
         <table className={tableClass}>
           <thead className="border-b border-slate-200 dark:border-slate-800">
             <tr>
-              <th className={thClass}>Parameter</th>
-              <th className={thClass}>Soort</th>
-              <th className={thClass}>Standaard</th>
-              <th className={thClass}>Uitleg</th>
+              <th className={thClass}>{tr("p.templates.parameter")}</th>
+              <th className={thClass}>{tr("common.soort")}</th>
+              <th className={thClass}>{tr("p.templates.standaard")}</th>
+              <th className={thClass}>{tr("p.templates.uitleg")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -89,7 +87,7 @@ function TemplateCard({ t, isAdmin }: { t: Template; isAdmin: boolean }) {
                 </td>
                 <td className={tdClass}>
                   {paramTypes[p.type]}
-                  {p.immutable && <div className="text-xs text-slate-500">ligt vast na de uitrol</div>}
+                  {p.immutable && <div className="text-xs text-slate-500">{tr("p.templates.ligt_vast_na_de_uitrol")}</div>}
                   {p.choices.length > 0 && <div className="text-xs text-slate-500">{p.choices.join(", ")}</div>}
                   {p.choices.length === 0 && (p.min || p.max) && (
                     <div className="text-xs text-slate-500">
@@ -100,7 +98,11 @@ function TemplateCard({ t, isAdmin }: { t: Template; isAdmin: boolean }) {
                   )}
                 </td>
                 <td className={tdClass}>
-                  {p.default ?? <span className="text-slate-400">{p.type === "secret" ? "gegenereerd" : p.optional ? "leeg" : "verplicht"}</span>}
+                  {p.default ?? (
+                    <span className="text-slate-400">
+                      {p.type === "secret" ? tr("p.templates.gegenereerd") : p.optional ? tr("common.leeg") : tr("p.templates.verplicht")}
+                    </span>
+                  )}
                 </td>
                 <td className={`${tdClass} text-slate-600 dark:text-slate-400`}>{p.help}</td>
               </tr>

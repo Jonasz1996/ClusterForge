@@ -2,6 +2,7 @@
 
 import { Badge } from "@/components/ui";
 import { changeStatuses, commitTitle, fileStates, shortSha, type GitChangeStatus, type GitCommit, type GitFileState } from "@/lib/gitops";
+import { tr } from "@/lib/tr";
 
 export function FileStateBadge({ state }: { state: GitFileState }) {
   const s = fileStates[state];
@@ -38,7 +39,7 @@ export function CommitLine({ c }: { c: GitCommit }) {
       <span className="text-slate-500">
         {c.author} · {fmt.format(new Date(c.date))}
       </span>
-      {c.verified ? <Badge tone="green">Geverifieerd</Badge> : <Badge>Niet ondertekend</Badge>}
+      {c.verified ? <Badge tone="green">{tr("c.gitops.bits.geverifieerd")}</Badge> : <Badge>{tr("c.gitops.bits.niet_ondertekend")}</Badge>}
     </span>
   );
 }

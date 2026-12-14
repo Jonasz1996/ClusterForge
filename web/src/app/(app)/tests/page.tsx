@@ -9,15 +9,16 @@ import { PageHeader, Select } from "@/components/ui";
 import type { components } from "@/lib/api/schema";
 import { runResults, type TestRun } from "@/lib/failover";
 import { useTestRuns } from "@/lib/verify";
+import { tr } from "@/lib/tr";
 
 type Kind = components["schemas"]["TestRunKind"];
 type Result = components["schemas"]["TestRunResult"];
 
 const kinds: Record<Kind, string> = {
-  "failover.test": "Failovertest",
-  "disaster.run": "Rampoefening",
-  "backup.verify": "Back-upcontrole",
-  "dr.rehearsal": "DR-repetitie",
+  "failover.test": tr("p.tests.failovertest"),
+  "disaster.run": tr("p.tests.rampoefening"),
+  "backup.verify": tr("p.tests.back_upcontrole"),
+  "dr.rehearsal": tr("p.tests.dr_repetitie"),
 };
 
 const fmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short" });
@@ -43,20 +44,20 @@ function TestsInner() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Tests"
-        description="Elke failovertest, rampoefening, DR-repetitie en back-upcontrole met zijn uitkomst. Nieuwste eerst; klik een run voor het rapport."
+        title={tr("p.tests.tests")}
+        description={tr("p.tests.elke_failovertest_rampoefening_dr_repeti")}
       />
       <div className="flex flex-wrap items-center gap-3">
-        <Select aria-label="Soort" className="w-48" value={kind} onChange={(e) => setKind(e.target.value as Kind | "")}>
-          <option value="">Alle soorten</option>
+        <Select aria-label={tr("common.soort")} className="w-48" value={kind} onChange={(e) => setKind(e.target.value as Kind | "")}>
+          <option value="">{tr("p.tests.alle_soorten")}</option>
           {Object.entries(kinds).map(([k, label]) => (
             <option key={k} value={k}>
               {label}
             </option>
           ))}
         </Select>
-        <Select aria-label="Uitkomst" className="w-44" value={result} onChange={(e) => setResult(e.target.value as Result | "")}>
-          <option value="">Elke uitkomst</option>
+        <Select aria-label={tr("common.uitkomst")} className="w-44" value={result} onChange={(e) => setResult(e.target.value as Result | "")}>
+          <option value="">{tr("p.tests.elke_uitkomst")}</option>
           {Object.entries(runResults).map(([r, { label }]) => (
             <option key={r} value={r}>
               {label}
@@ -67,9 +68,9 @@ function TestsInner() {
       <QueryState q={q}>
         {q.data && (
           <>
-            <RunTable runs={q.data} empty={kind || result ? "Geen runs met deze filters." : "Nog geen tests gedraaid."} />
+            <RunTable runs={q.data} empty={kind || result ? tr("p.tests.geen_runs_met_deze_filters") : tr("p.tests.nog_geen_tests_gedraaid")} />
             {q.data.length === 200 && (
-              <p className="text-sm text-slate-500">Alleen de nieuwste 200 runs; kies een filter voor oudere.</p>
+              <p className="text-sm text-slate-500">{tr("p.tests.alleen_de_nieuwste_200_runs")}</p>
             )}
           </>
         )}
@@ -84,10 +85,10 @@ function RunTable({ runs, empty }: { runs: TestRun[]; empty: string }) {
       <table className={tableClass}>
         <thead className="border-b border-slate-200 dark:border-slate-800">
           <tr>
-            <th className={thClass}>Uitkomst</th>
-            <th className={thClass}>Wat</th>
-            <th className={thClass}>Cluster</th>
-            <th className={thClass}>Gestart</th>
+            <th className={thClass}>{tr("common.uitkomst")}</th>
+            <th className={thClass}>{tr("p.tests.wat")}</th>
+            <th className={thClass}>{tr("common.cluster")}</th>
+            <th className={thClass}>{tr("common.gestart")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -95,7 +96,7 @@ function RunTable({ runs, empty }: { runs: TestRun[]; empty: string }) {
             <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
               <td className={`${tdClass} whitespace-nowrap`}>
                 <RunBadge run={r} />
-                {r.restored === false && <div className="mt-1 text-xs text-red-700 dark:text-red-300">niet hersteld</div>}
+                {r.restored === false && <div className="mt-1 text-xs text-red-700 dark:text-red-300">{tr("p.tests.niet_hersteld")}</div>}
               </td>
               <td className={tdClass}>
                 <div className="text-xs text-slate-500">{kinds[r.kind]}</div>
@@ -111,7 +112,7 @@ function RunTable({ runs, empty }: { runs: TestRun[]; empty: string }) {
               </td>
               <td className={`${tdClass} whitespace-nowrap text-slate-600 tabular-nums dark:text-slate-400`}>
                 {fmt.format(new Date(r.created_at))}
-                {r.trigger === "schedule" && <div className="text-xs text-slate-400">gepland</div>}
+                {r.trigger === "schedule" && <div className="text-xs text-slate-400">{tr("p.tests.gepland")}</div>}
               </td>
             </tr>
           ))}
@@ -133,7 +134,7 @@ function what(r: TestRun) {
   if (r.disaster) return r.disaster.name;
   if (r.rehearsal) return r.rehearsal.name;
   if (r.definition) return r.definition.name;
-  return r.hostname || "Back-up";
+  return r.hostname || tr("p.tests.back_up");
 }
 
 // Clusters toont bij een rampoefening elk cluster dat ze mat.

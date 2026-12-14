@@ -7,23 +7,13 @@ import { Alert, Badge, Button, Card, Textarea } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
 import { netLines, useNetCluster, useNetClusterSave } from "@/lib/netreqs";
 import { usePlugins } from "@/lib/plugins";
+import { tr } from "@/lib/tr";
 
 // Firewall-vereisten van een cluster (plugin firewallvereisten, 7/12): wat de
 // rollen op de firewall nodig hebben, de open punten per firewall en de extra
 // vereisten (YAML: rol → network-blok, of * voor alle rollen).
 
-const example = `# Voorbeeld: rol → blok (of * voor alle rollen)
-node:
-  egress_fqdn: [api.example.org]
-  egress_ports:
-    - {proto: tcp, port: 587, to: smtp-relay.brevo.com}
-  ingress_lan:
-    - {proto: tcp, port: 8080, note: webinterface}
-  wan_forward:
-    - {proto: udp, port: 3478, note: TURN}
-  publish_npm:
-    - {port: 8086}
-`;
+const example = tr("c.netreqs.clusternetreqs.voorbeeld_rol_blok_of_voor");
 
 export function ClusterNetReqsCard({ clusterId, isAdmin }: { clusterId: string; isAdmin: boolean }) {
   const plugins = usePlugins().data;
@@ -34,8 +24,8 @@ export function ClusterNetReqsCard({ clusterId, isAdmin }: { clusterId: string; 
   if (off) return null;
   const d = q.data;
   return (
-    <Card title="Firewall-vereisten">
-      {q.isError && <Alert>{q.error instanceof ApiError ? q.error.message : "Laden mislukte."}</Alert>}
+    <Card title={tr("c.netreqs.clusternetreqs.firewall_vereisten")}>
+      {q.isError && <Alert>{q.error instanceof ApiError ? q.error.message : tr("c.netreqs.clusternetreqs.laden_mislukte")}</Alert>}
       {d?.skipped && <p className="text-sm text-slate-500">{d.skipped}</p>}
       {d && !d.skipped && (
         <div className="space-y-3 text-sm">
@@ -45,10 +35,10 @@ export function ClusterNetReqsCard({ clusterId, isAdmin }: { clusterId: string; 
             return (
               <div key={r.name}>
                 <div className="font-medium">
-                  Rol {r.name} {r.source && <span className="text-xs font-normal text-slate-500">uit {r.source}</span>}
+                  {tr("c.netreqs.clusternetreqs.rol", { name: r.name })}{" "}{r.source && <span className="text-xs font-normal text-slate-500">{tr("c.netreqs.clusternetreqs.uit", { source: r.source })}</span>}
                 </div>
                 {lines.length === 0 ? (
-                  <p className="text-xs text-slate-500">Niets eigen; alleen de basis (registries, GitHub, CrowdSec …) als die aan staat.</p>
+                  <p className="text-xs text-slate-500">{tr("c.netreqs.clusternetreqs.niets_eigen_alleen_de_basis")}</p>
                 ) : (
                   <ul className="list-disc pl-5 text-xs text-slate-600 dark:text-slate-300">
                     {lines.map((l) => (
@@ -61,21 +51,20 @@ export function ClusterNetReqsCard({ clusterId, isAdmin }: { clusterId: string; 
           })}
           {d.open.map((o) => (
             <div key={o.firewall_key} className="text-xs">
-              <Badge tone={o.count ? "amber" : "green"}>{o.count ? `${o.count} open` : "in orde"}</Badge>{" "}
+              <Badge tone={o.count ? "amber" : "green"}>{o.count ? `${o.count} open` : tr("c.netreqs.clusternetreqs.in_orde")}</Badge>{" "}
               <Link className="underline" href={`/opnsense/vereisten?fw=${o.firewall_key}`}>
-                op {o.firewall}
-              </Link>{" "}
+                {tr("c.netreqs.clusternetreqs.op", { firewall: o.firewall })}</Link>{" "}
               <span className="text-slate-500">({new Date(o.checked_at).toLocaleString("nl-BE")})</span>
             </div>
           ))}
           {d.open.length === 0 && (
             <p className="text-xs text-slate-500">
-              Nog niet vergeleken met een firewall; zie <Link className="underline" href="/opnsense/vereisten">OPNsense → Vereisten</Link>.
+              {tr("c.netreqs.clusternetreqs.nog_niet_vergeleken_met_een")}{" "}<Link className="underline" href="/opnsense/vereisten">{tr("c.netreqs.clusternetreqs.opnsense_vereisten")}</Link>.
             </p>
           )}
           {isAdmin && edit === null && (
             <Button variant="secondary" onClick={() => setEdit(d.extra || example)}>
-              Extra vereisten {d.extra ? "wijzigen" : "toevoegen"}
+              {tr("c.netreqs.clusternetreqs.extra_vereisten")}{" "}{d.extra ? tr("c.netreqs.clusternetreqs.wijzigen") : tr("c.netreqs.clusternetreqs.toevoegen")}
             </Button>
           )}
           {!isAdmin && d.extra && <pre className="text-xs whitespace-pre-wrap">{d.extra}</pre>}
@@ -91,15 +80,13 @@ export function ClusterNetReqsCard({ clusterId, isAdmin }: { clusterId: string; 
                         setEdit(null);
                         toast("Bewaard.");
                       },
-                      onError: (e) => toast(e instanceof ApiError ? e.message : "Bewaren mislukte.", "error"),
+                      onError: (e) => toast(e instanceof ApiError ? e.message : tr("c.netreqs.clusternetreqs.bewaren_mislukte"), "error"),
                     })
                   }
                 >
-                  Bewaren
-                </Button>
+                  {tr("common.bewaren_2")}</Button>
                 <Button variant="ghost" onClick={() => setEdit(null)}>
-                  Annuleren
-                </Button>
+                  {tr("common.annuleren")}</Button>
               </div>
             </div>
           )}

@@ -19,14 +19,15 @@ import {
   type ManagedCronJobInput,
 } from "@/lib/cronjobs";
 import { useCluster, useClusters, useIsAdmin, useNodes } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 const presets: { label: string; schedule: string }[] = [
-  { label: "Elk uur", schedule: "0 * * * *" },
-  { label: "Elke 6 uur", schedule: "0 */6 * * *" },
-  { label: "Elke dag om 03:00", schedule: "0 3 * * *" },
-  { label: "Op werkdagen om 07:00", schedule: "0 7 * * 1-5" },
-  { label: "Elke zondag om 04:00", schedule: "0 4 * * 0" },
-  { label: "De 1e van de maand om 02:00", schedule: "0 2 1 * *" },
+  { label: tr("p.cronjobs.bewerken.elk_uur"), schedule: "0 * * * *" },
+  { label: tr("p.cronjobs.bewerken.elke_6_uur"), schedule: "0 */6 * * *" },
+  { label: tr("p.cronjobs.bewerken.elke_dag_om_03_00"), schedule: "0 3 * * *" },
+  { label: tr("p.cronjobs.bewerken.op_werkdagen_om_07_00"), schedule: "0 7 * * 1-5" },
+  { label: tr("p.cronjobs.bewerken.elke_zondag_om_04_00"), schedule: "0 4 * * 0" },
+  { label: tr("p.cronjobs.bewerken.de_1e_van_de_maand"), schedule: "0 2 1 * *" },
 ];
 
 const timeFmt = new Intl.DateTimeFormat("nl-BE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -62,13 +63,13 @@ function EditInner() {
   const initialCluster = params.get("cluster") ?? "";
   const found = useCronjobs();
   const cluster = useCluster(adoptKey !== "" ? initialCluster : "");
-  if (!isAdmin) return <Alert>Alleen een beheerder kan cronjobs maken of wijzigen.</Alert>;
-  if (id !== "" && !job) return <p className="text-sm text-slate-500">Laden…</p>;
+  if (!isAdmin) return <Alert>{tr("p.cronjobs.bewerken.alleen_een_beheerder_kan_cronjobs")}</Alert>;
+  if (id !== "" && !job) return <p className="text-sm text-slate-500">{tr("common.laden")}</p>;
   if (adoptKey !== "") {
-    if (!found.data || !cluster.data) return <p className="text-sm text-slate-500">Laden…</p>;
+    if (!found.data || !cluster.data) return <p className="text-sm text-slate-500">{tr("common.laden")}</p>;
     const g = found.data.find((x) => x.cluster_id === initialCluster);
     const origin = g?.jobs.find((j) => j.key === adoptKey);
-    if (!g || !origin) return <Alert>Die cronjob staat niet (meer) op de nodes van dit cluster.</Alert>;
+    if (!g || !origin) return <Alert>{tr("p.cronjobs.bewerken.die_cronjob_staat_niet_meer")}</Alert>;
     return <JobForm key={`overnemen-${adoptKey}`} initialCluster={initialCluster} origin={origin} initial={adoptInput(origin, g, cluster.data.vips.length > 0)} />;
   }
   return <JobForm key={job?.id ?? "nieuw"} job={job} initialCluster={initialCluster} />;
@@ -135,16 +136,13 @@ function JobForm({
     return (
       <div className="space-y-4">
         <PageHeader title={`${form.name} overgenomen`} />
-        {toggle.isPending && <p className="text-sm text-slate-500">De oude regel gaat in commentaar op {originOn.map((n) => n.hostname).join(", ")}…</p>}
+        {toggle.isPending && <p className="text-sm text-slate-500">{tr("p.cronjobs.bewerken.de_oude_regel_gaat_in", { originOn: originOn.map((n) => n.hostname).join(", ") })}</p>}
         {toggle.isError && (
           <Alert>
-            De beheerde job staat er, maar de oude regel kon niet overal uit: {toggle.error.message}. Zet hem uit bij Gevonden op de nodes, anders draait
-            de job twee keer.
-          </Alert>
+            {tr("p.cronjobs.bewerken.de_beheerde_job_staat_er", { message: toggle.error.message })}</Alert>
         )}
         <Link href={`/cronjobs/job?id=${created}`} className="text-sm text-brand-700 hover:underline dark:text-sky-300">
-          Naar de job
-        </Link>
+          {tr("p.cronjobs.bewerken.naar_de_job")}</Link>
       </div>
     );
   }
@@ -152,23 +150,20 @@ function JobForm({
   return (
     <div className="space-y-6">
       <PageHeader
-        title={id ? `${job?.name} bewerken` : "Cronjob toevoegen"}
-        description="Een beheerde cronjob staat als systemd-timer op de nodes van het cluster. cf-agent start het commando, houdt bij of het lukte en stuurt de uitvoer naar ClusterForge."
+        title={id ? `${job?.name} bewerken` : tr("p.cronjobs.bewerken.cronjob_toevoegen")}
+        description={tr("p.cronjobs.bewerken.een_beheerde_cronjob_staat_als")}
       />
       {origin && (
         <Alert kind="info">
-          Overnemen van {origin.file}
-          {origin.line ? `, regel ${origin.line}` : ""} op {origin.nodes.map((n) => n.hostname).join(", ")}. Na het opslaan zet ClusterForge die regel in
-          commentaar, met &quot;# uitgezet door ClusterForge&quot; ervoor; terugzetten kan bij Gevonden op de nodes.
-          {form.command.includes("***") &&
-            " Het commando bevat een wachtwoord dat ClusterForge niet ziet (***). Zet het in een bestand op de node, zoals ~/.my.cnf, en pas het commando aan."}
+          {tr("p.cronjobs.bewerken.overnemen_van", { file: origin.file })}{origin.line ? `, regel ${origin.line}` : ""} {" "}{tr("p.cronjobs.bewerken.op_na_het_opslaan_zet", { v: origin.nodes.map((n) => n.hostname).join(", ") })}{form.command.includes("***") &&
+            tr("p.cronjobs.bewerken.het_commando_bevat_een_wachtwoord")}
         </Alert>
       )}
       <Card>
         <div className="grid max-w-2xl gap-4">
-          <Field label="Cluster" htmlFor="cluster">
+          <Field label={tr("common.cluster")} htmlFor="cluster">
             <Select id="cluster" value={clusterId} disabled={id !== ""} onChange={(e) => setClusterId(e.target.value)}>
-              <option value="">Kies een cluster</option>
+              <option value="">{tr("p.cronjobs.bewerken.kies_een_cluster")}</option>
               {(clusters.data ?? []).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -177,7 +172,7 @@ function JobForm({
             </Select>
           </Field>
           {id === "" && (
-            <Field label="Soort" htmlFor="kind">
+            <Field label={tr("common.soort")} htmlFor="kind">
               <Select
                 id="kind"
                 value={form.kind ?? "command"}
@@ -186,26 +181,26 @@ function JobForm({
                   set(kind === "sync" ? { kind, run_on: form.run_on === "all" ? "vip" : form.run_on, user: "root", sync } : { kind, sync: undefined });
                 }}
               >
-                <option value="command">Commando</option>
-                <option value="sync">Bestandssync (rsync over SSH)</option>
+                <option value="command">{tr("common.commando")}</option>
+                <option value="sync">{tr("p.cronjobs.bewerken.bestandssync_rsync_over_ssh")}</option>
               </Select>
               {err("kind")}
             </Field>
           )}
-          <Field label="Naam" htmlFor="name" hint="Zoals nextcloud-opruimen; uniek in het cluster.">
+          <Field label={tr("common.naam")} htmlFor="name" hint={tr("p.cronjobs.bewerken.zoals_nextcloud_opruimen_uniek_in")}>
             <Input id="name" value={form.name} onChange={(e) => set({ name: e.target.value })} />
             {err("name")}
           </Field>
-          <Field label="Wanneer" htmlFor="schedule" hint="Een cronregel: minuut uur dag maand weekdag.">
+          <Field label={tr("common.wanneer")} htmlFor="schedule" hint={tr("p.cronjobs.bewerken.een_cronregel_minuut_uur_dag")}>
             <div className="flex flex-wrap gap-2">
               <Input id="schedule" className="w-48 font-mono" value={form.schedule} onChange={(e) => set({ schedule: e.target.value })} />
               <Select
                 value=""
                 className="w-auto"
                 onChange={(e) => e.target.value !== "" && set({ schedule: e.target.value })}
-                aria-label="Kies een schema"
+                aria-label={tr("p.cronjobs.bewerken.kies_een_schema")}
               >
-                <option value="">Kies uit de lijst…</option>
+                <option value="">{tr("p.cronjobs.bewerken.kies_uit_de_lijst")}</option>
                 {presets.map((p) => (
                   <option key={p.schedule} value={p.schedule}>
                     {p.label}
@@ -215,24 +210,24 @@ function JobForm({
             </div>
             {schedule.data && (
               <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                {schedule.data.describe}. Volgende runs: {schedule.data.next.slice(0, 3).map((t) => timeFmt.format(new Date(t))).join(", ")}.
+                {tr("p.cronjobs.bewerken.volgende_runs", { describe: schedule.data.describe })}{" "}{schedule.data.next.slice(0, 3).map((t) => timeFmt.format(new Date(t))).join(", ")}.
               </p>
             )}
             {schedule.isError && <p className="mt-1 text-sm text-red-700 dark:text-red-300">{schedule.error.message}</p>}
             {err("schedule")}
           </Field>
-          <Field label={isSync ? "Bron" : "Waar"} htmlFor="run_on">
+          <Field label={isSync ? tr("common.bron") : tr("common.waar")} htmlFor="run_on">
             <Select id="run_on" value={form.run_on} onChange={(e) => set({ run_on: e.target.value as ManagedCronJobInput["run_on"] })}>
-              <option value="vip">{isSync ? "De node met het VIP (verhuist mee)" : "Op de node met het VIP (verhuist mee)"}</option>
-              <option value="node">{isSync ? "Eén vaste node" : "Op één vaste node"}</option>
-              {!isSync && <option value="all">Op alle nodes van het cluster</option>}
+              <option value="vip">{isSync ? tr("p.cronjobs.bewerken.de_node_met_het_vip") : tr("p.cronjobs.bewerken.op_de_node_met_het")}</option>
+              <option value="node">{isSync ? tr("p.cronjobs.bewerken.een_vaste_node") : tr("p.cronjobs.bewerken.op_een_vaste_node")}</option>
+              {!isSync && <option value="all">{tr("p.cronjobs.bewerken.op_alle_nodes_van_het")}</option>}
             </Select>
             {err("run_on")}
           </Field>
           {form.run_on === "node" && (
-            <Field label="Node" htmlFor="node">
+            <Field label={tr("common.node")} htmlFor="node">
               <Select id="node" value={form.node_id ?? ""} onChange={(e) => set({ node_id: e.target.value || null })}>
-                <option value="">Kies een node</option>
+                <option value="">{tr("p.cronjobs.bewerken.kies_een_node")}</option>
                 {clusterNodes.map((n) => (
                   <option key={n.id} value={n.id}>
                     {n.hostname}
@@ -244,26 +239,25 @@ function JobForm({
           )}
           {isSync ? (
             <>
-              <Field label="Map op de bron" htmlFor="source" hint="Zoals /var/www/nextcloud/data/. De inhoud van deze map gaat mee.">
+              <Field label={tr("p.cronjobs.bewerken.map_op_de_bron")} htmlFor="source" hint={tr("p.cronjobs.bewerken.zoals_var_www_nextcloud_data")}>
                 <Input id="source" className="font-mono" value={sync.source} onChange={(e) => setSync({ source: e.target.value })} />
                 {err("sync.source")}
               </Field>
-              <Field label="Naar" htmlFor="to_cluster">
+              <Field label={tr("p.cronjobs.bewerken.naar")} htmlFor="to_cluster">
                 <Select id="to_cluster" value={sync.to_cluster_id ?? ""} onChange={(e) => setSync({ to_cluster_id: e.target.value || null })}>
-                  <option value="">De andere nodes van dit cluster</option>
+                  <option value="">{tr("p.cronjobs.bewerken.de_andere_nodes_van_dit")}</option>
                   {otherClusters.map((c) => (
                     <option key={c.id} value={c.id}>
-                      Alle nodes van {c.name}
-                    </option>
+                      {tr("p.cronjobs.bewerken.alle_nodes_van", { name: c.name })}</option>
                   ))}
                 </Select>
                 {err("sync.to_cluster_id")}
               </Field>
-              <Field label="Map op het doel" htmlFor="target" hint="Leeg is dezelfde map als op de bron.">
+              <Field label={tr("p.cronjobs.bewerken.map_op_het_doel")} htmlFor="target" hint={tr("p.cronjobs.bewerken.leeg_is_dezelfde_map_als")}>
                 <Input id="target" className="font-mono" value={sync.target ?? ""} onChange={(e) => setSync({ target: e.target.value })} />
                 {err("sync.target")}
               </Field>
-              <Field label="Niet meenemen" htmlFor="exclude" hint="Eén patroon per regel, zoals *.part of cache/.">
+              <Field label={tr("p.cronjobs.bewerken.niet_meenemen")} htmlFor="exclude" hint={tr("p.cronjobs.bewerken.een_patroon_per_regel_zoals")}>
                 <Textarea
                   id="exclude"
                   rows={3}
@@ -277,40 +271,39 @@ function JobForm({
                 {err("sync.exclude")}
               </Field>
               <Field
-                label="Voorbereiding op de bron"
+                label={tr("p.cronjobs.bewerken.voorbereiding_op_de_bron")}
                 htmlFor="before"
-                hint="Optioneel. Een commando dat de bron eerst draait, als root, zoals een kopie van een SQLite-database met sqlite3 .backup. Faalt het, dan kopieert de sync niets."
+                hint={tr("p.cronjobs.bewerken.optioneel_een_commando_dat_de")}
               >
                 <Input id="before" className="font-mono" value={sync.before ?? ""} onChange={(e) => setSync({ before: e.target.value })} />
                 {err("sync.before")}
               </Field>
-              <Field label="Bandbreedte in MB/s" htmlFor="bwlimit" hint="0 is onbeperkt.">
+              <Field label={tr("p.cronjobs.bewerken.bandbreedte_in_mb_s")} htmlFor="bwlimit" hint={tr("p.cronjobs.bewerken.n0_is_onbeperkt")}>
                 <Input id="bwlimit" type="number" min={0} className="w-32" value={sync.bwlimit_mb ?? 0} onChange={(e) => setSync({ bwlimit_mb: Number(e.target.value) })} />
                 {err("sync.bwlimit_mb")}
               </Field>
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={sync.delete ?? false} onChange={(e) => setSync({ delete: e.target.checked })} />
-                Op het doel weghalen wat op de bron weg is (doe eerst een proefrun)
-              </label>
+                {tr("p.cronjobs.bewerken.op_het_doel_weghalen_wat")}</label>
               {err("sync")}
             </>
           ) : (
             <>
-              <Field label="Gebruiker" htmlFor="user">
+              <Field label={tr("common.gebruiker")} htmlFor="user">
                 <Input id="user" className="w-48" value={form.user} onChange={(e) => set({ user: e.target.value })} />
                 {err("user")}
               </Field>
               <Field
-                label="Commando"
+                label={tr("common.commando")}
                 htmlFor="command"
-                hint="Draait met /bin/sh -c. Zet een wachtwoord liever in een bestand op de node (zoals ~/.my.cnf) dan in het commando."
+                hint={tr("p.cronjobs.bewerken.draait_met_bin_sh_c")}
               >
                 <Textarea id="command" rows={5} className="font-mono" value={form.command} onChange={(e) => set({ command: e.target.value })} />
                 {err("command")}
               </Field>
             </>
           )}
-          <Field label="Tijdslimiet in minuten" htmlFor="timeout" hint="Daarna stopt cf-agent de job. Een run die nog loopt als de volgende moet starten, slaat die over.">
+          <Field label={tr("p.cronjobs.bewerken.tijdslimiet_in_minuten")} htmlFor="timeout" hint={tr("p.cronjobs.bewerken.daarna_stopt_cf_agent_de")}>
             <Input
               id="timeout"
               type="number"
@@ -322,28 +315,26 @@ function JobForm({
             />
             {err("timeout_seconds")}
           </Field>
-          <Field label="Opnieuw proberen" htmlFor="retries" hint="Mislukt een run, dan probeert cf-agent het een minuut later nog eens.">
+          <Field label={tr("p.cronjobs.bewerken.opnieuw_proberen")} htmlFor="retries" hint={tr("p.cronjobs.bewerken.mislukt_een_run_dan_probeert")}>
             <Select id="retries" className="w-auto" value={form.retries ?? 0} onChange={(e) => set({ retries: Number(e.target.value) })}>
-              <option value={0}>Niet</option>
-              <option value={1}>1 keer</option>
-              <option value={2}>2 keer</option>
-              <option value={3}>3 keer</option>
+              <option value={0}>{tr("p.cronjobs.bewerken.niet")}</option>
+              <option value={1}>{tr("p.cronjobs.bewerken.n1_keer")}</option>
+              <option value={2}>{tr("p.cronjobs.bewerken.n2_keer")}</option>
+              <option value={3}>{tr("p.cronjobs.bewerken.n3_keer")}</option>
             </Select>
             {err("retries")}
           </Field>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={form.alert ?? true} onChange={(e) => set({ alert: e.target.checked })} />
-            Een incident openen als de job mislukt, tot hij weer lukt
-          </label>
+            {tr("p.cronjobs.bewerken.een_incident_openen_als_de")}</label>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={form.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
-            Aan
-          </label>
+            {tr("p.cronjobs.bewerken.aan")}</label>
           {prod && cluster && <ProdConfirm slug={cluster.slug} value={confirm} onChange={setConfirm} />}
           {save.isError && !fieldError && <Alert>{save.error.message}</Alert>}
           <div>
             <Button disabled={clusterId === "" || save.isPending || (!!origin && form.command.includes("***")) || (prod && !prodConfirmed(cluster?.slug ?? "", confirm, totp))} onClick={submit}>
-              {save.isPending ? "Bezig…" : id ? "Opslaan" : origin ? "Overnemen" : "Toevoegen"}
+              {save.isPending ? tr("common.bezig_3") : id ? tr("common.opslaan") : origin ? tr("p.cronjobs.bewerken.overnemen") : tr("common.toevoegen")}
             </Button>
           </div>
         </div>

@@ -18,6 +18,7 @@ import {
 } from "@/lib/backups";
 import { useIsAdmin } from "@/lib/inventory";
 import { recent, useTestRuns, useVerifyRuns } from "@/lib/verify";
+import { tr } from "@/lib/tr";
 
 export default function BackupsPage() {
   const q = useBackups();
@@ -32,39 +33,35 @@ export default function BackupsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Back-ups"
-        description="Hoe oud de nieuwste back-up van elke VM in Proxmox is, welke VM's in geen back-upjob zitten en of een back-up echt terug te zetten is. Back-ups maken blijft de taak van Proxmox."
+        title={tr("p.back_ups.back_ups")}
+        description={tr("p.back_ups.hoe_oud_de_nieuwste_back")}
       />
       <QueryState q={q}>
         {conns.length === 0 ? (
           <Empty>
-            Nog geen Proxmox gekoppeld.{" "}
+            {tr("p.back_ups.nog_geen_proxmox_gekoppeld")}{" "}
             <Link href="/proxmox" className="text-brand-600 hover:underline dark:text-brand-500">
-              Koppel Proxmox
-            </Link>{" "}
-            om de back-ups te zien.
-          </Empty>
+              {tr("p.back_ups.koppel_proxmox")}</Link>{" "}
+            {tr("p.back_ups.om_de_back_ups_te")}</Empty>
         ) : (
           <>
             <Tiles items={items} conns={conns} />
             <Card
               title={
                 <span className="flex flex-wrap items-center justify-between gap-2">
-                  <span>Per node</span>
-                  <Select className="w-auto text-sm font-normal" aria-label="Tonen" value={only} onChange={(e) => setOnly(e.target.value)}>
-                    <option value="">Alle VM&apos;s</option>
-                    <option value="problemen">Alleen te oud, ontbrekend of onbekend</option>
+                  <span>{tr("p.back_ups.per_node")}</span>
+                  <Select className="w-auto text-sm font-normal" aria-label={tr("p.back_ups.tonen")} value={only} onChange={(e) => setOnly(e.target.value)}>
+                    <option value="">{tr("p.back_ups.alle_vm_s")}</option>
+                    <option value="problemen">{tr("p.back_ups.alleen_te_oud_ontbrekend_of")}</option>
                   </Select>
                 </span>
               }
             >
               {nodeItems.length === 0 ? (
                 <p className="text-sm text-slate-500">
-                  Nog geen node gekoppeld aan zijn VM in Proxmox. Dat gebeurt vanzelf als de naam overeenkomt, of bij de
-                  node onder Proxmox. Een VM zonder node zet je bij Ook bewaken hieronder.
-                </p>
+                  {tr("p.back_ups.nog_geen_node_gekoppeld_aan")}</p>
               ) : shown.length === 0 ? (
-                <p className="text-sm text-slate-500">Elke node heeft een verse back-up.</p>
+                <p className="text-sm text-slate-500">{tr("p.back_ups.elke_node_heeft_een_verse")}</p>
               ) : (
                 <BackupTable items={shown} isAdmin={isAdmin} />
               )}
@@ -73,7 +70,7 @@ export default function BackupsPage() {
               <ConnectionCard key={c.id} c={c} items={items.filter((it) => it.connection_id === c.id)} isAdmin={isAdmin} />
             ))}
             <SandboxesCard sandboxes={q.data?.sandboxes ?? []} isAdmin={isAdmin} />
-            <Card title="Geschiedenis van de controles">
+            <Card title={tr("p.back_ups.geschiedenis_van_de_controles")}>
               <VerifyHistory runs={(runs.data ?? []).slice(0, 20)} />
             </Card>
           </>
@@ -100,27 +97,27 @@ function Tiles({ items, conns }: { items: BackupItem[]; conns: BackupConnection[
   const last = rejected.data?.[0];
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Tile label="Verse back-up" value={`${fresh} van ${items.length}`} tone={fresh === items.length ? "good" : "plain"} />
+      <Tile label={tr("p.back_ups.verse_back_up")} value={`${fresh} van ${items.length}`} tone={fresh === items.length ? "good" : "plain"} />
       <Tile
-        label="Gecontroleerd, laatste 30 dagen"
+        label={tr("p.back_ups.gecontroleerd_laatste_30_dagen")}
         value={`${verified} van ${eligible.length}`}
         tone={eligible.length > 0 && verified === eligible.length ? "good" : "plain"}
       />
       <Tile
-        label="Laatste afgekeurde controle"
+        label={tr("p.back_ups.laatste_afgekeurde_controle")}
         value={
           last ? (
             <Link href={reportHref(last.id)} className="hover:underline">
               {last.hostname}, {dayFmt.format(new Date(last.finished_at ?? last.created_at))}
             </Link>
           ) : (
-            "geen"
+            tr("common.geen_2")
           )
         }
         tone={last && recent(last.finished_at ?? last.created_at) ? "bad" : "plain"}
       />
       <Tile
-        label="Niet in een back-upjob"
+        label={tr("p.back_ups.niet_in_een_back_upjob")}
         value={unknownCoverage && uncovered === 0 ? "onbekend" : String(uncovered)}
         tone={uncovered > 0 ? "warn" : "plain"}
       />
@@ -151,10 +148,10 @@ function ConnectionCard({ c, items, isAdmin }: { c: BackupConnection; items: Bac
     <Card
       title={
         <span className="flex flex-wrap items-center justify-between gap-2">
-          <span>Proxmox: {c.name}</span>
+          <span>{tr("p.back_ups.proxmox", { name: c.name })}</span>
           {isAdmin && (
             <Button variant="secondary" disabled={refresh.isPending} onClick={() => refresh.mutate(c.id)}>
-              {refresh.isPending ? "Lezen…" : "Nu verversen"}
+              {refresh.isPending ? tr("p.back_ups.lezen") : tr("p.back_ups.nu_verversen")}
             </Button>
           )}
         </span>
@@ -162,19 +159,17 @@ function ConnectionCard({ c, items, isAdmin }: { c: BackupConnection; items: Bac
     >
       <div className="space-y-5 text-sm">
         <p className="text-slate-600 dark:text-slate-400">
-          {c.checked_at ? `Back-ups ${ago(c.checked_at)} gelezen` : "Back-ups nog niet gelezen"}; {c.backup_count}{" "}
-          {c.backup_count === 1 ? "back-up" : "back-ups"} bekend.
-        </p>
+          {c.checked_at ? tr("p.back_ups.back_ups_gelezen", { ago: ago(c.checked_at) }) : tr("p.back_ups.back_ups_nog_niet_gelezen")}; {c.backup_count}{" "}
+          {tr("p.back_ups.bekend", { v: c.backup_count === 1 ? "back-up" : "back-ups" })}</p>
         {c.error && <Alert>{c.error}</Alert>}
         <WatchSection c={c} items={items} isAdmin={isAdmin} />
         <div>
-          <h3 className="mb-1 font-medium">Niet in een back-upjob</h3>
+          <h3 className="mb-1 font-medium">{tr("p.back_ups.niet_in_een_back_upjob")}</h3>
           {c.not_backed_up === null ? (
             <p className="text-slate-500">
-              Onbekend: Proxmox liet dit niet lezen. Het API-token heeft daarvoor het recht Sys.Audit nodig.
-            </p>
+              {tr("p.back_ups.onbekend_proxmox_liet_dit_niet")}</p>
           ) : c.not_backed_up.length === 0 ? (
-            <p className="text-slate-500">Elke VM en container zit in een back-upjob.</p>
+            <p className="text-slate-500">{tr("p.back_ups.elke_vm_en_container_zit")}</p>
           ) : (
             <ul className="flex flex-wrap gap-2">
               {c.not_backed_up.map((g) => (
@@ -184,7 +179,7 @@ function ConnectionCard({ c, items, isAdmin }: { c: BackupConnection; items: Bac
                       {g.node.name}
                     </Link>
                   ) : (
-                    g.name || "naamloos"
+                    g.name || tr("p.back_ups.naamloos")
                   )}{" "}
                   <span className="text-xs text-slate-500">
                     {g.type === "lxc" ? "CT" : "VM"} {g.vmid}
@@ -214,20 +209,18 @@ function WatchSection({ c, items, isAdmin }: { c: BackupConnection; items: Backu
       await save.mutateAsync(next);
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Opslaan mislukt");
+      setError(err instanceof Error ? err.message : tr("common.opslaan_mislukt"));
       return false;
     }
   }
 
   return (
     <div>
-      <h3 className="mb-1 font-medium">Ook bewaken</h3>
+      <h3 className="mb-1 font-medium">{tr("p.back_ups.ook_bewaken")}</h3>
       <p className="mb-2 text-slate-500">
-        VM&apos;s zonder node waarvan de back-up toch bewaakt wordt, zoals de container van ClusterForge zelf. Ze vallen
-        onder de standaard van 8 dagen (192 uur).
-      </p>
+        {tr("p.back_ups.vm_s_zonder_node_waarvan")}</p>
       {c.watch.length === 0 ? (
-        <p className="text-slate-500">Geen.</p>
+        <p className="text-slate-500">{tr("p.back_ups.geen")}</p>
       ) : (
         <ul className="divide-y divide-slate-100 rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
           {c.watch.map((w) => {
@@ -235,7 +228,7 @@ function WatchSection({ c, items, isAdmin }: { c: BackupConnection; items: Backu
             const byNode = !it && items.find((x) => x.vmid === w.vmid && x.node);
             return (
               <li key={w.vmid} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
-                <span className="font-medium">{w.label || it?.name || "naamloos"}</span>
+                <span className="font-medium">{w.label || it?.name || tr("p.back_ups.naamloos")}</span>
                 <span className="text-xs text-slate-500">VM {w.vmid}</span>
                 {it ? (
                   <>
@@ -246,23 +239,21 @@ function WatchSection({ c, items, isAdmin }: { c: BackupConnection; items: Backu
                   </>
                 ) : byNode && byNode.node ? (
                   <span className="text-xs text-slate-500">
-                    Hoort bij node{" "}
+                    {tr("p.back_ups.hoort_bij_node")}{" "}
                     <Link href={`/nodes/detail?id=${byNode.node.id}`} className="hover:underline">
                       {byNode.node.name}
                     </Link>{" "}
-                    en wordt daar al bewaakt.
-                  </span>
+                    {tr("p.back_ups.en_wordt_daar_al_bewaakt")}</span>
                 ) : null}
                 {isAdmin && (
                   <Button
                     variant="ghost"
                     className="ml-auto px-2 py-1 text-xs"
                     disabled={save.isPending}
-                    aria-label={`VM ${w.vmid} niet meer bewaken`}
+                    aria-label={tr("p.back_ups.vm_niet_meer_bewaken", { vmid: w.vmid })}
                     onClick={() => void put(c.watch.filter((x) => x.vmid !== w.vmid))}
                   >
-                    Verwijderen
-                  </Button>
+                    {tr("common.verwijderen")}</Button>
                 )}
               </li>
             );
@@ -276,11 +267,11 @@ function WatchSection({ c, items, isAdmin }: { c: BackupConnection; items: Backu
             e.preventDefault();
             const n = Number(vmid);
             if (!Number.isInteger(n) || n < 100) {
-              setError("Een VMID is een getal vanaf 100.");
+              setError(tr("p.back_ups.een_vmid_is_een_getal"));
               return;
             }
             if (c.watch.some((w) => w.vmid === n)) {
-              setError(`VM ${n} staat al in de lijst.`);
+              setError(tr("p.back_ups.vm_staat_al_in_de", { n }));
               return;
             }
             if (await put([...c.watch, { vmid: n, label: label.trim() }])) {
@@ -294,18 +285,17 @@ function WatchSection({ c, items, isAdmin }: { c: BackupConnection; items: Backu
             <Input id={`watch-vmid-${c.id}`} inputMode="numeric" placeholder="105" value={vmid} onChange={(e) => setVmid(e.target.value)} />
           </div>
           <div className="min-w-48 flex-1">
-            <Label htmlFor={`watch-label-${c.id}`}>Label</Label>
+            <Label htmlFor={`watch-label-${c.id}`}>{tr("p.back_ups.label")}</Label>
             <Input
               id={`watch-label-${c.id}`}
-              placeholder="bijvoorbeeld clusterforge"
+              placeholder={tr("p.back_ups.bijvoorbeeld_clusterforge")}
               maxLength={100}
               value={label}
               onChange={(e) => setLabel(e.target.value)}
             />
           </div>
           <Button type="submit" variant="secondary" disabled={save.isPending || !vmid}>
-            Toevoegen
-          </Button>
+            {tr("common.toevoegen")}</Button>
         </form>
       )}
       {error && (

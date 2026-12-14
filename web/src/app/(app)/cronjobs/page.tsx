@@ -8,6 +8,7 @@ import { Empty, QueryState } from "@/components/inventory/bits";
 import { CopyBlock } from "@/components/inventory/InstallAgent";
 import { Button, Card, PageHeader, Select } from "@/components/ui";
 import { useCronjobs, useRefreshCronjobs } from "@/lib/cronjobs";
+import { tr } from "@/lib/tr";
 
 export default function CronjobsPage() {
   const groups = useCronjobs();
@@ -22,51 +23,46 @@ export default function CronjobsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Cronjobs"
-        description="Beheerde cronjobs van ClusterForge, en elke cronjob en systemd-timer die al op je nodes stond: wanneer hij draait, wat hij doet, en hoe de laatste run ging."
+        title={tr("p.cronjobs.cronjobs")}
+        description={tr("p.cronjobs.beheerde_cronjobs_van_clusterforge_en")}
         actions={
           <Button variant="secondary" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
-            {refresh.isPending || refresh.isSuccess ? "Wordt gelezen…" : "Nu opnieuw lezen"}
+            {refresh.isPending || refresh.isSuccess ? tr("p.cronjobs.wordt_gelezen") : tr("p.cronjobs.nu_opnieuw_lezen")}
           </Button>
         }
       />
 
       {oldAgents.length > 0 && (
-        <Card title="Agent bijwerken">
+        <Card title={tr("p.cronjobs.agent_bijwerken")}>
           <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
-            Op {oldAgents.join(", ")} draait een agent die de cronjobs nog niet kan lezen. Werk hem bij met deze regel op elke node;
-            de cronjobs verschijnen binnen vijf minuten.
-          </p>
+            {tr("p.cronjobs.op_draait_een_agent_die", { oldAgents: oldAgents.join(", ") })}</p>
           <CopyBlock text={upgradeCommand()} />
         </Card>
       )}
 
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <label className="flex items-center gap-2">
-          Cluster
-          <Select value={cluster} onChange={(e) => setCluster(e.target.value)} className="w-auto">
-            <option value="">Alle</option>
+          {tr("common.cluster")}<Select value={cluster} onChange={(e) => setCluster(e.target.value)} className="w-auto">
+            <option value="">{tr("p.cronjobs.alle")}</option>
             {(groups.data ?? []).map((g) => (
               <option key={g.key} value={g.key}>
-                {g.cluster_id ? g.cluster_name : "Nodes zonder cluster"}
+                {g.cluster_id ? g.cluster_name : tr("p.cronjobs.nodes_zonder_cluster")}
               </option>
             ))}
           </Select>
         </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={showSystem} onChange={(e) => setShowSystem(e.target.checked)} />
-          Ook de jobs van Debian-pakketten tonen
-        </label>
+          {tr("p.cronjobs.ook_de_jobs_van_debian")}</label>
       </div>
 
       <ManagedCard cluster={cluster} />
 
-      <h2 className="text-lg font-semibold">Gevonden op de nodes</h2>
+      <h2 className="text-lg font-semibold">{tr("p.cronjobs.gevonden_op_de_nodes")}</h2>
       <QueryState q={groups}>
         {shown.length === 0 ? (
           <Empty>
-            Nog geen cronjobs gelezen. ClusterForge leest ze op elke node met cf-agent 16 of nieuwer, elke vijf minuten.
-          </Empty>
+            {tr("p.cronjobs.nog_geen_cronjobs_gelezen_clusterforge")}</Empty>
         ) : (
           <div className="space-y-6">
             {shown.map((g) => (

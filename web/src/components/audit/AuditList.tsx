@@ -12,13 +12,14 @@ import {
   type AuditEntry,
   type AuditFilter,
 } from "@/lib/audit";
+import { tr } from "@/lib/tr";
 
 const linkClass = "text-brand-600 hover:underline dark:text-brand-500";
 
 // AuditList toont regels van het logboek: tijd, wie, wat en het cluster. Een
 // regel klapt open voor de wijzigingen, herkomst en de ruwe gegevens.
 export function AuditList({ items, compact = false }: { items: AuditEntry[]; compact?: boolean }) {
-  if (items.length === 0) return <p className="text-sm text-slate-500">Geen regels gevonden.</p>;
+  if (items.length === 0) return <p className="text-sm text-slate-500">{tr("c.audit.auditlist.geen_regels_gevonden")}</p>;
   return (
     <ul className="divide-y divide-slate-100 dark:divide-slate-800">
       {items.map((e) => (
@@ -38,7 +39,7 @@ function AuditRow({ e, compact }: { e: AuditEntry; compact: boolean }) {
           type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
-          aria-label={open ? "Details verbergen" : "Details tonen"}
+          aria-label={open ? tr("common.details_verbergen") : tr("common.details_tonen")}
           className="mt-0.5 shrink-0 rounded px-1 text-xs text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
         >
           {open ? "▾" : "▸"}
@@ -58,7 +59,7 @@ function AuditRow({ e, compact }: { e: AuditEntry; compact: boolean }) {
             ) : (
               e.summary
             )}
-            {e.subject.deleted && <span className="text-slate-500"> (verwijderd)</span>}
+            {e.subject.deleted && <span className="text-slate-500"> {" "}{tr("c.audit.auditlist.verwijderd")}</span>}
             {!compact && e.cluster && e.subject.type !== "cluster" && (
               <span className="text-slate-500">
                 {" · "}
@@ -86,36 +87,36 @@ function AuditDetails({ e }: { e: AuditEntry }) {
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="text-xs text-slate-500">
-              <th className="py-1 pr-3 font-medium">Veld</th>
-              <th className="py-1 pr-3 font-medium">Was</th>
-              <th className="py-1 font-medium">Wordt</th>
+              <th className="py-1 pr-3 font-medium">{tr("c.audit.auditlist.veld")}</th>
+              <th className="py-1 pr-3 font-medium">{tr("c.audit.auditlist.was")}</th>
+              <th className="py-1 font-medium">{tr("c.audit.auditlist.wordt")}</th>
             </tr>
           </thead>
           <tbody>
             {e.changes.map((c) => (
               <tr key={c.field} className="align-top">
                 <td className="py-1 pr-3 text-slate-600 dark:text-slate-400">{c.label}</td>
-                <td className="py-1 pr-3 break-all">{c.from || <span className="text-slate-400">leeg</span>}</td>
-                <td className="py-1 break-all">{c.to || <span className="text-slate-400">leeg</span>}</td>
+                <td className="py-1 pr-3 break-all">{c.from || <span className="text-slate-400">{tr("common.leeg")}</span>}</td>
+                <td className="py-1 break-all">{c.to || <span className="text-slate-400">{tr("common.leeg")}</span>}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
       <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1">
-        <dt className="text-slate-500">Soort</dt>
+        <dt className="text-slate-500">{tr("common.soort")}</dt>
         <dd>
           <code className="text-xs">{e.action}</code>
         </dd>
         {e.ip && (
           <>
-            <dt className="text-slate-500">IP-adres</dt>
+            <dt className="text-slate-500">{tr("c.audit.auditlist.ip_adres")}</dt>
             <dd className="tabular-nums">{e.ip}</dd>
           </>
         )}
         {e.session && (
           <>
-            <dt className="text-slate-500">Sessie</dt>
+            <dt className="text-slate-500">{tr("c.audit.auditlist.sessie")}</dt>
             <dd>
               <code className="text-xs" title="Regels met dezelfde code komen uit dezelfde login">
                 {e.session}
@@ -125,7 +126,7 @@ function AuditDetails({ e }: { e: AuditEntry }) {
         )}
         {e.node && e.subject.type !== "node" && (
           <>
-            <dt className="text-slate-500">Node</dt>
+            <dt className="text-slate-500">{tr("common.node")}</dt>
             <dd>
               {e.node.deleted ? (
                 `${e.node.name} (verwijderd)`
@@ -139,22 +140,21 @@ function AuditDetails({ e }: { e: AuditEntry }) {
         )}
         {e.job && (
           <>
-            <dt className="text-slate-500">Taak</dt>
+            <dt className="text-slate-500">{tr("common.taak_2")}</dt>
             <dd className="space-x-3">
               <Link href={`/taken/detail?id=${e.job.id}`} className={linkClass}>
-                {e.job.name || "taak"}
+                {e.job.name || tr("common.taak")}
               </Link>
               <Link href={`/logboek?${auditQuery({ job: e.job.id })}`} className={linkClass}>
-                alles van deze taak
-              </Link>
+                {tr("c.audit.auditlist.alles_van_deze_taak")}</Link>
             </dd>
           </>
         )}
-        <dt className="text-slate-500">Regel</dt>
+        <dt className="text-slate-500">{tr("c.audit.auditlist.regel")}</dt>
         <dd className="tabular-nums">#{e.id}</dd>
       </dl>
       <details>
-        <summary className="cursor-pointer text-xs text-slate-500">Ruwe gegevens</summary>
+        <summary className="cursor-pointer text-xs text-slate-500">{tr("c.audit.auditlist.ruwe_gegevens")}</summary>
         <pre className="mt-2 max-h-64 overflow-auto rounded bg-slate-900 p-2 font-mono text-xs text-slate-100">
           {JSON.stringify(e.payload, null, 2)}
         </pre>
@@ -172,15 +172,14 @@ export function HistoryCard({ filter, isAdmin }: { filter: AuditFilter; isAdmin:
     <Card
       title={
         <span className="flex flex-wrap items-center justify-between gap-2">
-          <span>Geschiedenis</span>
+          <span>{tr("c.audit.auditlist.geschiedenis")}</span>
           <Link href={`/logboek?${auditQuery(filter)}`} className={cx("text-sm font-normal", linkClass)}>
-            Alles in het logboek
-          </Link>
+            {tr("c.audit.auditlist.alles_in_het_logboek")}</Link>
         </span>
       }
     >
-      {recent.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
-      {recent.isError && <Alert>Geschiedenis kon niet geladen worden.</Alert>}
+      {recent.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
+      {recent.isError && <Alert>{tr("c.audit.auditlist.geschiedenis_kon_niet_geladen_worden")}</Alert>}
       {recent.data && <AuditList items={recent.data} compact />}
     </Card>
   );

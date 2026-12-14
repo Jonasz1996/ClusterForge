@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ago, Empty, tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { Badge } from "@/components/ui";
 import { jobStatuses, type Job, type JobStatus } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 export function JobStatusBadge({ status }: { status: JobStatus }) {
   const s = jobStatuses[status];
@@ -25,18 +26,18 @@ export function jobDuration(j: Pick<Job, "started_at" | "finished_at">, now = Da
   return `${Math.floor(s / 3600)} u ${Math.floor((s % 3600) / 60)} min`;
 }
 
-export function JobList({ jobs, empty = "Nog geen taken." }: { jobs: Job[]; empty?: string }) {
+export function JobList({ jobs, empty = tr("c.jobs.joblist.nog_geen_taken") }: { jobs: Job[]; empty?: string }) {
   if (jobs.length === 0) return <Empty>{empty}</Empty>;
   return (
     <div className="overflow-x-auto">
       <table className={tableClass}>
         <thead className="border-b border-slate-200 dark:border-slate-800">
           <tr>
-            <th className={thClass}>Taak</th>
-            <th className={thClass}>Status</th>
-            <th className={thClass}>Door</th>
-            <th className={thClass}>Wanneer</th>
-            <th className={`${thClass} text-right`}>Duur</th>
+            <th className={thClass}>{tr("common.taak_2")}</th>
+            <th className={thClass}>{tr("common.status")}</th>
+            <th className={thClass}>{tr("c.jobs.joblist.door")}</th>
+            <th className={thClass}>{tr("common.wanneer")}</th>
+            <th className={`${thClass} text-right`}>{tr("common.duur")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -51,7 +52,7 @@ export function JobList({ jobs, empty = "Nog geen taken." }: { jobs: Job[]; empt
               <td className={tdClass}>
                 <JobStatusBadge status={j.status} />
               </td>
-              <td className={`${tdClass} text-slate-600 dark:text-slate-400`}>{j.requested_by ?? "systeem"}</td>
+              <td className={`${tdClass} text-slate-600 dark:text-slate-400`}>{j.requested_by ?? tr("c.jobs.joblist.systeem")}</td>
               <td className={`${tdClass} whitespace-nowrap text-slate-600 dark:text-slate-400`}>{ago(j.created_at)}</td>
               <td className={`${tdClass} text-right whitespace-nowrap tabular-nums text-slate-600 dark:text-slate-400`}>
                 {jobDuration(j)}

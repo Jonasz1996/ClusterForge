@@ -10,6 +10,7 @@ import { EnvBadge, QueryState } from "@/components/inventory/bits";
 import { Alert, Button, Card, PageHeader } from "@/components/ui";
 import { useGitChange, type GitChangeDetail, type GitPlan } from "@/lib/gitops";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 export default function GitChangePage() {
   return (
@@ -22,7 +23,7 @@ export default function GitChangePage() {
 function GitChangeInner() {
   const id = useSearchParams().get("id") ?? "";
   const change = useGitChange(id);
-  if (id === "") return <Alert>Geen wijziging opgegeven.</Alert>;
+  if (id === "") return <Alert>{tr("p.gitops.wijziging.geen_wijziging_opgegeven")}</Alert>;
   return <QueryState q={change}>{change.data && <ChangeView c={change.data} />}</QueryState>;
 }
 
@@ -37,19 +38,17 @@ function ChangeView({ c }: { c: GitChangeDetail }) {
     <div className="space-y-6">
       <div className="text-sm">
         <Link href="/gitops" className="text-slate-500 hover:underline">
-          ← GitOps
-        </Link>
+          {tr("p.gitops.wijziging.gitops")}</Link>
       </div>
       <PageHeader
-        title={c.kind === "create" ? `Nieuw cluster ${name}` : `Wijziging voor ${name}`}
+        title={c.kind === "create" ? tr("p.gitops.wijziging.nieuw_cluster", { name }) : tr("p.gitops.wijziging.wijziging_voor", { name })}
         description={
           <span className="inline-flex flex-wrap items-center gap-2">
             <ChangeStatusBadge status={c.status} />
             <EnvBadge env={c.cluster_environment} />
             {c.cluster_id && (
               <Link href={`/clusters/detail?id=${c.cluster_id}`} className="text-brand-700 hover:underline dark:text-sky-300">
-                naar het cluster
-              </Link>
+                {tr("p.gitops.wijziging.naar_het_cluster")}</Link>
             )}
             {c.file_url && (
               <a href={c.file_url} target="_blank" rel="noreferrer" className="font-mono text-xs text-brand-700 hover:underline dark:text-sky-300">
@@ -63,8 +62,8 @@ function ChangeView({ c }: { c: GitChangeDetail }) {
         <Card>
           <div className="space-y-3 text-sm">
             <p>
-              Dit is een plan: er is nog niets op de nodes veranderd.{" "}
-              {isAdmin ? "Lees het na en keur het goed of wijs het af." : "Een beheerder keurt het goed of wijst het af."}
+              {tr("p.gitops.wijziging.dit_is_een_plan_er")}{" "}
+              {isAdmin ? tr("p.gitops.wijziging.lees_het_na_en_keur") : tr("p.gitops.wijziging.een_beheerder_keurt_het_goed")}
             </p>
             {c.blocked && (
               <Alert>
@@ -73,8 +72,7 @@ function ChangeView({ c }: { c: GitChangeDetail }) {
                   <>
                     {" "}
                     <Link href="/gitops" className="font-medium underline">
-                      Naar de koppeling
-                    </Link>
+                      {tr("p.gitops.wijziging.naar_de_koppeling")}</Link>
                     .
                   </>
                 )}
@@ -82,23 +80,19 @@ function ChangeView({ c }: { c: GitChangeDetail }) {
             )}
             {c.kind === "create" && !c.blocked && (
               <Alert kind="info">
-                Goedkeuren maakt het cluster met spec-revisie 1 uit deze commit en rolt het uit, zoals bij Uitrollen: VM&apos;s maken,
-                agents aanmelden, software installeren en controleren.
-              </Alert>
+                {tr("p.gitops.wijziging.goedkeuren_maakt_het_cluster_met")}</Alert>
             )}
             {c.full_apply && !c.blocked && (
               <Alert kind="info">
-                Een eerdere revisie staat nog niet op alle nodes. Goedkeuren past daarom op elke node alle stappen van de template opnieuw toe.
-              </Alert>
+                {tr("p.gitops.wijziging.een_eerdere_revisie_staat_nog")}</Alert>
             )}
             {isAdmin && (
               <div className="flex flex-wrap gap-2">
                 <Button type="button" disabled={!!c.blocked} onClick={() => setDialog("approve")}>
-                  {c.kind === "create" ? "Goedkeuren en uitrollen…" : "Goedkeuren en toepassen…"}
+                  {c.kind === "create" ? tr("p.gitops.wijziging.goedkeuren_en_uitrollen") : tr("p.gitops.wijziging.goedkeuren_en_toepassen")}
                 </Button>
                 <Button type="button" variant="secondary-danger" onClick={() => setDialog("reject")}>
-                  Afwijzen…
-                </Button>
+                  {tr("p.gitops.wijziging.afwijzen")}</Button>
               </div>
             )}
           </div>
@@ -111,41 +105,38 @@ function ChangeView({ c }: { c: GitChangeDetail }) {
             <>
               {" "}
               <Link href={`/taken/detail?id=${c.job_id}`} className="font-medium underline">
-                Naar de taak
-              </Link>
+                {tr("p.gitops.wijziging.naar_de_taak")}</Link>
               .
             </>
           )}
           {c.status === "failed" && c.kind === "create" && (
-            <> Open de taak en kies Opnieuw proberen; stappen die al lukten, slaat ze over.</>
+            <> {" "}{tr("p.gitops.wijziging.open_de_taak_en_kies")}</>
           )}
           {c.status === "failed" && c.kind !== "create" && (
             <>
               {" "}
-              Breng de nodes bij met Opnieuw toepassen op{" "}
+              {tr("p.gitops.wijziging.breng_de_nodes_bij_met")}{" "}
               <Link href={`/clusters/detail?id=${c.cluster_id}`} className="font-medium underline">
-                de clusterpagina
-              </Link>
-              , of draai de commit terug met git revert.
-            </>
+                {tr("p.gitops.wijziging.de_clusterpagina")}</Link>
+              {tr("p.gitops.wijziging.of_draai_de_commit_terug")}</>
           )}
         </Alert>
       )}
-      {c.status === "superseded" && c.reason && <Alert kind="info">Dit plan vervalt: {c.reason}.</Alert>}
+      {c.status === "superseded" && c.reason && <Alert kind="info">{tr("p.gitops.wijziging.dit_plan_vervalt", { reason: c.reason })}</Alert>}
       {dialog === "approve" && <ApproveDialog c={c} onClose={() => setDialog(null)} />}
       {dialog === "reject" && <RejectDialog c={c} onClose={() => setDialog(null)} />}
 
       <Card>
         <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[8rem_1fr]">
-          <dt className="text-slate-500">Commit</dt>
+          <dt className="text-slate-500">{tr("common.commit")}</dt>
           <dd>
             <CommitLine c={c.commit} />
           </dd>
-          <dt className="text-slate-500">Basis</dt>
+          <dt className="text-slate-500">{tr("p.gitops.wijziging.basis")}</dt>
           <dd>{basis(p)}</dd>
           {p.warnings.length > 0 && (
             <>
-              <dt className="text-slate-500">Waarschuwingen</dt>
+              <dt className="text-slate-500">{tr("p.gitops.wijziging.waarschuwingen")}</dt>
               <dd>
                 <ul className="list-disc space-y-1 pl-5 text-amber-800 dark:text-amber-300">
                   {p.warnings.map((w, i) => (
@@ -167,19 +158,19 @@ function ChangeView({ c }: { c: GitChangeDetail }) {
 
 // decision zegt wie besliste en wat er daarna gebeurde.
 function decision(c: GitChangeDetail) {
-  const by = `${c.decided_by ?? "een verwijderde gebruiker"} op ${timeFmt.format(new Date(c.decided_at!))}`;
+  const by = tr("p.gitops.wijziging.op", { decided_by: c.decided_by ?? "een verwijderde gebruiker", timeFmt: timeFmt.format(new Date(c.decided_at!)) });
   switch (c.status) {
     case "rejected":
-      return `Afgewezen door ${by}: ${c.reason}.`;
+      return tr("p.gitops.wijziging.afgewezen_door", { by, reason: c.reason });
     case "applying":
-      if (c.kind === "create") return `Goedgekeurd door ${by}; de uitrol loopt.`;
-      return `Goedgekeurd door ${by} als revisie ${c.revision}; de taak past de wijziging nu toe.`;
+      if (c.kind === "create") return tr("p.gitops.wijziging.goedgekeurd_door_de_uitrol_loopt", { by });
+      return tr("p.gitops.wijziging.goedgekeurd_door_als_revisie_de", { by, revision: c.revision });
     case "applied":
-      if (c.kind === "create") return `Goedgekeurd door ${by} en uitgerold als revisie ${c.revision}.`;
-      return `Goedgekeurd door ${by} en toegepast als revisie ${c.revision}${c.job_id ? "" : "; op de nodes veranderde niets"}.`;
+      if (c.kind === "create") return tr("p.gitops.wijziging.goedgekeurd_door_en_uitgerold_als", { by, revision: c.revision });
+      return tr("p.gitops.wijziging.goedgekeurd_door_en_toegepast_als", { by, revision: c.revision, v: c.job_id ? "" : "; op de nodes veranderde niets" });
     case "failed":
-      if (c.kind === "create") return `Goedgekeurd door ${by}, maar de uitrol mislukte: ${c.reason}.`;
-      return `Goedgekeurd door ${by} als revisie ${c.revision}, maar het toepassen mislukte: ${c.reason}.`;
+      if (c.kind === "create") return tr("p.gitops.wijziging.goedgekeurd_door_maar_de_uitrol", { by, reason: c.reason });
+      return tr("p.gitops.wijziging.goedgekeurd_door_als_revisie_maar", { by, revision: c.revision, reason: c.reason });
   }
   return "";
 }
@@ -195,10 +186,10 @@ function basis(p: GitPlan) {
       ? `template ${t.name} ${t.to}`
       : t.from === t.to
         ? `template ${t.name} ${t.to}, ongewijzigd`
-        : `template ${t.name} van ${t.from} naar ${t.to}`,
+        : tr("p.gitops.wijziging.template_van_naar", { name: t.name, from: t.from, to: t.to }),
   );
   if (p.kind === "update") {
-    parts.push(p.new_nodes.length === 0 ? "geen nodes erbij" : `${p.new_nodes.length} ${p.new_nodes.length === 1 ? "node" : "nodes"} erbij`);
+    parts.push(p.new_nodes.length === 0 ? tr("p.gitops.wijziging.geen_nodes_erbij") : `${p.new_nodes.length} ${p.new_nodes.length === 1 ? "node" : "nodes"} erbij`);
   }
   return parts.join(" · ");
 }

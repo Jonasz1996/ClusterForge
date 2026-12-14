@@ -7,6 +7,7 @@ import { ApiError } from "@/lib/api/client";
 import { metricsRanges, useMetrics, type Metrics, type MetricsRange } from "@/lib/inventory";
 import { TileButton, TileReset } from "@/components/Tiles";
 import { TimeChart } from "./TimeChart";
+import { tr } from "@/lib/tr";
 
 // MetricsPanels toont de grafieken van een node of cluster, met een keuze van
 // de periode.
@@ -22,9 +23,9 @@ export function MetricsView({
   q,
   range,
   onRange,
-  title = "Grafieken",
+  title = tr("c.charts.metricspanels.grafieken"),
   actions,
-  empty = "Nog geen gegevens in deze periode.",
+  empty = tr("c.charts.metricspanels.nog_geen_gegevens_in_deze"),
 }: {
   q: UseQueryResult<Metrics>;
   range: MetricsRange;
@@ -42,7 +43,7 @@ export function MetricsView({
         <div className="flex items-center gap-3">
           {actions}
           {!disabled && (
-            <div className="inline-flex rounded-md border border-slate-200 p-0.5 dark:border-slate-700" role="group" aria-label="Periode">
+            <div className="inline-flex rounded-md border border-slate-200 p-0.5 dark:border-slate-700" role="group" aria-label={tr("common.periode")}>
               {metricsRanges.map((r) => (
                 <button
                   key={r.value}
@@ -66,12 +67,10 @@ export function MetricsView({
       </div>
       {disabled && (
         <Alert kind="info">
-          Grafieken staan uit omdat er geen VictoriaMetrics is ingesteld. Zet <code>CF_VICTORIAMETRICS_URL</code> in de
-          configuratie van de server; de Docker Compose-opzet doet dat standaard.
-        </Alert>
+          {tr("c.charts.metricspanels.grafieken_staan_uit_omdat_er")}{" "}<code>CF_VICTORIAMETRICS_URL</code> {" "}{tr("c.charts.metricspanels.in_de_configuratie_van_de")}</Alert>
       )}
-      {q.isError && !disabled && <Alert>{q.error instanceof Error ? q.error.message : "Grafieken laden mislukt"}</Alert>}
-      {q.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
+      {q.isError && !disabled && <Alert>{q.error instanceof Error ? q.error.message : tr("c.charts.metricspanels.grafieken_laden_mislukt")}</Alert>}
+      {q.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
       {q.data && (
         <TileReset>
         <div className="grid gap-4 lg:grid-cols-2">

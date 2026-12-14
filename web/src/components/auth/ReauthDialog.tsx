@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/Modal";
 import { Alert, Button, Field, Input } from "@/components/ui";
 import { ApiError, api, setReauthHandler, unwrap } from "@/lib/api/client";
+import { tr } from "@/lib/tr";
 
 export const REAUTH_CHANNEL = "cf-oidc-reauth";
 export type ReauthMessage = { type: "cf-oidc-reauth"; ok: boolean; error?: string };
@@ -53,7 +54,7 @@ export function ReauthDialog() {
         finish(true);
       } else {
         setWaiting(false);
-        setError(msg.error || "Bevestigen via Authentik lukte niet.");
+        setError(msg.error || tr("c.auth.reauthdialog.bevestigen_via_authentik_lukte_niet"));
       }
     };
     const onMessage = (e: MessageEvent) => {
@@ -87,7 +88,7 @@ export function ReauthDialog() {
     const w = window.open("/api/v1/auth/oidc/start?mode=reauth", "cf-oidc-reauth", "popup,width=520,height=720");
     if (!w) {
       setWaiting(false);
-      setError("Je browser hield het venster tegen. Sta pop-ups toe voor ClusterForge en probeer opnieuw.");
+      setError(tr("c.auth.reauthdialog.je_browser_hield_het_venster"));
     }
   }
 
@@ -99,7 +100,7 @@ export function ReauthDialog() {
       unwrap(await api.POST("/auth/reauth", { body: { password: password || undefined, totp_code: code || undefined } }));
       finish(true);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Bevestigen lukte niet.");
+      setError(err instanceof ApiError ? err.message : tr("c.auth.reauthdialog.bevestigen_lukte_niet"));
     } finally {
       setBusy(false);
     }
@@ -107,29 +108,33 @@ export function ReauthDialog() {
 
   if (!open) return null;
   return (
-    <Modal title="Bevestig deze wijziging" onClose={() => finish(false)}>
+    <Modal title={tr("c.auth.reauthdialog.bevestig_deze_wijziging")} onClose={() => finish(false)}>
       <div className="space-y-4 text-sm">
         {error && <Alert>{error}</Alert>}
-        <p>Dit is een gevoelige wijziging. Bevestig met je ClusterForge-wachtwoord, of met de code van je tweestapsverificatie als je die hebt.</p>
+        <p>{tr("c.auth.reauthdialog.dit_is_een_gevoelige_wijziging")}</p>
         <form onSubmit={confirmLocal} className="space-y-3">
-          <Field label="Wachtwoord" htmlFor="reauth-password">
+          <Field label={tr("c.auth.reauthdialog.wachtwoord")} htmlFor="reauth-password">
             <Input id="reauth-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
-          <Field label="Code (tweestapsverificatie)" htmlFor="reauth-code" hint="Met tweestapsverificatie volstaat de code.">
+          <Field
+            label={tr("c.auth.reauthdialog.code_tweestapsverificatie")}
+            htmlFor="reauth-code"
+            hint={tr("c.auth.reauthdialog.met_tweestapsverificatie_volstaat_de_cod")}
+          >
             <Input id="reauth-code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />
           </Field>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={busy || (!password && !code)}>
-              {busy ? "Bevestigen…" : "Bevestigen"}
+              {busy ? tr("c.auth.reauthdialog.bevestigen") : tr("common.bevestigen")}
             </Button>
             <Button type="button" variant="ghost" onClick={() => finish(false)}>
-              Annuleren
+              {tr("common.annuleren")}
             </Button>
           </div>
         </form>
-        <p className="text-slate-600 dark:text-slate-400">Of meld je opnieuw aan bij Authentik (met je tweede factor):</p>
+        <p className="text-slate-600 dark:text-slate-400">{tr("c.auth.reauthdialog.of_meld_je_opnieuw_aan")}</p>
         <Button variant="ghost" onClick={start} disabled={waiting}>
-          {waiting ? "Wacht op Authentik…" : "Aanmelden bij Authentik"}
+          {waiting ? tr("c.auth.reauthdialog.wacht_op_authentik") : tr("c.auth.reauthdialog.aanmelden_bij_authentik")}
         </Button>
       </div>
     </Modal>

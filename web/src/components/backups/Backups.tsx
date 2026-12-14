@@ -21,6 +21,7 @@ import {
 } from "@/lib/backups";
 import { longAgo } from "@/lib/failover";
 import { useVerifyRuns } from "@/lib/verify";
+import { tr } from "@/lib/tr";
 
 const linkClass = "text-brand-600 hover:underline dark:text-brand-500";
 const none = <span className="text-slate-400">–</span>;
@@ -39,16 +40,16 @@ export function BackupBadge({ freshness }: { freshness?: BackupFreshness }) {
   if (!freshness) return null;
   const f = freshnessInfo[freshness];
   return (
-    <span title={`Back-up: ${f.label.toLowerCase()}`}>
-      <Badge tone={f.tone}>{freshness === "ok" ? "Back-up vers" : `Back-up: ${f.label.toLowerCase()}`}</Badge>
+    <span title={tr("c.backups.backups.back_up", { label: f.label.toLowerCase() })}>
+      <Badge tone={f.tone}>{freshness === "ok" ? tr("c.backups.backups.back_up_vers") : tr("c.backups.backups.back_up", { label: f.label.toLowerCase() })}</Badge>
     </span>
   );
 }
 
 // Verify toont de verificatie van Proxmox Backup Server.
 export function Verify({ v }: { v: BackupVolume }) {
-  if (v.verify === "ok") return <Badge tone="green">PBS geverifieerd</Badge>;
-  if (v.verify === "failed") return <Badge tone="red">PBS-verificatie mislukt</Badge>;
+  if (v.verify === "ok") return <Badge tone="green">{tr("c.backups.backups.pbs_geverifieerd")}</Badge>;
+  if (v.verify === "failed") return <Badge tone="red">{tr("c.backups.backups.pbs_verificatie_mislukt")}</Badge>;
   return null;
 }
 
@@ -57,7 +58,7 @@ export function Latest({ v }: { v: BackupVolume | null }) {
   if (!v) return none;
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span title={backupTimeFmt.format(new Date(v.time))}>{backupAge(v.time)} oud</span>
+      <span title={backupTimeFmt.format(new Date(v.time))}>{tr("c.backups.backups.oud", { backupAge: backupAge(v.time) })}</span>
       <span className="text-xs text-slate-500">
         {v.storage} · {formatBytes(v.size)}
       </span>
@@ -82,21 +83,19 @@ export function NodeBackupsCard({ nodeId, isAdmin }: { nodeId: string; isAdmin: 
       title={
         <span className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex items-center gap-2">
-            Back-ups <FreshnessBadge freshness={it.freshness} />
+            {tr("c.backups.backups.back_ups")}{" "}<FreshnessBadge freshness={it.freshness} />
           </span>
           <span className="flex flex-wrap items-center gap-3">
             <Link href="/back-ups" className={`text-sm font-normal ${linkClass}`}>
-              Alle back-ups
-            </Link>
+              {tr("c.backups.backups.alle_back_ups")}</Link>
             {isAdmin && isVM && (
               <Button
                 variant="secondary"
                 disabled={q.data.backups.length === 0 || !!running}
-                title={running ? "Er loopt al een controle van deze node" : undefined}
+                title={running ? tr("c.backups.backups.er_loopt_al_een_controle") : undefined}
                 onClick={() => setVerifying(true)}
               >
-                Back-up controleren
-              </Button>
+                {tr("c.backups.backups.back_up_controleren")}</Button>
             )}
           </span>
         </span>
@@ -105,17 +104,17 @@ export function NodeBackupsCard({ nodeId, isAdmin }: { nodeId: string; isAdmin: 
       {verifying && <VerifyDialog nodeId={nodeId} name={it.node?.name ?? `VM ${it.vmid}`} onClose={() => setVerifying(false)} />}
       {it.reason && <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">{it.reason}</p>}
       {q.data.backups.length === 0 ? (
-        <p className="text-sm text-slate-500">Proxmox heeft geen back-ups van VM {it.vmid}.</p>
+        <p className="text-sm text-slate-500">{tr("c.backups.backups.proxmox_heeft_geen_back_ups", { vmid: it.vmid })}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className={tableClass}>
             <thead className="border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th className={thClass}>Gemaakt</th>
-                <th className={thClass}>Leeftijd</th>
-                <th className={thClass}>Storage</th>
-                <th className={thClass}>Grootte</th>
-                <th className={thClass}>Notities</th>
+                <th className={thClass}>{tr("c.backups.backups.gemaakt")}</th>
+                <th className={thClass}>{tr("c.backups.backups.leeftijd")}</th>
+                <th className={thClass}>{tr("c.backups.backups.storage")}</th>
+                <th className={thClass}>{tr("c.backups.backups.grootte")}</th>
+                <th className={thClass}>{tr("c.backups.backups.notities")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -127,7 +126,7 @@ export function NodeBackupsCard({ nodeId, isAdmin }: { nodeId: string; isAdmin: 
                     <span className="inline-flex flex-wrap items-center gap-2">
                       {b.storage}
                       <Verify v={b} />
-                      {b.protected && <Badge>Beschermd</Badge>}
+                      {b.protected && <Badge>{tr("c.backups.backups.beschermd")}</Badge>}
                     </span>
                   </td>
                   <td className={`${tdClass} whitespace-nowrap tabular-nums`}>{formatBytes(b.size)}</td>
@@ -137,25 +136,20 @@ export function NodeBackupsCard({ nodeId, isAdmin }: { nodeId: string; isAdmin: 
             </tbody>
           </table>
           {q.data.backups.length > 20 && (
-            <p className="mt-2 text-xs text-slate-500">De 20 nieuwste van {q.data.backups.length} back-ups.</p>
+            <p className="mt-2 text-xs text-slate-500">{tr("c.backups.backups.de_20_nieuwste_van_back", { count: q.data.backups.length })}</p>
           )}
         </div>
       )}
       <p className="mt-3 text-xs text-slate-500">
-        Een back-up mag hoogstens {it.max_age_hours} uur oud zijn. Back-ups maken en opruimen doen de back-upjobs van
-        Proxmox.
-      </p>
+        {tr("c.backups.backups.een_back_up_mag_hoogstens", { max_age_hours: it.max_age_hours })}</p>
       <div className="mt-5">
-        <h3 className="mb-2 text-sm font-medium">Laatste controles</h3>
+        <h3 className="mb-2 text-sm font-medium">{tr("c.backups.backups.laatste_controles")}</h3>
         {!isVM ? (
           <p className="text-sm text-slate-500">
-            Een container krijgt alleen versheid en dekking: hij heeft geen guest agent om na het terugzetten te controleren.
-          </p>
+            {tr("c.backups.backups.een_container_krijgt_alleen_versheid")}</p>
         ) : (runs.data ?? []).length === 0 ? (
           <p className="text-sm text-slate-500">
-            Nog niet gecontroleerd. Een controle zet een back-up terug als tijdelijke VM met afgesloten netwerk, start en
-            controleert hem en verwijdert hem weer.
-          </p>
+            {tr("c.backups.backups.nog_niet_gecontroleerd_een_controle")}</p>
         ) : (
           <ul className="space-y-1.5 text-sm">
             {runs.data!.slice(0, 5).map((r) => (
@@ -164,7 +158,7 @@ export function NodeBackupsCard({ nodeId, isAdmin }: { nodeId: string; isAdmin: 
                 <Link href={reportHref(r.id)} className={`tabular-nums ${linkClass}`}>
                   {backupTimeFmt.format(new Date(r.created_at))}
                 </Link>
-                <span className="text-slate-600 dark:text-slate-400">{r.summary || "loopt…"}</span>
+                <span className="text-slate-600 dark:text-slate-400">{r.summary || tr("c.backups.backups.loopt")}</span>
               </li>
             ))}
           </ul>
@@ -191,10 +185,9 @@ export function ClusterBackupsCard({ clusterId, isAdmin }: { clusterId: string; 
     <Card
       title={
         <span className="flex flex-wrap items-center justify-between gap-2">
-          <span>Back-ups</span>
+          <span>{tr("c.backups.backups.back_ups")}</span>
           <Link href="/back-ups" className={`text-sm font-normal ${linkClass}`}>
-            Alle back-ups
-          </Link>
+            {tr("c.backups.backups.alle_back_ups")}</Link>
         </span>
       }
     >
@@ -205,13 +198,11 @@ export function ClusterBackupsCard({ clusterId, isAdmin }: { clusterId: string; 
         ) : (
           <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
             <span>
-              De nieuwste back-up van elke node mag hoogstens {policy.data.max_age_hours} uur oud zijn
-              {policy.data.default && " (standaard)"}.
+              {tr("c.backups.backups.de_nieuwste_back_up_van", { max_age_hours: policy.data.max_age_hours })}{policy.data.default && " (standaard)"}.
             </span>
             {isAdmin && (
               <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => setEditing(true)}>
-                Wijzigen
-              </Button>
+                {tr("c.backups.backups.wijzigen")}</Button>
             )}
           </p>
         ))}
@@ -229,8 +220,8 @@ function VerifySchedule({ clusterId, policy, isAdmin }: { clusterId: string; pol
     <div className="mt-3 space-y-1.5 rounded-md bg-slate-50 p-3 text-xs dark:bg-slate-800/50">
       <p className={cx(old ? "font-medium text-amber-700 dark:text-amber-400" : "text-slate-600 dark:text-slate-400")}>
         {policy.last_verified_at
-          ? `Niet gecontroleerd sinds ${backupTimeFmt.format(new Date(policy.last_verified_at))}`
-          : "Nog nooit gecontroleerd in een sandbox"}
+          ? tr("c.backups.backups.niet_gecontroleerd_sinds", { backupTimeFmt: backupTimeFmt.format(new Date(policy.last_verified_at)) })
+          : tr("c.backups.backups.nog_nooit_gecontroleerd_in_een")}
       </p>
       <label className="flex items-start gap-2 text-sm">
         <input
@@ -241,11 +232,10 @@ function VerifySchedule({ clusterId, policy, isAdmin }: { clusterId: string; pol
           onChange={(e) => update.mutate({ verify_enabled: e.target.checked })}
         />
         <span>
-          Gepland controleren in het testvenster
-          <span className="block text-xs text-slate-500">
+          {tr("c.backups.backups.gepland_controleren_in_het_testvenster")}<span className="block text-xs text-slate-500">
             {policy.verify_enabled && policy.next_run_at
-              ? `Volgende controle ${backupTimeFmt.format(new Date(policy.next_run_at))}, voor de node die het langst niet gecontroleerd is.`
-              : `Venster: ${policy.window}. Elke keer de node die het langst niet gecontroleerd is.`}
+              ? tr("c.backups.backups.volgende_controle_voor_de_node", { backupTimeFmt: backupTimeFmt.format(new Date(policy.next_run_at)) })
+              : tr("c.backups.backups.venster_elke_keer_de_node", { window: policy.window })}
           </span>
         </span>
       </label>
@@ -266,30 +256,28 @@ function PolicyForm({ clusterId, maxAge, onDone }: { clusterId: string; maxAge: 
         setError("");
         const n = Number(value);
         if (!Number.isInteger(n) || n < 1 || n > 720) {
-          setError("Geef een aantal uren van 1 tot 720.");
+          setError(tr("c.backups.backups.geef_een_aantal_uren_van"));
           return;
         }
         try {
           await update.mutateAsync({ max_age_hours: n });
           onDone();
         } catch (err) {
-          setError(err instanceof Error ? err.message : "Opslaan mislukt");
+          setError(err instanceof Error ? err.message : tr("common.opslaan_mislukt"));
         }
       }}
     >
       <div className="max-w-xs">
-        <Label htmlFor={`maxage-${clusterId}`}>Maximale leeftijd in uren</Label>
+        <Label htmlFor={`maxage-${clusterId}`}>{tr("c.backups.backups.maximale_leeftijd_in_uren")}</Label>
         <Input id={`maxage-${clusterId}`} type="number" min={1} max={720} value={value} onChange={(e) => setValue(e.target.value)} />
-        <p className="mt-1 text-xs text-slate-500">192 uur (8 dagen) past bij een wekelijkse back-upjob; 30 uur bij een dagelijkse.</p>
+        <p className="mt-1 text-xs text-slate-500">{tr("c.backups.backups.n192_uur_8_dagen_past")}</p>
       </div>
       {error && <Alert>{error}</Alert>}
       <div className="flex gap-2">
         <Button type="submit" disabled={update.isPending}>
-          Opslaan
-        </Button>
+          {tr("common.opslaan")}</Button>
         <Button type="button" variant="ghost" onClick={onDone}>
-          Annuleren
-        </Button>
+          {tr("common.annuleren")}</Button>
       </div>
     </form>
   );
@@ -311,12 +299,12 @@ export function BackupTable({
       <table className={tableClass}>
         <thead className="border-b border-slate-200 dark:border-slate-800">
           <tr>
-            <th className={thClass}>Node</th>
-            {showCluster && <th className={thClass}>Cluster</th>}
-            <th className={thClass}>Stand</th>
-            <th className={thClass}>Nieuwste back-up</th>
-            <th className={`${thClass} text-right`}>Aantal</th>
-            <th className={thClass}>Laatste controle</th>
+            <th className={thClass}>{tr("common.node")}</th>
+            {showCluster && <th className={thClass}>{tr("common.cluster")}</th>}
+            <th className={thClass}>{tr("common.stand")}</th>
+            <th className={thClass}>{tr("c.backups.backups.nieuwste_back_up")}</th>
+            <th className={`${thClass} text-right`}>{tr("c.backups.backups.aantal")}</th>
+            <th className={thClass}>{tr("c.backups.backups.laatste_controle")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -328,11 +316,11 @@ export function BackupTable({
                     {it.node.name}
                   </Link>
                 ) : (
-                  <span>{it.label || it.name || "naamloos"}</span>
+                  <span>{it.label || it.name || tr("c.backups.backups.naamloos")}</span>
                 )}
                 <div className="text-xs text-slate-500">
                   VM {it.vmid}
-                  {it.watched && " · ook bewaakt"}
+                  {it.watched && tr("c.backups.backups.ook_bewaakt")}
                 </div>
               </td>
               {showCluster && (

@@ -19,6 +19,7 @@ import {
   type DriftReport,
   type DriftSource,
 } from "@/lib/drift";
+import { tr } from "@/lib/tr";
 
 const timeFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short" });
 
@@ -34,20 +35,20 @@ export function DriftBadge({ drift, href }: { drift: ClusterDriftSummary; href?:
   if (drift.status === "drift") {
     badge = (
       <Badge tone="amber">
-        Drift · {drift.nodes_with_drift} {drift.nodes_with_drift === 1 ? "node" : "nodes"}
+        {tr("c.drift.drift.drift", { nodes_with_drift: drift.nodes_with_drift })}{" "}{drift.nodes_with_drift === 1 ? "node" : tr("c.drift.drift.nodes")}
       </Badge>
     );
   } else if (drift.status === "unknown") {
-    badge = <Badge>drift onbekend</Badge>;
+    badge = <Badge>{tr("c.drift.drift.drift_onbekend")}</Badge>;
   } else {
     return null;
   }
   const title =
     drift.status === "unknown"
       ? drift.checked_at
-        ? `Laatste driftcontrole ${ago(drift.checked_at)}`
-        : "Nog niet op drift gecontroleerd"
-      : "Wijkt af van de gewenste staat";
+        ? tr("c.drift.drift.laatste_driftcontrole", { ago: ago(drift.checked_at) })
+        : tr("c.drift.drift.nog_niet_op_drift_gecontroleerd")
+      : tr("c.drift.drift.wijkt_af_van_de_gewenste");
   return href ? (
     <Link href={href} title={title}>
       {badge}
@@ -65,7 +66,7 @@ export function ClusterDriftCard({ clusterId, isAdmin }: { clusterId: string; is
     <DriftCard q={q} check={check} isAdmin={isAdmin} clusterId={clusterId} scope="cluster">
       {(r, recapture) =>
         r.nodes.length === 0 ? (
-          <p className="text-sm text-slate-500">Dit cluster heeft nog geen nodes om te controleren.</p>
+          <p className="text-sm text-slate-500">{tr("c.drift.drift.dit_cluster_heeft_nog_geen")}</p>
         ) : (
           <ul className="divide-y divide-slate-100 rounded-md border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
             {r.nodes.map((n) => (
@@ -154,14 +155,13 @@ function DriftCard({
       title={
         <span className="flex flex-wrap items-start justify-between gap-2">
           <span>
-            Drift
-            {src && (
+            {tr("c.drift.drift.drift_2")}{src && (
               <span className="mt-0.5 block text-sm font-normal text-slate-500">
                 {src.kind === "baseline"
-                  ? `Baseline van ${src.baseline_at ? timeFmt.format(new Date(src.baseline_at)) : "onbekende datum"}, revisie ${src.spec_revision}`
+                  ? tr("c.drift.drift.baseline_van_revisie", { timeFmt: src.baseline_at ? timeFmt.format(new Date(src.baseline_at)) : "onbekende datum", spec_revision: src.spec_revision })
                   : src.kind === "component"
-                    ? `De database van ClusterForge, revisie ${src.spec_revision}`
-                    : `Template ${src.template} ${src.template_version}, spec-revisie ${src.spec_revision}`}
+                    ? tr("c.drift.drift.de_database_van_clusterforge_revisie", { spec_revision: src.spec_revision })
+                    : tr("c.drift.drift.template_spec_revisie", { template: src.template, template_version: src.template_version, spec_revision: src.spec_revision })}
                 {lastText}
               </span>
             )}
@@ -170,12 +170,11 @@ function DriftCard({
             <span className="flex flex-wrap gap-2">
               {src.kind !== "template" && scope === "cluster" && (
                 <Button variant="secondary" onClick={() => setWizard("")}>
-                  Baseline vastleggen
-                </Button>
+                  {tr("c.drift.drift.baseline_vastleggen")}</Button>
               )}
-              {canRemediate && <Button onClick={() => setRemediate(true)}>Herstellen…</Button>}
+              {canRemediate && <Button onClick={() => setRemediate(true)}>{tr("c.drift.drift.herstellen")}</Button>}
               <Button variant="secondary" disabled={check.isPending} onClick={() => check.mutate()}>
-                {check.isPending ? "Controleren…" : "Nu controleren"}
+                {check.isPending ? tr("c.drift.drift.controleren") : tr("common.nu_controleren")}
               </Button>
             </span>
           )}
@@ -186,16 +185,14 @@ function DriftCard({
         {r && !src && (
           <div className="space-y-3 text-sm">
             <p className="text-slate-600 dark:text-slate-400">
-              Dit cluster komt niet uit een template en heeft dus nog geen gewenste staat. Leg een baseline vast: ClusterForge
-              onthoudt dan hoe de gekozen pakketten, services en bestanden er nu bij staan, en meldt elke afwijking.
-            </p>
-            {isAdmin && <Button onClick={() => setWizard("")}>Baseline vastleggen</Button>}
+              {tr("c.drift.drift.dit_cluster_komt_niet_uit")}</p>
+            {isAdmin && <Button onClick={() => setWizard("")}>{tr("c.drift.drift.baseline_vastleggen")}</Button>}
           </div>
         )}
         {r && src && (
           <div className="space-y-4">
             {check.isError && (
-              <Alert>{check.error instanceof Error ? check.error.message : "Controleren mislukt"}</Alert>
+              <Alert>{check.error instanceof Error ? check.error.message : tr("c.drift.drift.controleren_mislukt")}</Alert>
             )}
             {r.notes.length > 0 && (
               <ul className="space-y-1 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
@@ -206,9 +203,8 @@ function DriftCard({
             )}
             {scope === "cluster" && (
               <p className="text-sm text-slate-600 dark:text-slate-400">
-                {src.kind === "baseline" && src.items && <>Vastgelegd: {itemsText(src.items)}. </>}
-                Een controle kijkt alleen; ze verandert nooit iets op de nodes.
-              </p>
+                {src.kind === "baseline" && src.items && <>{tr("c.drift.drift.vastgelegd")}{" "}{itemsText(src.items)}. </>}
+                {tr("c.drift.drift.een_controle_kijkt_alleen_ze")}</p>
             )}
             {children(r, (id) => setWizard(id))}
             <IgnoredList clusterId={clusterId} nodeId={nodeId} isAdmin={isAdmin} />
@@ -240,16 +236,16 @@ function NodeSummary({ n }: { n: DriftNode }) {
   const ignored = n.findings.length - active;
   return (
     <>
-      {skippedOnly ? <Badge>Overgeslagen</Badge> : <Badge tone={st.tone}>{st.label}</Badge>}
+      {skippedOnly ? <Badge>{tr("c.drift.drift.overgeslagen")}</Badge> : <Badge tone={st.tone}>{st.label}</Badge>}
       {active > 0 && (
         <span className="text-sm">
-          {active} {active === 1 ? "afwijking" : "afwijkingen"}
-          {n.drift_since && <span className="text-slate-500"> · sinds {timeFmt.format(new Date(n.drift_since))}</span>}
+          {active} {active === 1 ? tr("c.drift.drift.afwijking") : tr("c.drift.drift.afwijkingen")}
+          {n.drift_since && <span className="text-slate-500"> {" "}{tr("c.drift.drift.sinds")}{" "}{timeFmt.format(new Date(n.drift_since))}</span>}
         </span>
       )}
-      {ignored > 0 && <span className="text-xs text-slate-500">{ignored} genegeerd</span>}
+      {ignored > 0 && <span className="text-xs text-slate-500">{tr("c.drift.drift.genegeerd", { ignored })}</span>}
       <span className="text-xs text-slate-500">
-        {n.checked_at ? `gecontroleerd ${ago(n.checked_at)}` : skippedOnly ? n.skipped : "nog niet gecontroleerd"}
+        {n.checked_at ? `gecontroleerd ${ago(n.checked_at)}` : skippedOnly ? n.skipped : tr("c.drift.drift.nog_niet_gecontroleerd")}
       </span>
     </>
   );
@@ -280,40 +276,37 @@ function NodeDetail({
       {n.agent_too_old && (
         <div className="space-y-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
           <p>
-            <span className="font-medium">Agent te oud voor driftcontrole.</span> Werk cf-agent bij met dit commando op de
-            node; de aanmelding blijft staan.
-          </p>
+            <span className="font-medium">{tr("c.drift.drift.agent_te_oud_voor_driftcontrole")}</span> {" "}{tr("c.drift.drift.werk_cf_agent_bij_met")}</p>
           <CopyBlock text={upgradeCommand()} />
         </div>
       )}
       {n.skipped && !n.agent_too_old && n.checked_at && (
-        <p className="text-slate-500">Nu overgeslagen: {n.skipped}. De laatste uitkomst blijft staan.</p>
+        <p className="text-slate-500">{tr("c.drift.drift.nu_overgeslagen_de_laatste_uitkomst", { skipped: n.skipped })}</p>
       )}
       {n.status === "error" && n.error && (
         <Alert>
-          Controle mislukt: {n.error}
-          {n.findings.length > 0 && " Hieronder staan de afwijkingen van de laatste geslaagde controle."}
+          {tr("c.drift.drift.controle_mislukt", { error: n.error })}{n.findings.length > 0 && tr("c.drift.drift.hieronder_staan_de_afwijkingen_van")}
         </Alert>
       )}
       {n.status === "none" &&
         (baseline ? (
-          <p className="text-slate-500">Deze node heeft nog geen baseline, dus er is niets om mee te vergelijken.</p>
+          <p className="text-slate-500">{tr("c.drift.drift.deze_node_heeft_nog_geen")}</p>
         ) : component ? (
-          <p className="text-slate-500">Deze node heeft geen database van ClusterForge, dus er is niets om mee te vergelijken.</p>
+          <p className="text-slate-500">{tr("c.drift.drift.deze_node_heeft_geen_database")}</p>
         ) : (
-          <p className="text-slate-500">Deze node staat niet in de specificatie van het cluster, dus er is niets om mee te vergelijken.</p>
+          <p className="text-slate-500">{tr("c.drift.drift.deze_node_staat_niet_in")}</p>
         ))}
       {n.status === "in_sync" && (
         <p className="text-slate-500">
-          Alles op deze node is{" "}
-          {baseline ? "zoals vastgelegd in de baseline" : component ? "zoals ClusterForge de database zette" : "zoals de template het wil"}
-          {anyIgnored && ", op de genegeerde afwijkingen na"}.
+          {tr("c.drift.drift.alles_op_deze_node_is")}{" "}
+          {baseline ? tr("c.drift.drift.zoals_vastgelegd_in_de_baseline") : component ? tr("c.drift.drift.zoals_clusterforge_de_database_zette") : tr("c.drift.drift.zoals_de_template_het_wil")}
+          {anyIgnored && tr("c.drift.drift.op_de_genegeerde_afwijkingen_na")}.
         </p>
       )}
       {baseline && isAdmin && (
         <div>
           <Button variant="secondary" className="px-2.5 py-1 text-xs" onClick={() => recapture(n.node_id)}>
-            {n.status === "none" ? "Baseline vastleggen" : "Opnieuw vastleggen"}
+            {n.status === "none" ? tr("c.drift.drift.baseline_vastleggen") : tr("c.drift.drift.opnieuw_vastleggen")}
           </Button>
         </div>
       )}
@@ -327,21 +320,20 @@ function NodeDetail({
                 <div className={ignored ? "opacity-60" : undefined}>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium break-all">{g.title}</span>
-                    {ignored && <Badge>genegeerd</Badge>}
+                    {ignored && <Badge>{tr("c.drift.drift.genegeerd_2")}</Badge>}
                     {isAdmin && !ignored && ignoring !== g.step && (
                       <button
                         type="button"
                         className="text-xs text-brand-700 hover:underline dark:text-sky-300"
                         onClick={() => setIgnoring(g.step)}
                       >
-                        Negeren…
-                      </button>
+                        {tr("c.drift.drift.negeren")}</button>
                     )}
                   </div>
                   <dl className="mt-1 grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-0.5">
-                    <dt className="text-slate-500">Verwacht</dt>
+                    <dt className="text-slate-500">{tr("c.drift.drift.verwacht")}</dt>
                     <dd className="break-words">{g.findings.map(expectedText).join(", ")}</dd>
-                    <dt className="text-slate-500">Werkelijk</dt>
+                    <dt className="text-slate-500">{tr("c.drift.drift.werkelijk")}</dt>
                     <dd className="break-words">{g.findings.map(actualText).join(", ")}</dd>
                   </dl>
                 </div>
@@ -362,7 +354,7 @@ function NodeDetail({
 
       {n.unchecked.length > 0 && (
         <div className="text-xs text-slate-500">
-          <div className="font-medium">Niet gecontroleerd</div>
+          <div className="font-medium">{tr("c.drift.drift.niet_gecontroleerd")}</div>
           <ul className="mt-1 space-y-0.5">
             {n.unchecked.map((u) => (
               <li key={u.step + u.reason} className="break-words">

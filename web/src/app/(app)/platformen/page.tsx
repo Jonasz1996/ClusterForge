@@ -7,13 +7,14 @@ import { useAttentionBadges } from "@/lib/attention";
 import { inUse, itemHrefs, navPlatforms, type NavPlatform } from "@/lib/nav";
 import { useNavUsage } from "@/lib/navUsage";
 import { usePluginOff } from "@/lib/plugins";
+import { tr } from "@/lib/tr";
 
 const about: Record<string, string> = {
-  proxmox: "De hypervisor: VM's en containers, opslag, HA, netwerk en de updates van de hosts.",
-  pbs: "Proxmox Backup Server: datastores, back-ups, jobs en hoeveel van je nodes een back-up heeft.",
-  truenas: "De NAS: pools, schijven, datasets, snapshots en shares.",
-  opnsense: "De firewall en router: CARP, regels, NAT, DHCP en DNS, VPN en firmware.",
-  docker: "Containers, Compose-stacks, images en volumes op elke node met Docker.",
+  proxmox: tr("p.platformen.de_hypervisor_vm_s_en"),
+  pbs: tr("p.platformen.proxmox_backup_server_datastores_back"),
+  truenas: tr("p.platformen.de_nas_pools_schijven_datasets"),
+  opnsense: tr("p.platformen.de_firewall_en_router_carp"),
+  docker: tr("p.platformen.containers_compose_stacks_images_en"),
 };
 
 // Platformen (fase 47): wat vroeger vijf groepen in het menu waren, staat
@@ -38,7 +39,7 @@ export default function PlatformsPage() {
           <Link href={p.items[0].href} className="hover:underline">
             {p.label}
           </Link>
-          {on ? count(p) > 0 ? <Badge tone="amber">{count(p)} aandacht</Badge> : <Badge tone="green">in gebruik</Badge> : <Badge>niet gekoppeld</Badge>}
+          {on ? count(p) > 0 ? <Badge tone="amber">{count(p)} {" "}{tr("p.platformen.aandacht")}</Badge> : <Badge tone="green">{tr("p.platformen.in_gebruik")}</Badge> : <Badge>{tr("p.platformen.niet_gekoppeld")}</Badge>}
         </span>
       }
     >
@@ -63,13 +64,13 @@ export default function PlatformsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Platformen"
-        description="De systemen onder je clusters: Proxmox, Backup Server, TrueNAS, OPNsense en Docker. Op de pagina van een node vind je dezelfde onderdelen bij die node."
+        title={tr("p.platformen.platformen")}
+        description={tr("p.platformen.de_systemen_onder_je_clusters")}
       />
       <div className="grid gap-4 md:grid-cols-2">{used.map((p) => card(p, true))}</div>
       {usage.data && unused.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-slate-500">Nog niet gekoppeld</h2>
+          <h2 className="text-sm font-semibold text-slate-500">{tr("p.platformen.nog_niet_gekoppeld")}</h2>
           <div className="grid gap-4 md:grid-cols-2">{unused.map((p) => card(p, false))}</div>
         </section>
       )}

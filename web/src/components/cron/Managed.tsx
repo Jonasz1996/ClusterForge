@@ -15,6 +15,7 @@ import {
   type ManagedCronJob,
 } from "@/lib/cronjobs";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 const timeFmt = new Intl.DateTimeFormat("nl-BE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -39,7 +40,7 @@ export function runDuration(r: CronRunSummary) {
 
 // where zegt waar een job draait.
 export function where(j: ManagedCronJob) {
-  if (j.run_on === "node") return `Op ${j.node_hostname || "één node"}`;
+  if (j.run_on === "node") return tr("c.cron.managed.op", { node_hostname: j.node_hostname || "één node" });
   return runOnLabel[j.run_on];
 }
 
@@ -58,12 +59,12 @@ function NodeStates({ j }: { j: ManagedCronJob }) {
               </span>
             </>
           ) : (
-            j.run_on !== "vip" || n.has_vip ? <span className="text-xs text-slate-500">nog niet gedraaid</span> : null
+            j.run_on !== "vip" || n.has_vip ? <span className="text-xs text-slate-500">{tr("c.cron.managed.nog_niet_gedraaid")}</span> : null
           )}
           {n.error !== "" ? (
             <span className="text-xs text-amber-700 dark:text-amber-300">{n.error}</span>
           ) : (
-            !n.applied && <span className="text-xs text-amber-700 dark:text-amber-300">wordt op de node gezet</span>
+            !n.applied && <span className="text-xs text-amber-700 dark:text-amber-300">{tr("c.cron.managed.wordt_op_de_node_gezet")}</span>
           )}
         </li>
       ))}
@@ -80,11 +81,10 @@ export function ManagedCard({ cluster }: { cluster: string }) {
     <Card
       title={
         <span className="flex flex-wrap items-center justify-between gap-2">
-          <span>Beheerde cronjobs</span>
+          <span>{tr("c.cron.managed.beheerde_cronjobs")}</span>
           {isAdmin && (
             <Link href="/cronjobs/bewerken" className="text-sm font-normal text-brand-700 hover:underline dark:text-sky-300">
-              Cronjob toevoegen
-            </Link>
+              {tr("c.cron.managed.cronjob_toevoegen")}</Link>
           )}
         </span>
       }
@@ -92,19 +92,17 @@ export function ManagedCard({ cluster }: { cluster: string }) {
       <QueryState q={q}>
         {jobs.length === 0 ? (
           <Empty>
-            Nog geen beheerde cronjobs. Een beheerde job staat als systemd-timer op de nodes van een cluster, draait op de node met het
-            VIP, op één node of op alle nodes, en elke run staat hier met zijn uitvoer.
-          </Empty>
+            {tr("c.cron.managed.nog_geen_beheerde_cronjobs_een")}</Empty>
         ) : (
           <div className="overflow-x-auto">
             <table className={tableClass}>
               <thead className="border-b border-slate-200 dark:border-slate-800">
                 <tr>
-                  <th className={thClass}>Naam</th>
-                  <th className={thClass}>Wanneer</th>
-                  <th className={thClass}>Waar</th>
-                  <th className={thClass}>Nodes en laatste run</th>
-                  <th className={thClass}>Volgende</th>
+                  <th className={thClass}>{tr("common.naam")}</th>
+                  <th className={thClass}>{tr("common.wanneer")}</th>
+                  <th className={thClass}>{tr("common.waar")}</th>
+                  <th className={thClass}>{tr("c.cron.managed.nodes_en_laatste_run")}</th>
+                  <th className={thClass}>{tr("common.volgende")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -118,19 +116,19 @@ export function ManagedCard({ cluster }: { cluster: string }) {
                         {j.cluster_name}
                         <EnvBadge env={j.cluster_environment} />
                         {j.sync && (
-                          <span title={`${j.sync.source} naar ${j.sync.to_cluster_name || "de andere nodes"}`}>
-                            <Badge tone="blue">{j.sync.to_cluster_name ? `sync naar ${j.sync.to_cluster_name}` : "sync"}</Badge>
+                          <span title={tr("c.cron.managed.naar", { source: j.sync.source, to_cluster_name: j.sync.to_cluster_name || "de andere nodes" })}>
+                            <Badge tone="blue">{j.sync.to_cluster_name ? tr("c.cron.managed.sync_naar", { to_cluster_name: j.sync.to_cluster_name }) : tr("c.cron.managed.sync")}</Badge>
                           </span>
                         )}
-                        {!j.enabled && <Badge>Uit</Badge>}
-                        {j.running > 0 && <Badge tone="blue">loopt nu</Badge>}
-                        {j.failures_24h > 0 && <Badge tone="red">{j.failures_24h} mislukt in 24 u</Badge>}
+                        {!j.enabled && <Badge>{tr("common.uit_2")}</Badge>}
+                        {j.running > 0 && <Badge tone="blue">{tr("c.cron.managed.loopt_nu")}</Badge>}
+                        {j.failures_24h > 0 && <Badge tone="red">{tr("c.cron.managed.mislukt_in_24_u", { failures_24h: j.failures_24h })}</Badge>}
                         {j.missed_at && (
-                          <span title={`De run van ${timeFmt.format(new Date(j.missed_at))} is niet gestart`}>
-                            <Badge tone="amber">run gemist</Badge>
+                          <span title={tr("c.cron.managed.de_run_van_is_niet", { timeFmt: timeFmt.format(new Date(j.missed_at)) })}>
+                            <Badge tone="amber">{tr("c.cron.managed.run_gemist")}</Badge>
                           </span>
                         )}
-                        {j.retries > 0 && <span>herhaalt {j.retries}×</span>}
+                        {j.retries > 0 && <span>{tr("c.cron.managed.herhaalt", { retries: j.retries })}</span>}
                       </div>
                     </td>
                     <td className={tdClass}>
@@ -168,9 +166,9 @@ export function RunOutput({ id }: { id: string }) {
       {r && (
         <div className="space-y-2">
           {r.output_hidden ? (
-            <Alert>Deze job draait als root; de uitvoer is alleen voor beheerders.</Alert>
+            <Alert>{tr("c.cron.managed.deze_job_draait_als_root")}</Alert>
           ) : r.output === "" ? (
-            <p className="text-sm text-slate-500">{r.result === "running" ? "Nog geen uitvoer." : "Geen uitvoer."}</p>
+            <p className="text-sm text-slate-500">{r.result === "running" ? tr("c.cron.managed.nog_geen_uitvoer") : tr("c.cron.managed.geen_uitvoer")}</p>
           ) : (
             <pre className="max-h-96 overflow-auto rounded-md bg-slate-950 p-3 font-mono text-xs whitespace-pre-wrap text-slate-100">
               {r.live && <span className="text-sky-300">{"Loopt nog; de uitvoer ververst vanzelf.\n"}</span>}
@@ -196,18 +194,16 @@ export function RunNow({ j, run }: { j: ManagedCronJob; run: { mutate: (v: { id:
         <ProdConfirm slug={j.cluster_slug} value={confirm} onChange={setConfirm} />
         <div className="flex gap-2">
           <Button disabled={!prodConfirmed(j.cluster_slug, confirm, totp) || run.isPending} onClick={() => run.mutate({ id: j.id, confirm })}>
-            Nu uitvoeren
-          </Button>
+            {tr("c.cron.managed.nu_uitvoeren")}</Button>
           <Button variant="ghost" onClick={() => setAsking(false)}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
         </div>
       </div>
     );
   }
   return (
     <Button disabled={run.isPending} onClick={() => (prod ? setAsking(true) : run.mutate({ id: j.id }))}>
-      {run.isPending ? "Bezig…" : "Nu uitvoeren"}
+      {run.isPending ? tr("common.bezig_3") : tr("c.cron.managed.nu_uitvoeren")}
     </Button>
   );
 }

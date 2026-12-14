@@ -10,6 +10,7 @@ import {
   type ClusterApp,
   type NodeAppStatus,
 } from "@/lib/apps";
+import { tr } from "@/lib/tr";
 
 const timeFmt = new Intl.DateTimeFormat("nl-BE", {
   hour: "2-digit",
@@ -18,9 +19,9 @@ const timeFmt = new Intl.DateTimeFormat("nl-BE", {
 });
 
 const replicationHelp: Record<string, string> = {
-  "000": "één kopie",
-  "001": "2 kopieën (elk volume op 2 nodes)",
-  "002": "3 kopieën (elk volume op elke node)",
+  "000": tr("c.apps.clusterapps.een_kopie"),
+  "001": tr("c.apps.clusterapps.n2_kopieen_elk_volume_op"),
+  "002": tr("c.apps.clusterapps.n3_kopieen_elk_volume_op"),
 };
 
 function Issues({ issues }: { issues: AppIssue[] }) {
@@ -45,16 +46,16 @@ function Issues({ issues }: { issues: AppIssue[] }) {
 }
 
 function roleBadge(n: NodeAppStatus) {
-  if (n.stale) return <Badge tone="slate">geen recente stand</Badge>;
+  if (n.stale) return <Badge tone="slate">{tr("c.apps.clusterapps.geen_recente_stand")}</Badge>;
   switch (n.role) {
     case "actief":
-      return <Badge tone="green">actief (VIP)</Badge>;
+      return <Badge tone="green">{tr("c.apps.clusterapps.actief_vip")}</Badge>;
     case "stand-by":
-      return <Badge tone="blue">stand-by</Badge>;
+      return <Badge tone="blue">{tr("c.apps.clusterapps.stand_by")}</Badge>;
     case "voor-overstap":
-      return <Badge tone="amber">vóór de overstap</Badge>;
+      return <Badge tone="amber">{tr("c.apps.clusterapps.voor_de_overstap")}</Badge>;
     default:
-      return <Badge>{n.role || "onbekend"}</Badge>;
+      return <Badge>{n.role || tr("common.onbekend_2")}</Badge>;
   }
 }
 
@@ -72,18 +73,18 @@ function NodeColumn({ n }: { n: NodeAppStatus }) {
         {roleBadge(n)}
       </div>
       <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-        Versie{" "}
+        {tr("common.versie")}{" "}
         <span className="font-mono">
           {n.version ? n.version.slice(0, 12) : "?"}
         </span>
-        {n.ref && n.ref !== n.version && <> ({n.ref})</>} · stand van{" "}
+        {n.ref && n.ref !== n.version && <> ({n.ref})</>} {" "}{tr("c.apps.clusterapps.stand_van")}{" "}
         {timeFmt.format(new Date(n.updated_at))}
       </div>
       <ul className="mt-3 space-y-1 text-sm">
         {n.checks.map((c) => (
           <li key={c.id} className="flex items-start gap-2">
             <span
-              aria-label={c.ok ? "in orde" : "probleem"}
+              aria-label={c.ok ? "in orde" : tr("c.apps.clusterapps.probleem")}
               className={
                 c.ok
                   ? "mt-1.5 h-2 w-2 shrink-0 rounded-full bg-emerald-500"
@@ -115,8 +116,7 @@ function NodeColumn({ n }: { n: NodeAppStatus }) {
       )}
       {bad.length === 0 && !n.stale && (
         <div className="mt-2 text-xs text-emerald-700 dark:text-emerald-400">
-          Alle controles in orde
-        </div>
+          {tr("c.apps.clusterapps.alle_controles_in_orde")}</div>
       )}
     </div>
   );
@@ -130,15 +130,13 @@ function StoragePanel({ s }: { s: AppStorage }) {
   const reps = Object.entries(s.replications ?? {});
   return (
     <div className="mt-5">
-      <h3 className="mb-2 text-sm font-semibold">Media per node (SeaweedFS)</h3>
+      <h3 className="mb-2 text-sm font-semibold">{tr("c.apps.clusterapps.media_per_node_seaweedfs")}</h3>
       <Issues issues={s.issues} />
       {s.volume_count > 0 && (
         <p className="mb-3 text-sm text-slate-600 dark:text-slate-300">
-          {s.volume_count} volumes, samen {formatBytes(s.logical_bytes)} aan
-          media (elk bestand één keer geteld)
-          {reps.length > 0 && (
+          {tr("c.apps.clusterapps.volumes_samen_aan_media_elk", { volume_count: s.volume_count, formatBytes: formatBytes(s.logical_bytes) })}{reps.length > 0 && (
             <>
-              ; replicatie{" "}
+              {tr("c.apps.clusterapps.replicatie")}{" "}
               {reps
                 .map(
                   ([r, n]) =>
@@ -149,9 +147,9 @@ function StoragePanel({ s }: { s: AppStorage }) {
           )}
           .{" "}
           {s.under_replicated === 0
-            ? "Elk volume heeft al zijn kopieën."
-            : `${s.under_replicated} volumes hebben te weinig kopieën.`}
-          {s.leader && <> Leider: {s.leader}.</>}
+            ? tr("c.apps.clusterapps.elk_volume_heeft_al_zijn")
+            : tr("c.apps.clusterapps.volumes_hebben_te_weinig_kopieen", { under_replicated: s.under_replicated })}
+          {s.leader && <> {" "}{tr("c.apps.clusterapps.leider", { leader: s.leader })}</>}
         </p>
       )}
       <ul className="space-y-2">
@@ -162,11 +160,10 @@ function StoragePanel({ s }: { s: AppStorage }) {
               <div className="flex flex-wrap justify-between gap-2 text-sm">
                 <span className="font-medium">{n.hostname}</span>
                 <span className="text-slate-600 dark:text-slate-300">
-                  {formatBytes(n.bytes)} media
-                  {n.disk_total > 0 && (
+                  {tr("c.apps.clusterapps.media", { formatBytes: formatBytes(n.bytes) })}{n.disk_total > 0 && (
                     <>
                       {" "}
-                      · {formatBytes(n.disk_free)} vrij van{" "}
+                      {tr("c.apps.clusterapps.vrij_van", { formatBytes: formatBytes(n.disk_free) })}{" "}
                       {formatBytes(n.disk_total)}
                     </>
                   )}
@@ -194,11 +191,7 @@ function StoragePanel({ s }: { s: AppStorage }) {
       </ul>
       {reps.length === 1 && reps[0][0] === "001" && s.nodes.length >= 3 && (
         <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-          Met 001 staat elk volume op twee nodes, dus niet alles op elke node:
-          per node ongeveer twee derde van twee keer de media. Wil je alles op
-          elke node, kies dan Wijzigen → Replicatie 002; ClusterForge zet de
-          bestaande volumes om.
-        </p>
+          {tr("c.apps.clusterapps.met_001_staat_elk_volume")}</p>
       )}
     </div>
   );
@@ -223,7 +216,7 @@ export function ClusterAppsCard({ clusterId }: { clusterId: string }) {
   const data = q.data;
   if (!data || (data.apps.length === 0 && !data.storage)) return null;
   const title =
-    data.apps.length === 1 ? `Applicatie: ${data.apps[0].title}` : "Applicatie";
+    data.apps.length === 1 ? tr("c.apps.clusterapps.applicatie", { title: data.apps[0].title }) : tr("c.apps.clusterapps.applicatie_2");
   return (
     <div id="applicatie" className="scroll-mt-20">
       <Card title={title}>
@@ -232,10 +225,7 @@ export function ClusterAppsCard({ clusterId }: { clusterId: string }) {
         ))}
         {data.storage && <StoragePanel s={data.storage} />}
         <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
-          Elke node meldt elke minuut zijn eigen deel; de controles van de app
-          zelf doet alleen de node met het VIP. Een andere versie kies je met
-          Wijzigen → Versie.
-        </p>
+          {tr("c.apps.clusterapps.elke_node_meldt_elke_minuut")}</p>
       </Card>
     </div>
   );

@@ -1,6 +1,7 @@
 import { formatBytes, tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { Badge, Card } from "@/components/ui";
 import type { components } from "@/lib/api/schema";
+import { tr } from "@/lib/tr";
 
 type Seaweed = components["schemas"]["SeaweedFacts"];
 type Process = Seaweed["processes"][number];
@@ -9,9 +10,9 @@ type Process = Seaweed["processes"][number];
 const localStores = ["leveldb", "leveldb2", "leveldb3", "sqlite", "rocksdb", "badger"];
 
 const replicationHelp: Record<string, string> = {
-  "000": "één kopie",
-  "001": "2 kopieën op verschillende servers in hetzelfde rack",
-  "002": "3 kopieën op verschillende servers in hetzelfde rack",
+  "000": tr("c.seaweed.seaweedcard.een_kopie"),
+  "001": tr("c.seaweed.seaweedcard.n2_kopieen_op_verschillende_servers"),
+  "002": tr("c.seaweed.seaweedcard.n3_kopieen_op_verschillende_servers"),
   "010": "2 kopieën in verschillende racks",
   "100": "2 kopieën in verschillende datacenters",
 };
@@ -65,28 +66,27 @@ export function SeaweedCard({ seaweed: s }: { seaweed: Seaweed }) {
     <Card title="SeaweedFS">
       <div className="space-y-4 text-sm">
         <p className="text-slate-600 dark:text-slate-300">
-          {s.version ? <>Versie <span className="font-mono">{s.version}</span>. </> : null}
+          {s.version ? <>{tr("common.versie")}{" "}<span className="font-mono">{s.version}</span>. </> : null}
           {s.master && (
             <>
-              Master: {s.master.is_leader ? <Badge tone="green">leider</Badge> : <Badge tone="slate">volger</Badge>}
-              {s.master.leader && <span className="text-slate-500"> · leider {s.master.leader}</span>}
-              {(s.master.peers?.length ?? 0) > 0 && <span className="text-slate-500"> · peers {s.master.peers!.join(", ")}</span>}
+              {tr("c.seaweed.seaweedcard.master")}{" "}{s.master.is_leader ? <Badge tone="green">{tr("c.seaweed.seaweedcard.leider")}</Badge> : <Badge tone="slate">{tr("c.seaweed.seaweedcard.volger")}</Badge>}
+              {s.master.leader && <span className="text-slate-500"> {" "}{tr("c.seaweed.seaweedcard.leider_2", { leader: s.master.leader })}</span>}
+              {(s.master.peers?.length ?? 0) > 0 && <span className="text-slate-500"> {" "}{tr("c.seaweed.seaweedcard.peers", { peers: s.master.peers!.join(", ") })}</span>}
               {". "}
             </>
           )}
           {s.volume && (
             <>
-              Volume server: {s.volume.volumes} volumes, {formatBytes(s.volume.bytes)}, {s.volume.files.toLocaleString("nl-BE")} bestanden
-              {(s.volume.read_only ?? 0) > 0 && <> ({s.volume.read_only} alleen-lezen)</>}
+              {tr("c.seaweed.seaweedcard.volume_server_volumes", { volumes: s.volume.volumes, formatBytes: formatBytes(s.volume.bytes) })}{" "}{s.volume.files.toLocaleString("nl-BE")} {" "}{tr("common.bestanden_2")}{(s.volume.read_only ?? 0) > 0 && <> ({s.volume.read_only} {" "}{tr("c.seaweed.seaweedcard.alleen_lezen")}</>}
               {Object.keys(s.volume.replications ?? {}).length > 0 && (
                 <>
-                  {" "}· replicatie{" "}
+                  {" "}{tr("c.seaweed.seaweedcard.replicatie")}{" "}
                   {Object.entries(s.volume.replications!)
                     .map(([r, n]) => `${r} (${n})`)
                     .join(", ")}
                 </>
               )}
-              {(s.volume.collections?.length ?? 0) > 0 && <> · collecties {s.volume.collections!.join(", ")}</>}.
+              {(s.volume.collections?.length ?? 0) > 0 && <> {" "}{tr("c.seaweed.seaweedcard.collecties", { collections: s.volume.collections!.join(", ") })}</>}.
             </>
           )}
         </p>
@@ -103,10 +103,10 @@ export function SeaweedCard({ seaweed: s }: { seaweed: Seaweed }) {
           <table className={tableClass}>
             <thead className="border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th className={thClass}>Rol</th>
-                <th className={thClass}>Poorten</th>
-                <th className={thClass}>Instellingen</th>
-                <th className={thClass}>Mappen</th>
+                <th className={thClass}>{tr("common.rol")}</th>
+                <th className={thClass}>{tr("c.seaweed.seaweedcard.poorten")}</th>
+                <th className={thClass}>{tr("common.instellingen")}</th>
+                <th className={thClass}>{tr("c.seaweed.seaweedcard.mappen")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -125,22 +125,22 @@ export function SeaweedCard({ seaweed: s }: { seaweed: Seaweed }) {
                     <div className="space-y-0.5 text-xs">
                       {p.default_replication && (
                         <div>
-                          replicatie <span className="font-mono">{p.default_replication}</span>
+                          {tr("c.seaweed.seaweedcard.replicatie_2")}{" "}<span className="font-mono">{p.default_replication}</span>
                           {replicationHelp[p.default_replication] && (
                             <span className="text-slate-500"> ({replicationHelp[p.default_replication]})</span>
                           )}
                         </div>
                       )}
-                      {(p.peers?.length ?? 0) > 0 && <div>peers {p.peers!.join(", ")}</div>}
-                      {(p.masters?.length ?? 0) > 0 && <div>masters {p.masters!.join(", ")}</div>}
-                      {p.ip && <div>ip {p.ip}</div>}
+                      {(p.peers?.length ?? 0) > 0 && <div>{tr("c.seaweed.seaweedcard.peers_2", { peers: p.peers!.join(", ") })}</div>}
+                      {(p.masters?.length ?? 0) > 0 && <div>{tr("c.seaweed.seaweedcard.masters", { masters: p.masters!.join(", ") })}</div>}
+                      {p.ip && <div>{tr("c.seaweed.seaweedcard.ip", { ip: p.ip })}</div>}
                       {(p.data_center || p.rack) && (
                         <div>
                           {p.data_center && `dc ${p.data_center}`} {p.rack && `rack ${p.rack}`}
                         </div>
                       )}
                       <details>
-                        <summary className="cursor-pointer text-slate-500">commandoregel</summary>
+                        <summary className="cursor-pointer text-slate-500">{tr("c.seaweed.seaweedcard.commandoregel")}</summary>
                         <code className="block break-all text-[11px]">weed {p.args.join(" ")}</code>
                       </details>
                     </div>
@@ -154,8 +154,7 @@ export function SeaweedCard({ seaweed: s }: { seaweed: Seaweed }) {
                           {disk && (
                             <span className="text-slate-500">
                               {" "}
-                              · {formatBytes(disk.free)} vrij van {formatBytes(disk.total)}
-                            </span>
+                              {tr("c.seaweed.seaweedcard.vrij_van", { formatBytes: formatBytes(disk.free), formatBytes2: formatBytes(disk.total) })}</span>
                           )}
                         </div>
                       );
@@ -169,15 +168,13 @@ export function SeaweedCard({ seaweed: s }: { seaweed: Seaweed }) {
 
         {s.master && (s.master.data_nodes?.length ?? 0) > 0 && (
           <div>
-            <h4 className="mb-1 text-xs font-semibold uppercase text-slate-500">Volume servers volgens de master</h4>
+            <h4 className="mb-1 text-xs font-semibold uppercase text-slate-500">{tr("c.seaweed.seaweedcard.volume_servers_volgens_de_master")}</h4>
             <ul className="space-y-0.5 text-xs">
               {s.master.data_nodes!.map((n) => (
                 <li key={n.url}>
                   <span className="font-mono">{n.url}</span>{" "}
                   <span className="text-slate-500">
-                    · {n.volumes}/{n.max} volumes{n.data_center ? ` · ${n.data_center}` : ""}
-                    {n.rack ? ` / ${n.rack}` : ""}
-                  </span>
+                    {tr("c.seaweed.seaweedcard.volumes", { volumes: n.volumes, max: n.max, v: n.data_center ? ` · ${n.data_center}` : "", v2: n.rack ? ` / ${n.rack}` : "" })}</span>
                 </li>
               ))}
             </ul>
@@ -186,20 +183,20 @@ export function SeaweedCard({ seaweed: s }: { seaweed: Seaweed }) {
 
         {(s.configs?.length ?? 0) > 0 && (
           <div>
-            <h4 className="mb-1 text-xs font-semibold uppercase text-slate-500">Configuratie</h4>
+            <h4 className="mb-1 text-xs font-semibold uppercase text-slate-500">{tr("c.seaweed.seaweedcard.configuratie")}</h4>
             <ul className="space-y-0.5 text-xs">
               {s.configs!.map((c) => (
                 <li key={`${c.container ?? ""}${c.path}`}>
                   <span className="font-mono">{c.path}</span>
-                  {c.container && <span className="text-slate-500"> (container {c.container})</span>}
-                  {(c.enabled?.length ?? 0) > 0 && <span> · aan: {c.enabled!.join(", ")}</span>}
-                  {c.kind === "security" && <span> · JWT {c.jwt ? "aan" : "uit"}</span>}
+                  {c.container && <span className="text-slate-500"> {" "}{tr("c.seaweed.seaweedcard.container", { container: c.container })}</span>}
+                  {(c.enabled?.length ?? 0) > 0 && <span> {" "}{tr("c.seaweed.seaweedcard.aan", { enabled: c.enabled!.join(", ") })}</span>}
+                  {c.kind === "security" && <span> · JWT {c.jwt ? tr("c.seaweed.seaweedcard.aan_2") : tr("common.uit")}</span>}
                 </li>
               ))}
             </ul>
           </div>
         )}
-        <p className="text-xs text-slate-500">Wachtwoorden en sleutels uit de vlaggen en toml-bestanden verlaten de node nooit.</p>
+        <p className="text-xs text-slate-500">{tr("c.seaweed.seaweedcard.wachtwoorden_en_sleutels_uit_de")}</p>
       </div>
     </Card>
   );
