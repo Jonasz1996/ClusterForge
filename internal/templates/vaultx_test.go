@@ -95,6 +95,22 @@ func TestRenderVaultX(t *testing.T) {
 		}
 	}
 
+	// Bug 5 (14/12): een nieuw cluster zonder OIDC logt lokaal in; alleen
+	// de publieke URL is verplicht.
+	tplL, cL := vxContext(t, map[string]any{"nieuw": true, "public_url": "https://vaultx.example.be"})
+	filesL, _ := npmFiles(t, tplL, cL)
+	if strings.Contains(filesL[vxBase], "OIDC") || !strings.Contains(filesL[vxBase], "VAULTX_PUBLIC_URL=https://vaultx.example.be") {
+		t.Errorf("nieuw cluster zonder OIDC: base.env:\n%s", filesL[vxBase])
+	}
+	for path, body := range filesL {
+		if strings.HasSuffix(path, "vaultx-ctl.sh") && strings.Contains(body, "VAULTX_OIDC_ISSUER VAULTX_OIDC_CLIENT_ID") {
+			t.Error("vaultx-ctl.sh eist nog OIDC bij een nieuw cluster")
+		}
+	}
+	if _, err := tplL.Validate(map[string]any{"vip": "192.0.2.60", "db_vip": "192.0.2.59", "nieuw": true}); err == nil || !strings.Contains(err.Error(), "verplicht als") {
+		t.Errorf("nieuw zonder publieke URL: %v", err)
+	}
+
 	// Een nieuw cluster: sleutel en OIDC in base.env.
 	tplN, cN := vxContext(t, map[string]any{"nieuw": true, "public_url": "https://vaultx.example.be",
 		"oidc_issuer": "https://auth.example.be/application/o/vaultx/", "oidc_client_id": "abc123"})
