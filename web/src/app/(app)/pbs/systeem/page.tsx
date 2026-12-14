@@ -10,13 +10,14 @@ import { Tile as Win, TileGrid } from "@/components/Tiles";
 import { Alert, Badge, Button, Card, cx, Input, PageHeader } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { usePbsGet, type PbsServer } from "@/lib/pbs";
+import { tr } from "@/lib/tr";
 
 export default function PbsSystemPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Systeem"
-        description="De machine onder de Backup Server: schijven met SMART, ZFS-pools en mappen voor datastores, netwerk en DNS, diensten, updates, certificaten en het systeemlog."
+        title={tr("common.systeem_2")}
+        description={tr("p.pbs.systeem.de_machine_onder_de_backup")}
       />
       <Suspense>
         <PbsGate>
@@ -65,16 +66,16 @@ type Disk = {
 };
 
 const usedLabel: Record<string, string> = {
-  unused: "vrij",
-  mounted: "in gebruik (mount)",
+  unused: tr("p.pbs.systeem.vrij"),
+  mounted: tr("p.pbs.systeem.in_gebruik_mount"),
   "lvm-pv": "LVM",
   "zfs-pool": "ZFS",
-  partitions: "partities",
-  filesystem: "bestandssysteem",
+  partitions: tr("p.pbs.systeem.partities"),
+  filesystem: tr("p.pbs.systeem.bestandssysteem"),
   "device-mapper": "device-mapper",
-  "disk-usage": "in gebruik",
+  "disk-usage": tr("p.pbs.systeem.in_gebruik"),
   "zfs-reserved": "ZFS",
-  "partition": "partitie",
+  "partition": tr("p.pbs.systeem.partitie"),
 };
 
 function DisksCard({ srv }: { srv: PbsServer }) {
@@ -87,32 +88,30 @@ function DisksCard({ srv }: { srv: PbsServer }) {
   const [dialog, setDialog] = useState<{ kind: "zfs" | "dir" } | { kind: "wipe"; disk: string } | null>(null);
   const free = (disks.data ?? []).filter((d) => d.used === "unused");
   return (
-    <Card title="Schijven">
+    <Card title={tr("common.schijven")}>
       <div className="space-y-4">
         {banner}
         {isAdmin && (
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="secondary" disabled={free.length === 0} onClick={() => setDialog({ kind: "zfs" })}>
-              ZFS-pool maken
-            </Button>
+              {tr("p.pbs.systeem.zfs_pool_maken")}</Button>
             <Button variant="secondary" disabled={free.length === 0} onClick={() => setDialog({ kind: "dir" })}>
-              Map op schijf maken
-            </Button>
+              {tr("p.pbs.systeem.map_op_schijf_maken")}</Button>
           </div>
         )}
         <QueryState q={disks}>
           {(disks.data ?? []).length === 0 ? (
-            <Empty>Geen schijven gevonden.</Empty>
+            <Empty>{tr("p.pbs.systeem.geen_schijven_gevonden")}</Empty>
           ) : (
             <div className="relative -mx-4 overflow-x-auto sm:mx-0">
               <table className={tableClass}>
                 <thead>
                   <tr>
-                    <th className={thClass}>Schijf</th>
-                    <th className={thClass}>Grootte</th>
-                    <th className={cx(thClass, "hidden sm:table-cell")}>Gebruik</th>
+                    <th className={thClass}>{tr("common.schijf_2")}</th>
+                    <th className={thClass}>{tr("common.grootte")}</th>
+                    <th className={cx(thClass, "hidden sm:table-cell")}>{tr("common.gebruik")}</th>
                     <th className={thClass}>SMART</th>
-                    <th className={cx(thClass, "hidden md:table-cell")}>Slijtage</th>
+                    <th className={cx(thClass, "hidden md:table-cell")}>{tr("p.pbs.systeem.slijtage")}</th>
                     {isAdmin && <th className={thClass} />}
                   </tr>
                 </thead>
@@ -132,7 +131,7 @@ function DisksCard({ srv }: { srv: PbsServer }) {
                       </td>
                       <td className={cx(tdClass, "hidden tabular-nums md:table-cell")}>
                         {d.wearout !== undefined && d.wearout !== null ? (
-                          <span className={cx(d.wearout < 20 && "text-red-600 dark:text-red-400")}>{d.wearout}% over</span>
+                          <span className={cx(d.wearout < 20 && "text-red-600 dark:text-red-400")}>{tr("p.pbs.systeem.over", { wearout: d.wearout })}</span>
                         ) : (
                           "–"
                         )}
@@ -143,8 +142,8 @@ function DisksCard({ srv }: { srv: PbsServer }) {
                             <ActionMenu
                               disabled={pending}
                               items={[
-                                ...(d.gpt ? [] : [{ label: "GPT geven", onClick: () => void run({ method: "create", path: "/nodes/localhost/disks/initgpt", params: { disk: d.name } }) }]),
-                                { label: "Wissen…", danger: true, onClick: () => setDialog({ kind: "wipe", disk: d.name }) },
+                                ...(d.gpt ? [] : [{ label: tr("p.pbs.systeem.gpt_geven"), onClick: () => void run({ method: "create", path: "/nodes/localhost/disks/initgpt", params: { disk: d.name } }) }]),
+                                { label: tr("p.pbs.systeem.wissen"), danger: true, onClick: () => setDialog({ kind: "wipe", disk: d.name }) },
                               ]}
                             />
                           ) : null}
@@ -163,8 +162,7 @@ function DisksCard({ srv }: { srv: PbsServer }) {
               <div key={p.name} className="rounded-md border border-slate-200 p-2 dark:border-slate-800">
                 <span className="font-medium">ZFS {p.name}</span> <Badge tone={p.health === "ONLINE" ? "green" : "red"}>{p.health}</Badge>
                 <span className="block text-xs text-slate-500">
-                  {formatBytes(p.alloc)} van {formatBytes(p.size)}
-                  {p.frag !== undefined ? ` · fragmentatie ${p.frag}%` : ""}
+                  {tr("common.van_3", { formatBytes: formatBytes(p.alloc), formatBytes2: formatBytes(p.size) })}{p.frag !== undefined ? ` · fragmentatie ${p.frag}%` : ""}
                 </span>
               </div>
             ))}
@@ -172,8 +170,7 @@ function DisksCard({ srv }: { srv: PbsServer }) {
               <div key={d.path} className="rounded-md border border-slate-200 p-2 dark:border-slate-800">
                 <span className="font-mono text-xs">{d.path}</span>
                 <span className="block text-xs text-slate-500">
-                  {d.filesystem} op {d.device}
-                </span>
+                  {tr("p.pbs.systeem.op", { filesystem: d.filesystem, device: d.device })}</span>
               </div>
             ))}
           </div>
@@ -182,18 +179,18 @@ function DisksCard({ srv }: { srv: PbsServer }) {
       {dialog?.kind === "zfs" && (
         <CallForm
           id={id}
-          title="ZFS-pool maken"
-          intro={<>Vrije schijven: {free.map((d) => d.name).join(", ")}. Geef ze gescheiden door een komma, zoals sdb,sdc. Met &quot;Datastore erop&quot; staat er meteen een datastore op de pool.</>}
+          title={tr("p.pbs.systeem.zfs_pool_maken")}
+          intro={<>{tr("p.pbs.systeem.vrije_schijven_geef_ze_gescheiden", { free: free.map((d) => d.name).join(", ") })}</>}
           fields={[
-            { key: "name", label: "Naam", required: true, placeholder: "backup" },
-            { key: "devices", label: "Schijven", required: true, placeholder: free.map((d) => d.name).slice(0, 2).join(",") },
+            { key: "name", label: tr("common.naam"), required: true, placeholder: tr("p.pbs.systeem.backup") },
+            { key: "devices", label: tr("common.schijven"), required: true, placeholder: free.map((d) => d.name).slice(0, 2).join(",") },
             {
               key: "raidlevel",
-              label: "Opbouw",
+              label: tr("p.pbs.systeem.opbouw"),
               type: "select",
               options: [
-                { value: "single", label: "Eén schijf" },
-                { value: "mirror", label: "Spiegel (mirror)" },
+                { value: "single", label: tr("p.pbs.systeem.een_schijf") },
+                { value: "mirror", label: tr("p.pbs.systeem.spiegel_mirror") },
                 { value: "raid10", label: "RAID10" },
                 { value: "raidz", label: "RAIDZ" },
                 { value: "raidz2", label: "RAIDZ2" },
@@ -202,44 +199,44 @@ function DisksCard({ srv }: { srv: PbsServer }) {
             },
             {
               key: "compression",
-              label: "Compressie",
+              label: tr("p.pbs.systeem.compressie"),
               type: "select",
               options: ["on", "lz4", "zstd", "off"].map((v) => ({ value: v, label: v })),
             },
-            { key: "ashift", label: "ashift", type: "number" },
-            { key: "add-datastore", label: "Datastore erop", type: "checkbox" },
+            { key: "ashift", label: tr("p.pbs.systeem.ashift"), type: "number" },
+            { key: "add-datastore", label: tr("p.pbs.systeem.datastore_erop"), type: "checkbox" },
           ]}
           initial={{ raidlevel: free.length > 1 ? "mirror" : "single", compression: "on", ashift: "12", "add-datastore": "1" }}
           method="create"
           path="/nodes/localhost/disks/zfs"
-          submitLabel="Pool maken"
+          submitLabel={tr("p.pbs.systeem.pool_maken")}
           onClose={() => setDialog(null)}
         />
       )}
       {dialog?.kind === "dir" && (
         <CallForm
           id={id}
-          title="Map op schijf maken"
-          intro="Formatteert een vrije schijf, koppelt hem aan onder /mnt/datastore/<naam> en zet er desgewenst meteen een datastore op."
+          title={tr("p.pbs.systeem.map_op_schijf_maken")}
+          intro={tr("p.pbs.systeem.formatteert_een_vrije_schijf_koppelt")}
           fields={[
-            { key: "name", label: "Naam", required: true, placeholder: "store2" },
-            { key: "disk", label: "Schijf", type: "select", options: free.map((d) => ({ value: d.name, label: `${d.name} (${formatBytes(d.size)})` })) },
-            { key: "filesystem", label: "Bestandssysteem", type: "select", options: ["ext4", "xfs"].map((v) => ({ value: v, label: v })) },
-            { key: "add-datastore", label: "Datastore erop", type: "checkbox" },
-            { key: "removable-datastore", label: "Verwijderbare datastore (USB, PBS 3.3+)", type: "checkbox" },
+            { key: "name", label: tr("common.naam"), required: true, placeholder: tr("p.pbs.systeem.store2") },
+            { key: "disk", label: tr("common.schijf_2"), type: "select", options: free.map((d) => ({ value: d.name, label: `${d.name} (${formatBytes(d.size)})` })) },
+            { key: "filesystem", label: tr("p.pbs.systeem.bestandssysteem_2"), type: "select", options: ["ext4", "xfs"].map((v) => ({ value: v, label: v })) },
+            { key: "add-datastore", label: tr("p.pbs.systeem.datastore_erop"), type: "checkbox" },
+            { key: "removable-datastore", label: tr("p.pbs.systeem.verwijderbare_datastore_usb_pbs_3"), type: "checkbox" },
           ]}
           initial={{ disk: free[0]?.name ?? "", filesystem: "ext4", "add-datastore": "1", "removable-datastore": "0" }}
           method="create"
           path="/nodes/localhost/disks/directory"
-          submitLabel="Maken"
+          submitLabel={tr("common.maken")}
           onClose={() => setDialog(null)}
         />
       )}
       {dialog?.kind === "wipe" && (
         <TypedConfirm
-          title={`Schijf ${dialog.disk} wissen`}
+          title={tr("p.pbs.systeem.schijf_wissen", { disk: dialog.disk })}
           expect={dialog.disk}
-          confirmLabel="Wissen"
+          confirmLabel={tr("common.wissen")}
           pending={pending}
           onClose={() => setDialog(null)}
           onConfirm={(typed) => {
@@ -247,7 +244,7 @@ function DisksCard({ srv }: { srv: PbsServer }) {
             setDialog(null);
           }}
         >
-          <p>Alle partities en data op {dialog.disk} gaan weg. Dit kan niet terug.</p>
+          <p>{tr("p.pbs.systeem.alle_partities_en_data_op", { disk: dialog.disk })}</p>
         </TypedConfirm>
       )}
     </Card>
@@ -262,7 +259,7 @@ function ServicesCard({ srv }: { srv: PbsServer }) {
   const q = usePbsGet<Service[]>(id, "/nodes/localhost/services", { refetch: 30_000 });
   const { run, pending, banner } = usePbsRunner(id);
   return (
-    <Card title="Diensten">
+    <Card title={tr("common.diensten")}>
       <div className="space-y-3">
         {banner}
         <QueryState q={q}>
@@ -278,10 +275,10 @@ function ServicesCard({ srv }: { srv: PbsServer }) {
                   <ActionMenu
                     disabled={pending}
                     items={(["start", "stop", "restart", "reload"] as const).map((c) => ({
-                      label: { start: "Starten", stop: "Stoppen", restart: "Herstarten", reload: "Herladen" }[c],
+                      label: { start: tr("common.starten"), stop: tr("common.stoppen"), restart: tr("common.herstarten"), reload: tr("p.pbs.systeem.herladen") }[c],
                       danger: c === "stop",
                       onClick: async () => {
-                        if (c === "stop" && !(await askConfirm(`${s.service} stoppen?`, { danger: true, confirmLabel: "Stoppen" }))) return;
+                        if (c === "stop" && !(await askConfirm(`${s.service} stoppen?`, { danger: true, confirmLabel: tr("common.stoppen") }))) return;
                         void run({ method: "create", path: `/nodes/localhost/services/${s.service}/${c}` });
                       },
                     }))}
@@ -311,12 +308,12 @@ function UpdatesCard({ srv }: { srv: PbsServer }) {
         {banner}
         {pbsPkg && (
           <p>
-            proxmox-backup-server <span className="font-mono">{pbsPkg.OldVersion || pbsPkg.Version}</span>
+            {tr("p.pbs.systeem.proxmox_backup_server")}{" "}<span className="font-mono">{pbsPkg.OldVersion || pbsPkg.Version}</span>
           </p>
         )}
         <QueryState q={q}>
           {(q.data ?? []).length === 0 ? (
-            <p className="text-slate-500">Alles is bij.</p>
+            <p className="text-slate-500">{tr("p.pbs.systeem.alles_is_bij")}</p>
           ) : (
             <ul className="max-h-48 space-y-0.5 overflow-auto font-mono text-xs">
               {(q.data ?? []).map((p) => (
@@ -328,16 +325,14 @@ function UpdatesCard({ srv }: { srv: PbsServer }) {
           )}
         </QueryState>
         <p className="text-slate-500">
-          Installeren gaat zoals bij elke node, met apt via de agent:{" "}
+          {tr("p.pbs.systeem.installeren_gaat_zoals_bij_elke")}{" "}
           <Link href={`/nodes/detail?id=${id}&tab=software#updates`} className="underline">
-            {srv.hostname} → Updates
-          </Link>
+            {tr("p.pbs.systeem.updates", { hostname: srv.hostname })}</Link>
           .
         </p>
         {isAdmin && (
           <Button variant="secondary" disabled={pending} onClick={() => void run({ method: "create", path: "/nodes/localhost/apt/update" })}>
-            Pakketlijsten verversen
-          </Button>
+            {tr("p.pbs.systeem.pakketlijsten_verversen")}</Button>
         )}
       </div>
     </Card>
@@ -358,7 +353,7 @@ function NetworkCard({ srv }: { srv: PbsServer }) {
   const [apply, setApply] = useState(false);
   const list = (q.data ?? []).filter((i) => i.type !== "loopback").sort((a, b) => a.name.localeCompare(b.name));
   return (
-    <Card title="Netwerk">
+    <Card title={tr("common.netwerk")}>
       <div className="space-y-3">
         {banner}
         <QueryState q={q}>
@@ -366,10 +361,10 @@ function NetworkCard({ srv }: { srv: PbsServer }) {
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>Kaart</th>
-                  <th className={thClass}>Adres</th>
-                  <th className={cx(thClass, "hidden sm:table-cell")}>Gateway</th>
-                  <th className={cx(thClass, "hidden md:table-cell")}>Soort</th>
+                  <th className={thClass}>{tr("common.kaart")}</th>
+                  <th className={thClass}>{tr("common.adres")}</th>
+                  <th className={cx(thClass, "hidden sm:table-cell")}>{tr("common.gateway")}</th>
+                  <th className={cx(thClass, "hidden md:table-cell")}>{tr("common.soort")}</th>
                   {isAdmin && <th className={thClass} />}
                 </tr>
               </thead>
@@ -380,7 +375,7 @@ function NetworkCard({ srv }: { srv: PbsServer }) {
                       <span className="font-medium">{i.name}</span>
                       {i.active === false && (
                         <span className="ml-2">
-                          <Badge>niet actief</Badge>
+                          <Badge>{tr("p.pbs.systeem.niet_actief")}</Badge>
                         </span>
                       )}
                       {i.comments && <span className="block text-xs text-slate-500">{i.comments}</span>}
@@ -394,8 +389,7 @@ function NetworkCard({ srv }: { srv: PbsServer }) {
                     {isAdmin && (
                       <td className={cx(tdClass, "text-right")}>
                         <Button variant="secondary" onClick={() => setEdit(i)}>
-                          Wijzigen
-                        </Button>
+                          {tr("common.wijzigen")}</Button>
                       </td>
                     )}
                   </tr>
@@ -408,30 +402,27 @@ function NetworkCard({ srv }: { srv: PbsServer }) {
           <span>
             <span className="text-slate-500">DNS </span>
             {[dns.data?.dns1, dns.data?.dns2, dns.data?.dns3].filter(Boolean).join(", ") || "–"}
-            {dns.data?.search && <span className="text-slate-500"> · zoekdomein {dns.data.search}</span>}
+            {dns.data?.search && <span className="text-slate-500"> {" "}{tr("p.pbs.systeem.zoekdomein", { search: dns.data.search })}</span>}
           </span>
           <span>
-            <span className="text-slate-500">Tijdzone </span>
+            <span className="text-slate-500">{tr("p.pbs.systeem.tijdzone")}{" "}</span>
             {time.data?.timezone ?? "–"}
           </span>
         </div>
         {isAdmin && (
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => setDnsEdit(true)}>
-              DNS wijzigen
-            </Button>
+              {tr("p.pbs.systeem.dns_wijzigen")}</Button>
             <Button variant="secondary" onClick={() => setApply(true)}>
-              Netwerkwijzigingen toepassen
-            </Button>
+              {tr("p.pbs.systeem.netwerkwijzigingen_toepassen")}</Button>
             <Button
               variant="secondary"
               disabled={pending}
               onClick={async () => {
-                if (await askConfirm("Niet toegepaste netwerkwijzigingen weggooien?", { confirmLabel: "Terugdraaien" })) void run({ method: "delete", path: "/nodes/localhost/network" });
+                if (await askConfirm(tr("p.pbs.systeem.niet_toegepaste_netwerkwijzigingen_weggo"), { confirmLabel: tr("common.terugdraaien") })) void run({ method: "delete", path: "/nodes/localhost/network" });
               }}
             >
-              Terugdraaien
-            </Button>
+              {tr("common.terugdraaien")}</Button>
           </div>
         )}
       </div>
@@ -439,27 +430,27 @@ function NetworkCard({ srv }: { srv: PbsServer }) {
         <CallForm
           id={id}
           title={`${edit.name} wijzigen`}
-          intro="De wijziging staat klaar tot je ze toepast. Een fout adres kan ClusterForge de verbinding met de agent kosten; dan herstel je het op de console van de PBS."
+          intro={tr("p.pbs.systeem.de_wijziging_staat_klaar_tot")}
           fields={[
-            { key: "cidr", label: "Adres (CIDR)", placeholder: "192.168.10.20/24" },
-            { key: "gateway", label: "Gateway" },
-            { key: "comments", label: "Omschrijving" },
-            { key: "autostart", label: "Bij opstarten aan", type: "checkbox" },
+            { key: "cidr", label: tr("p.pbs.systeem.adres_cidr"), placeholder: "192.168.10.20/24" },
+            { key: "gateway", label: tr("common.gateway") },
+            { key: "comments", label: tr("common.omschrijving") },
+            { key: "autostart", label: tr("p.pbs.systeem.bij_opstarten_aan"), type: "checkbox" },
           ]}
           initial={{ cidr: edit.cidr ?? "", gateway: edit.gateway ?? "", comments: edit.comments ?? "", autostart: edit.autostart ? "1" : "0" }}
           method="set"
           path={`/nodes/localhost/network/${edit.name}`}
           fixed={{ type: edit.type }}
-          submitLabel="Klaarzetten"
+          submitLabel={tr("p.pbs.systeem.klaarzetten")}
           onClose={() => setEdit(null)}
         />
       )}
       {dnsEdit && (
         <CallForm
           id={id}
-          title="DNS van de PBS"
+          title={tr("p.pbs.systeem.dns_van_de_pbs")}
           fields={[
-            { key: "search", label: "Zoekdomein", required: true },
+            { key: "search", label: tr("p.pbs.systeem.zoekdomein_2"), required: true },
             { key: "dns1", label: "DNS 1" },
             { key: "dns2", label: "DNS 2" },
             { key: "dns3", label: "DNS 3" },
@@ -468,15 +459,15 @@ function NetworkCard({ srv }: { srv: PbsServer }) {
           method="set"
           path="/nodes/localhost/dns"
           onlyChanged={false}
-          submitLabel="Opslaan"
+          submitLabel={tr("common.opslaan")}
           onClose={() => setDnsEdit(false)}
         />
       )}
       {apply && (
         <TypedConfirm
-          title="Netwerkwijzigingen toepassen"
+          title={tr("p.pbs.systeem.netwerkwijzigingen_toepassen")}
           expect="netwerk"
-          confirmLabel="Toepassen"
+          confirmLabel={tr("common.toepassen")}
           pending={pending}
           onClose={() => setApply(false)}
           onConfirm={(typed) => {
@@ -484,7 +475,7 @@ function NetworkCard({ srv }: { srv: PbsServer }) {
             setApply(false);
           }}
         >
-          <p>PBS herlaadt het netwerk met ifupdown2. Lopende back-ups kunnen even haperen.</p>
+          <p>{tr("p.pbs.systeem.pbs_herlaadt_het_netwerk_met")}</p>
         </TypedConfirm>
       )}
     </Card>
@@ -502,7 +493,7 @@ function CertsCard({ srv }: { srv: PbsServer }) {
   const [now] = useState(() => Date.now() / 1000);
   if (!isAdmin) return null;
   return (
-    <Card title="Certificaten">
+    <Card title={tr("common.certificaten")}>
       <div className="space-y-3 text-sm">
         {banner}
         <QueryState q={q}>
@@ -513,17 +504,17 @@ function CertsCard({ srv }: { srv: PbsServer }) {
               return (
                 <div key={c.filename} className="space-y-1">
                   <p>
-                    <span className="text-slate-500">Uitgever </span>
+                    <span className="text-slate-500">{tr("common.uitgever")}{" "}</span>
                     {c.issuer}
                   </p>
                   <p>
-                    <span className="text-slate-500">Namen </span>
+                    <span className="text-slate-500">{tr("p.pbs.systeem.namen")}{" "}</span>
                     {(c.san ?? []).join(", ") || c.subject}
                   </p>
                   <p>
-                    <span className="text-slate-500">Geldig tot </span>
+                    <span className="text-slate-500">{tr("common.geldig_tot")}{" "}</span>
                     {when(c.notafter)}{" "}
-                    {days !== undefined && <Badge tone={days < 14 ? "red" : days < 30 ? "amber" : "green"}>{days} dagen</Badge>}
+                    {days !== undefined && <Badge tone={days < 14 ? "red" : days < 30 ? "amber" : "green"}>{tr("p.pbs.systeem.dagen", { days })}</Badge>}
                   </p>
                   <p className="font-mono text-xs break-all text-slate-500">{c.fingerprint}</p>
                 </div>
@@ -532,10 +523,9 @@ function CertsCard({ srv }: { srv: PbsServer }) {
         </QueryState>
         {acme.data?.acmedomain0 ? (
           <Button variant="secondary" disabled={pending} onClick={() => void run({ method: "set", path: "/nodes/localhost/certificates/acme/certificate", params: { force: "1" } })}>
-            ACME vernieuwen
-          </Button>
+            {tr("p.pbs.systeem.acme_vernieuwen")}</Button>
         ) : (
-          <p className="text-slate-500">Geen ACME-domein ingesteld; een eigen certificaat zet je op de PBS of achter NPM.</p>
+          <p className="text-slate-500">{tr("p.pbs.systeem.geen_acme_domein_ingesteld_een")}</p>
         )}
       </div>
     </Card>
@@ -549,24 +539,22 @@ function PowerCard({ srv }: { srv: PbsServer }) {
   const [what, setWhat] = useState<"reboot" | "shutdown" | null>(null);
   if (!isAdmin) return null;
   return (
-    <Card title="Aan en uit">
+    <Card title={tr("p.pbs.systeem.aan_en_uit")}>
       <div className="space-y-3 text-sm">
         {banner}
-        <p className="text-slate-500">Lopende back-ups en jobs breken af. Na een herstart komt de agent vanzelf terug.</p>
+        <p className="text-slate-500">{tr("p.pbs.systeem.lopende_back_ups_en_jobs")}</p>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => setWhat("reboot")}>
-            Herstarten
-          </Button>
+            {tr("common.herstarten")}</Button>
           <Button variant="secondary-danger" onClick={() => setWhat("shutdown")}>
-            Uitzetten
-          </Button>
+            {tr("common.uitzetten")}</Button>
         </div>
       </div>
       {what && (
         <TypedConfirm
           title={what === "reboot" ? `${srv.hostname} herstarten` : `${srv.hostname} uitzetten`}
           expect="localhost"
-          confirmLabel={what === "reboot" ? "Herstarten" : "Uitzetten"}
+          confirmLabel={what === "reboot" ? tr("common.herstarten") : tr("common.uitzetten")}
           pending={pending}
           onClose={() => setWhat(null)}
           onConfirm={(typed) => {
@@ -574,7 +562,7 @@ function PowerCard({ srv }: { srv: PbsServer }) {
             setWhat(null);
           }}
         >
-          <p>{what === "shutdown" ? "De PBS gaat uit en komt niet vanzelf terug: zet hem weer aan in Proxmox of op de machine." : "De PBS start opnieuw op."}</p>
+          <p>{what === "shutdown" ? tr("p.pbs.systeem.de_pbs_gaat_uit_en") : tr("p.pbs.systeem.de_pbs_start_opnieuw_op")}</p>
         </TypedConfirm>
       )}
     </Card>
@@ -589,12 +577,12 @@ function SyslogCard({ srv }: { srv: PbsServer }) {
     return (q.data ?? []).map((l) => l.t).filter((t) => !f || t.toLowerCase().includes(f));
   }, [q.data, filter]);
   return (
-    <Card title="Systeemlog">
+    <Card title={tr("p.pbs.systeem.systeemlog")}>
       <div className="space-y-2">
-        <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter, zoals error of proxmox-backup-proxy" aria-label="Filter op het systeemlog" />
+        <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tr("p.pbs.systeem.filter_zoals_error_of_proxmox")} aria-label={tr("p.pbs.systeem.filter_op_het_systeemlog")} />
         <QueryState q={q}>
           {lines.length === 0 ? (
-            <Alert kind="info">Geen regels.</Alert>
+            <Alert kind="info">{tr("p.pbs.systeem.geen_regels")}</Alert>
           ) : (
             <pre className="max-h-[60vh] overflow-auto rounded-md bg-slate-950 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-slate-100">{lines.join("\n")}</pre>
           )}

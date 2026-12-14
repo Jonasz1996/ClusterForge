@@ -7,13 +7,14 @@ import { TrueNASGate, tnTime, useTrueNASRunner } from "@/components/truenas-bits
 import { Alert, Badge, Button, Card, Field, Input, PageHeader } from "@/components/ui";
 import { useMe } from "@/lib/auth";
 import { flatDatasets, tnNum, tnVal, useTrueNASGet, useTrueNASSnapshots, type TNDataset, type TNSnapshot, type TrueNASServer } from "@/lib/truenas";
+import { tr } from "@/lib/tr";
 
 export default function TrueNASDatasetsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Datasets en snapshots"
-        description="Alle datasets met gebruik, quota en snapshots. Maak een snapshot vóór je iets wijzigt, verwijder oude of rol een dataset terug."
+        title={tr("p.truenas.datasets.datasets_en_snapshots")}
+        description={tr("p.truenas.datasets.alle_datasets_met_gebruik_quota")}
       />
       <Suspense>
         <TrueNASGate>{(s) => <DatasetsView key={s.node_id} srv={s} />}</TrueNASGate>
@@ -34,23 +35,23 @@ function DatasetsView({ srv }: { srv: TrueNASServer }) {
     <div className="space-y-4">
       {runner.banner}
       <QueryState q={q}>
-        <Card title={`Datasets · ${list.length}`}>
+        <Card title={tr("p.truenas.datasets.datasets", { count: list.length })}>
           <div className="mb-3 max-w-xs">
-            <Input placeholder="Zoeken" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Datasets zoeken" />
+            <Input placeholder={tr("common.zoeken")} value={filter} onChange={(e) => setFilter(e.target.value)} aria-label={tr("p.truenas.datasets.datasets_zoeken")} />
           </div>
           {list.length === 0 ? (
-            <Empty>Geen datasets.</Empty>
+            <Empty>{tr("p.truenas.datasets.geen_datasets")}</Empty>
           ) : (
             <div className="overflow-x-auto">
               <table className={tableClass}>
                 <thead>
                   <tr>
-                    <th className={thClass}>Dataset</th>
-                    <th className={thClass}>Gebruikt</th>
-                    <th className={thClass}>Vrij</th>
-                    <th className={thClass}>Snapshots</th>
-                    <th className={thClass}>Quota</th>
-                    <th className={thClass}>Shares</th>
+                    <th className={thClass}>{tr("p.truenas.datasets.dataset")}</th>
+                    <th className={thClass}>{tr("p.truenas.datasets.gebruikt")}</th>
+                    <th className={thClass}>{tr("common.vrij")}</th>
+                    <th className={thClass}>{tr("common.snapshots")}</th>
+                    <th className={thClass}>{tr("p.truenas.datasets.quota")}</th>
+                    <th className={thClass}>{tr("p.truenas.datasets.shares")}</th>
                     <th className={thClass} />
                   </tr>
                 </thead>
@@ -64,11 +65,11 @@ function DatasetsView({ srv }: { srv: TrueNASServer }) {
                           <span style={{ paddingLeft: `${depth * 14}px` }} className={depth === 0 ? "font-medium" : ""}>
                             {depth === 0 ? d.name : d.name.split("/").pop()}
                           </span>
-                          {d.type === "VOLUME" && <Badge>zvol</Badge>} {d.encrypted && <Badge tone={d.locked ? "red" : "blue"}>{d.locked ? "vergrendeld" : "versleuteld"}</Badge>}
+                          {d.type === "VOLUME" && <Badge>{tr("p.truenas.datasets.zvol")}</Badge>} {d.encrypted && <Badge tone={d.locked ? "red" : "blue"}>{d.locked ? tr("p.truenas.datasets.vergrendeld") : tr("p.truenas.datasets.versleuteld")}</Badge>}
                         </td>
                         <td className={tdClass}>
                           {formatBytes(tnNum(d.used))}
-                          {tnNum(d.usedbysnapshots) > 0 && <div className="text-xs text-slate-500">snapshots {formatBytes(tnNum(d.usedbysnapshots))}</div>}
+                          {tnNum(d.usedbysnapshots) > 0 && <div className="text-xs text-slate-500">{tr("p.truenas.datasets.snapshots", { formatBytes: formatBytes(tnNum(d.usedbysnapshots)) })}</div>}
                         </td>
                         <td className={tdClass}>{formatBytes(tnNum(d.available))}</td>
                         <td className={tdClass}>{d.snapshot_count ?? "–"}</td>
@@ -78,8 +79,7 @@ function DatasetsView({ srv }: { srv: TrueNASServer }) {
                         </td>
                         <td className={tdClass}>
                           <Button variant="ghost" onClick={() => setOpen(d.name)}>
-                            Snapshots
-                          </Button>
+                            {tr("common.snapshots")}</Button>
                         </td>
                       </tr>
                     );
@@ -91,7 +91,7 @@ function DatasetsView({ srv }: { srv: TrueNASServer }) {
         </Card>
       </QueryState>
       {open && (
-        <Modal title={`Snapshots van ${open}`} onClose={() => setOpen("")} wide>
+        <Modal title={tr("p.truenas.datasets.snapshots_van", { open })} onClose={() => setOpen("")} wide>
           <Snapshots id={srv.node_id} dataset={open} admin={admin} runner={runner} />
         </Modal>
       )}
@@ -125,25 +125,24 @@ function Snapshots({ id, dataset, admin, runner }: { id: string; dataset: string
             void runner.run({ method: `${ns}.create`, args: [{ dataset, name }] }).then((ok) => ok && setName(stamp()));
           }}
         >
-          <Field label="Nieuwe snapshot" htmlFor="tn-snap">
+          <Field label={tr("p.truenas.datasets.nieuwe_snapshot")} htmlFor="tn-snap">
             <Input id="tn-snap" value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
           <Button type="submit" disabled={runner.pending || !name}>
-            Snapshot maken
-          </Button>
+            {tr("p.truenas.datasets.snapshot_maken")}</Button>
         </form>
       )}
       <QueryState q={q}>
         {items.length === 0 ? (
-          <Empty>Geen snapshots.</Empty>
+          <Empty>{tr("p.truenas.datasets.geen_snapshots")}</Empty>
         ) : (
           <div className="max-h-[60vh] overflow-auto">
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>Naam</th>
-                  <th className={thClass}>Gemaakt</th>
-                  <th className={thClass}>Gebruikt</th>
+                  <th className={thClass}>{tr("common.naam")}</th>
+                  <th className={thClass}>{tr("common.gemaakt")}</th>
+                  <th className={thClass}>{tr("p.truenas.datasets.gebruikt")}</th>
                   {admin && <th className={thClass} />}
                 </tr>
               </thead>
@@ -159,11 +158,9 @@ function Snapshots({ id, dataset, admin, runner }: { id: string; dataset: string
                         <td className={tdClass}>
                           <div className="flex gap-1">
                             <Button variant="ghost" disabled={runner.pending} onClick={() => runner.run({ method: `${ns}.delete`, args: [s.id] })}>
-                              Verwijderen
-                            </Button>
+                              {tr("common.verwijderen")}</Button>
                             <Button variant="ghost" disabled={runner.pending} onClick={() => (setRollback(s), setTyped(""))}>
-                              Terugrollen
-                            </Button>
+                              {tr("p.truenas.datasets.terugrollen")}</Button>
                           </div>
                         </td>
                       )}
@@ -178,21 +175,18 @@ function Snapshots({ id, dataset, admin, runner }: { id: string; dataset: string
       {rollback && (
         <div className="space-y-3 rounded-md border border-red-300 p-3 dark:border-red-800">
           <Alert kind="error">
-            Terugrollen naar {rollback.snapshot_name} gooit alles weg wat na die snapshot op {dataset} veranderde, ook nieuwere snapshots. Tik{" "}
-            <strong>{dataset}</strong> over om te bevestigen.
-          </Alert>
-          <Input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Naam van de dataset" />
+            {tr("p.truenas.datasets.terugrollen_naar_gooit_alles_weg", { snapshot_name: rollback.snapshot_name, dataset })}{" "}
+            <strong>{dataset}</strong> {" "}{tr("p.truenas.datasets.over_om_te_bevestigen")}</Alert>
+          <Input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label={tr("p.truenas.datasets.naam_van_de_dataset")} />
           <div className="flex gap-2">
             <Button
               variant="danger"
               disabled={typed !== dataset || runner.pending}
               onClick={() => void runner.run({ method: `${ns}.rollback`, args: [rollback.id, { force: true }], confirm: typed }).then((ok) => ok && setRollback(null))}
             >
-              Terugrollen
-            </Button>
+              {tr("p.truenas.datasets.terugrollen")}</Button>
             <Button variant="secondary" onClick={() => setRollback(null)}>
-              Annuleren
-            </Button>
+              {tr("common.annuleren")}</Button>
           </div>
         </div>
       )}

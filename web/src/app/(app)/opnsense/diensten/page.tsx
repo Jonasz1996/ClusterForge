@@ -8,14 +8,12 @@ import { ItemTiles, type ItemSpec } from "@/components/opnsense/ItemTable";
 import { Tile as Win } from "@/components/Tiles";
 import { Badge, Card, Input, PageHeader } from "@/components/ui";
 import { useOpnGet, type OpnFirewall, type OpnSearch } from "@/lib/opnsense";
+import { tr } from "@/lib/tr";
 
 export default function OpnServicesPage() {
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Diensten en plugins"
-        description="De diensten op de OPNsense-master starten, stoppen of herstarten, en plugins installeren of verwijderen (op elke firewall, want plugins gaan niet mee met de sync). Ook dat gaat als veilige wijziging: valt de toegang weg, dan draait de firewall terug."
-      />
+      <PageHeader title={tr("p.opnsense.diensten.diensten_en_plugins")} description={tr("p.opnsense.diensten.de_diensten_op_de_opnsense")} />
       <Suspense>
         <OpnGate>
           {(c) => (
@@ -66,21 +64,21 @@ function Services({ n, admin, onChange }: { n: OpnFirewall; admin: boolean; onCh
                 <span className="ml-2 text-xs text-slate-500">{s.name}</span>
               </span>
               <span className="flex items-center gap-2 text-xs">
-                <Badge tone={s.running ? "green" : "red"}>{s.running ? "actief" : "gestopt"}</Badge>
+                <Badge tone={s.running ? "green" : "red"}>{s.running ? tr("common.actief_2") : tr("common.gestopt_2")}</Badge>
                 {admin && !s.locked && (
                   <>
                     {s.running ? (
                       <>
                         <button type="button" className="text-slate-500 underline" onClick={() => act(s, "restart")}>
-                          herstarten
+                          {tr("p.opnsense.diensten.herstarten")}
                         </button>
                         <button type="button" className="text-red-700 underline dark:text-red-400" onClick={() => act(s, "stop")}>
-                          stoppen
+                          {tr("p.opnsense.diensten.stoppen")}
                         </button>
                       </>
                     ) : (
                       <button type="button" className="text-slate-500 underline" onClick={() => act(s, "start")}>
-                        starten
+                        {tr("p.opnsense.diensten.starten")}
                       </button>
                     )}
                   </>
@@ -112,19 +110,19 @@ function Plugins({ n, admin, onChange }: { n: OpnFirewall; admin: boolean; onCha
       ) : (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
-            <Input placeholder="Zoeken" value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-xs" />
+            <Input placeholder={tr("common.zoeken")} value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-xs" />
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
-              Ook niet geïnstalleerd
+              {tr("p.opnsense.diensten.ook_niet_geinstalleerd")}
             </label>
           </div>
           <div className="overflow-x-auto">
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>Plugin</th>
-                  <th className={thClass}>Versie</th>
-                  <th className={thClass}>Omschrijving</th>
+                  <th className={thClass}>{tr("p.opnsense.diensten.plugin")}</th>
+                  <th className={thClass}>{tr("common.versie")}</th>
+                  <th className={thClass}>{tr("common.omschrijving")}</th>
                   {admin && <th className={thClass} />}
                 </tr>
               </thead>
@@ -135,7 +133,7 @@ function Plugins({ n, admin, onChange }: { n: OpnFirewall; admin: boolean; onCha
                       {p.name}
                       {p.installed === "1" && (
                         <span className="ml-2">
-                          <Badge tone="green">geïnstalleerd</Badge>
+                          <Badge tone="green">{tr("common.geinstalleerd")}</Badge>
                         </span>
                       )}
                     </td>
@@ -150,11 +148,11 @@ function Plugins({ n, admin, onChange }: { n: OpnFirewall; admin: boolean; onCha
                             onClick={() =>
                               onChange({
                                 calls: [{ path: `core/firmware/remove/${p.name}` }],
-                                before: say(`Plugin ${p.name} verwijderen.`),
+                                before: say(tr("p.opnsense.diensten.plugin_verwijderen", { name: p.name })),
                               })
                             }
                           >
-                            verwijderen
+                            {tr("common.verwijderen_2")}
                           </button>
                         ) : (
                           <button
@@ -163,11 +161,11 @@ function Plugins({ n, admin, onChange }: { n: OpnFirewall; admin: boolean; onCha
                             onClick={() =>
                               onChange({
                                 calls: [{ path: `core/firmware/install/${p.name}` }],
-                                before: say(`Plugin ${p.name} installeren.`),
+                                before: say(tr("p.opnsense.diensten.plugin_installeren", { name: p.name })),
                               })
                             }
                           >
-                            installeren
+                            {tr("p.opnsense.diensten.installeren")}
                           </button>
                         )}
                       </td>
@@ -185,65 +183,65 @@ function Plugins({ n, admin, onChange }: { n: OpnFirewall; admin: boolean; onCha
 
 const logSpecs: ItemSpec[] = [
   {
-    title: "Syslog: naar een andere server",
+    title: tr("p.opnsense.diensten.syslog_naar_een_andere_server"),
     search: "syslog/settings/searchDestinations",
     base: "syslog/settings",
-    x: "Destination",
+    x: tr("p.opnsense.diensten.destination"),
     root: "destination",
     what: "syslog-bestemming",
     name: "hostname",
     cols: [
-      ["transport", "Transport"],
-      ["hostname", "Server"],
-      ["port", "Poort"],
-      ["description", "Omschrijving"],
+      ["transport", tr("p.opnsense.diensten.transport")],
+      ["hostname", tr("common.server")],
+      ["port", tr("common.poort")],
+      ["description", tr("common.omschrijving")],
     ],
     fields: () => [
-      { key: "enabled", label: "Aan", kind: "check" },
+      { key: "enabled", label: tr("common.aan"), kind: "check" },
       {
         key: "transport",
-        label: "Transport",
+        label: tr("p.opnsense.diensten.transport"),
         kind: "select",
         options: [
-          ["udp4", "UDP (IPv4)"],
-          ["tcp4", "TCP (IPv4)"],
-          ["tls4", "TLS (IPv4)"],
-          ["udp6", "UDP (IPv6)"],
-          ["tcp6", "TCP (IPv6)"],
+          ["udp4", tr("p.opnsense.diensten.udp_ipv4")],
+          ["tcp4", tr("p.opnsense.diensten.tcp_ipv4")],
+          ["tls4", tr("p.opnsense.diensten.tls_ipv4")],
+          ["udp6", tr("p.opnsense.diensten.udp_ipv6")],
+          ["tcp6", tr("p.opnsense.diensten.tcp_ipv6")],
         ],
       },
-      { key: "hostname", label: "Server" },
-      { key: "port", label: "Poort" },
-      { key: "level", label: "Niveaus", hint: "Met komma's, zoals info,notice,warn,err,crit,alert,emerg" },
-      { key: "description", label: "Omschrijving", wide: true },
+      { key: "hostname", label: tr("common.server") },
+      { key: "port", label: tr("common.poort") },
+      { key: "level", label: tr("p.opnsense.diensten.niveaus"), hint: tr("p.opnsense.diensten.met_komma_s_zoals_info") },
+      { key: "description", label: tr("common.omschrijving"), wide: true },
     ],
     defaults: { enabled: "1", transport: "udp4", port: "514" },
   },
   {
-    title: "Cron: geplande taken",
+    title: tr("p.opnsense.diensten.cron_geplande_taken"),
     search: "cron/settings/searchJobs",
     base: "cron/settings",
-    x: "Job",
+    x: tr("common.job"),
     root: "job",
     what: "cronjob",
     name: "description",
     cols: [
-      ["minutes", "Min"],
-      ["hours", "Uur"],
-      ["days", "Dag"],
-      ["command", "Opdracht"],
-      ["description", "Omschrijving"],
+      ["minutes", tr("p.opnsense.diensten.min")],
+      ["hours", tr("common.uur")],
+      ["days", tr("common.dag")],
+      ["command", tr("p.opnsense.diensten.opdracht")],
+      ["description", tr("common.omschrijving")],
     ],
     fields: () => [
-      { key: "enabled", label: "Aan", kind: "check" },
-      { key: "minutes", label: "Minuten" },
-      { key: "hours", label: "Uren" },
-      { key: "days", label: "Dagen" },
-      { key: "months", label: "Maanden" },
-      { key: "weekdays", label: "Weekdagen" },
-      { key: "command", label: "Opdracht", hint: "Een configd-actie uit de lijst van OPNsense" },
-      { key: "parameters", label: "Parameters" },
-      { key: "description", label: "Omschrijving", wide: true },
+      { key: "enabled", label: tr("common.aan"), kind: "check" },
+      { key: "minutes", label: tr("p.opnsense.diensten.minuten") },
+      { key: "hours", label: tr("p.opnsense.diensten.uren") },
+      { key: "days", label: tr("p.opnsense.diensten.dagen") },
+      { key: "months", label: tr("p.opnsense.diensten.maanden") },
+      { key: "weekdays", label: tr("p.opnsense.diensten.weekdagen") },
+      { key: "command", label: tr("p.opnsense.diensten.opdracht"), hint: tr("p.opnsense.diensten.een_configd_actie_uit_de") },
+      { key: "parameters", label: tr("p.opnsense.diensten.parameters") },
+      { key: "description", label: tr("common.omschrijving"), wide: true },
     ],
     defaults: { enabled: "1", minutes: "0", hours: "*", days: "*", months: "*", weekdays: "*" },
   },

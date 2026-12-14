@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Modal } from "@/components/Modal";
 import { Button, Field, Input, Select, Textarea } from "@/components/ui";
 import type { OpnCall } from "@/lib/opnsense";
+import { tr } from "@/lib/tr";
 
 // Een formulier voor een OPNsense-item (regel, alias, port forward). Het
 // stuurt alleen de velden die veranderden, zodat de rest blijft zoals
@@ -91,10 +92,10 @@ export function EditForm({
         </div>
         <div className="flex gap-2">
           <Button type="submit" disabled={changed.length === 0}>
-            Verder
+            {tr("c.opnsense.edit.verder")}
           </Button>
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
+            {tr("common.annuleren")}
           </Button>
         </div>
       </form>

@@ -22,13 +22,14 @@ import {
   type OpnFirewall,
 } from "@/lib/opnsense";
 import type { Job } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 export default function OpnHAPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="HA en firmware"
-        description="Onderhoudsmodus en een failovertest voor CARP, firmware-updates in de juiste volgorde (eerst de backup, dan de master terwijl de backup het verkeer heeft), wat er tussen master en backup verschilt, en de back-ups van config.xml die ClusterForge elke dag en na elke wijziging versleuteld bewaart."
+        title={tr("p.opnsense.ha.ha_en_firmware")}
+        description={tr("p.opnsense.ha.onderhoudsmodus_en_een_failovertest_voor")}
       />
       <Suspense>
         <OpnGate>{(c) => <HA key={c.key} c={c} />}</OpnGate>
@@ -77,7 +78,7 @@ function Carp({ c, admin, onDone }: { c: OpnCluster; admin: boolean; onDone: (j:
   const prod = c.environment === "prod";
   const anyMaint = c.nodes.some((n) => n.facts.carp?.maintenance);
   return (
-    <Card title="CARP en onderhoud">
+    <Card title={tr("p.opnsense.ha.carp_en_onderhoud")}>
       {dlg && (
         <ActionDialog
           title={dlg.title}
@@ -102,9 +103,9 @@ function Carp({ c, admin, onDone }: { c: OpnCluster; admin: boolean; onDone: (j:
               <Badge tone={n.role === "master" ? "green" : n.role === "backup" ? "blue" : n.role === "mixed" ? "red" : "slate"}>
                 {roleLabel[n.role]}
               </Badge>
-              {n.facts.carp?.maintenance && <Badge tone="amber">onderhoudsmodus</Badge>}
+              {n.facts.carp?.maintenance && <Badge tone="amber">{tr("p.opnsense.ha.onderhoudsmodus")}</Badge>}
               {(n.facts.carp?.demotion ?? 0) > 0 && !n.facts.carp?.maintenance && (
-                <Badge tone="amber">demotion {n.facts.carp.demotion}</Badge>
+                <Badge tone="amber">{tr("p.opnsense.ha.demotion", { demotion: n.facts.carp.demotion })}</Badge>
               )}
             </span>
             {admin && c.ha && (
@@ -116,74 +117,65 @@ function Carp({ c, admin, onDone }: { c: OpnCluster; admin: boolean; onDone: (j:
                   setDlg(
                     on
                       ? {
-                          title: `Onderhoudsmodus aan op ${n.hostname}`,
-                          label: "Aanzetten",
+                          title: tr("p.opnsense.ha.onderhoudsmodus_aan_op", { hostname: n.hostname }),
+                          label: tr("common.aanzetten"),
                           confirm: c.name,
                           body: (
                             <>
                               <p>
-                                {n.hostname} geeft al zijn CARP-VIP&apos;s aan de andere firewall en houdt ze niet meer vast, ook na een
-                                herstart, tot je de onderhoudsmodus weer uitzet.
-                              </p>
+                                {tr("p.opnsense.ha.geeft_al_zijn_carp_vip", { hostname: n.hostname })}</p>
                               <p>
-                                ClusterForge wacht tot de andere firewall MASTER is en de VIP&apos;s antwoorden. Lukt dat niet binnen
-                                anderhalve minuut, dan gaat de onderhoudsmodus meteen weer uit.
-                              </p>
+                                {tr("p.opnsense.ha.clusterforge_wacht_tot_de_andere")}</p>
                             </>
                           ),
                           start: (a) => carp.mutateAsync({ id: n.node_id, action: "maintenance_on", ...a }),
                         }
                       : {
-                          title: `Onderhoudsmodus uit op ${n.hostname}`,
-                          label: "Uitzetten",
+                          title: tr("p.opnsense.ha.onderhoudsmodus_uit_op", { hostname: n.hostname }),
+                          label: tr("common.uitzetten"),
                           body: (
                             <p>
-                              {n.hostname} doet weer mee met CARP. Met preempt aan (de standaard) en de laagste skew neemt hij het verkeer
-                              terug.
-                            </p>
+                              {tr("p.opnsense.ha.doet_weer_mee_met_carp", { hostname: n.hostname })}</p>
                           ),
                           start: (a) => carp.mutateAsync({ id: n.node_id, action: "maintenance_off", ...a }),
                         },
                   );
                 }}
               >
-                {n.facts.carp?.maintenance ? "onderhoudsmodus uit" : "onderhoudsmodus aan"}
+                {n.facts.carp?.maintenance ? tr("p.opnsense.ha.onderhoudsmodus_uit") : tr("p.opnsense.ha.onderhoudsmodus_aan")}
               </button>
             )}
           </li>
         ))}
       </ul>
       {!c.ha ? (
-        <p className="mt-3 text-sm text-slate-500">Losse firewall: zonder backup is er geen failover.</p>
+        <p className="mt-3 text-sm text-slate-500">{tr("p.opnsense.ha.losse_firewall_zonder_backup_is")}</p>
       ) : (
         <div className="mt-3 space-y-2 text-sm">
-          {anyMaint && <Alert kind="info">Er staat een firewall in onderhoudsmodus; zet hem uit als het onderhoud klaar is.</Alert>}
+          {anyMaint && <Alert kind="info">{tr("p.opnsense.ha.er_staat_een_firewall_in")}</Alert>}
           {admin && (
             <Button
               variant="secondary"
               disabled={!master || anyMaint}
               onClick={() =>
                 setDlg({
-                  title: `Failovertest op ${c.name}`,
-                  label: "Test starten",
+                  title: tr("p.opnsense.ha.failovertest_op", { name: c.name }),
+                  label: tr("p.opnsense.ha.test_starten"),
                   confirm: c.name,
                   body: (
                     <>
                       <p>
-                        {master?.hostname} gaat even in onderhoudsmodus; ClusterForge meet hoe snel de backup alle VIP&apos;s overneemt en
-                        ze weer antwoorden, zet de onderhoudsmodus uit en meet hoe snel het verkeer terugkomt.
-                      </p>
-                      <p>Bestaande verbindingen blijven dankzij pfsync; je merkt hoogstens een paar seconden vertraging.</p>
+                        {master?.hostname} {" "}{tr("p.opnsense.ha.gaat_even_in_onderhoudsmodus_clusterforg")}</p>
+                      <p>{tr("p.opnsense.ha.bestaande_verbindingen_blijven_dankzij_p")}</p>
                     </>
                   ),
                   start: (a) => carp.mutateAsync({ id: master!.node_id, action: "failover_test", ...a }),
                 })
               }
             >
-              Failovertest
-            </Button>
+              {tr("common.failovertest")}</Button>
           )}
-          {!master && <p className="text-xs text-slate-500">Een failovertest kan pas als één firewall MASTER is voor alle VIP&apos;s.</p>}
+          {!master && <p className="text-xs text-slate-500">{tr("p.opnsense.ha.een_failovertest_kan_pas_als")}</p>}
         </div>
       )}
     </Card>
@@ -198,13 +190,13 @@ function FirmwareRow({ n }: { n: OpnFirewall }) {
     <li className="py-2">
       <span className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{n.hostname}</span>
-        <span className="text-slate-500">OPNsense {n.facts.version || "?"}</span>
-        {q.data?.status === "update" && <Badge tone="amber">updates</Badge>}
-        {q.data?.status === "upgrade" && <Badge tone="amber">upgrade</Badge>}
-        {q.data?.upgrade_major_version && <Badge tone="blue">{q.data.upgrade_major_version} beschikbaar</Badge>}
+        <span className="text-slate-500">{tr("common.opnsense", { version: n.facts.version || "?" })}</span>
+        {q.data?.status === "update" && <Badge tone="amber">{tr("p.opnsense.ha.updates")}</Badge>}
+        {q.data?.status === "upgrade" && <Badge tone="amber">{tr("p.opnsense.ha.upgrade")}</Badge>}
+        {q.data?.upgrade_major_version && <Badge tone="blue">{tr("p.opnsense.ha.beschikbaar", { upgrade_major_version: q.data.upgrade_major_version })}</Badge>}
       </span>
       <span className="block text-xs text-slate-500">
-        {q.isError ? (q.error as Error).message : q.data?.status_msg || "Nog niet gecontroleerd: kies Zoeken naar updates."}
+        {q.isError ? (q.error as Error).message : q.data?.status_msg || tr("p.opnsense.ha.nog_niet_gecontroleerd_kies_zoeken")}
       </span>
     </li>
   );
@@ -219,33 +211,33 @@ function Firmware({ c, admin, onDone }: { c: OpnCluster; admin: boolean; onDone:
   const backups = c.nodes.filter((n) => n.node_id !== master.node_id).map((n) => n.hostname);
   const order = (
     <ol className="list-decimal space-y-1 pl-5">
-      {backups.length > 0 && <li>Eerst {backups.join(", ")}: bijwerken, eventueel herstarten, wachten tot de agent terug is.</li>}
+      {backups.length > 0 && <li>{tr("p.opnsense.ha.eerst_bijwerken_eventueel_herstarten_wac", { backups: backups.join(", ") })}</li>}
       {backups.length > 0 ? (
         <>
-          <li>{master.hostname} in onderhoudsmodus; de backup neemt het verkeer over (anders stopt de taak hier).</li>
-          <li>{master.hostname} bijwerken en wachten tot hij terug is.</li>
-          <li>Onderhoudsmodus uit; {master.hostname} neemt het verkeer terug.</li>
+          <li>{tr("p.opnsense.ha.in_onderhoudsmodus_de_backup_neemt", { hostname: master.hostname })}</li>
+          <li>{tr("p.opnsense.ha.bijwerken_en_wachten_tot_hij", { hostname: master.hostname })}</li>
+          <li>{tr("p.opnsense.ha.onderhoudsmodus_uit_neemt_het_verkeer", { hostname: master.hostname })}</li>
         </>
       ) : (
-        <li>{master.hostname} bijwerken. Als hij herstart, is er zolang geen verkeer.</li>
+        <li>{tr("p.opnsense.ha.bijwerken_als_hij_herstart_is", { hostname: master.hostname })}</li>
       )}
     </ol>
   );
   const ask = (mode: "update" | "upgrade") =>
     setDlg({
-      title: mode === "update" ? `Firmware bijwerken op ${c.name}` : `Upgrade op ${c.name}`,
-      label: mode === "update" ? "Bijwerken" : "Upgrade starten",
+      title: mode === "update" ? tr("p.opnsense.ha.firmware_bijwerken_op", { name: c.name }) : tr("p.opnsense.ha.upgrade_op", { name: c.name }),
+      label: mode === "update" ? tr("common.bijwerken") : tr("p.opnsense.ha.upgrade_starten"),
       confirm: c.name,
       body: (
         <>
           {order}
-          <p>Mislukt een stap, dan stopt de taak en blijft de rest zoals hij is. Een update kan tot een uur duren.</p>
+          <p>{tr("p.opnsense.ha.mislukt_een_stap_dan_stopt")}</p>
         </>
       ),
       start: (a) => fw.mutateAsync({ mode, ...a }),
     });
   return (
-    <Card title="Firmware">
+    <Card title={tr("p.opnsense.ha.firmware")}>
       {dlg && (
         <ActionDialog
           title={dlg.title}
@@ -278,18 +270,15 @@ function Firmware({ c, admin, onDone }: { c: OpnCluster; admin: boolean; onDone:
               try {
                 onDone(await fw.mutateAsync({ mode: "check" }));
               } catch (e) {
-                setErr(e instanceof Error ? e.message : "Starten mislukt");
+                setErr(e instanceof Error ? e.message : tr("p.opnsense.ha.starten_mislukt"));
               }
             }}
           >
-            Zoeken naar updates
-          </Button>
+            {tr("p.opnsense.ha.zoeken_naar_updates")}</Button>
           <Button variant="secondary" onClick={() => ask("update")}>
-            Bijwerken
-          </Button>
+            {tr("common.bijwerken")}</Button>
           <Button variant="secondary" onClick={() => ask("upgrade")}>
-            Upgrade
-          </Button>
+            {tr("p.opnsense.ha.upgrade_2")}</Button>
         </div>
       )}
     </Card>
@@ -300,11 +289,11 @@ function Drift({ c }: { c: OpnCluster }) {
   const node = readNode(c);
   const q = useOpnDrift(node?.node_id);
   return (
-    <Card title="Master tegenover backup">
+    <Card title={tr("p.opnsense.ha.master_tegenover_backup")}>
       {q.isError ? (
         <p className="text-sm text-red-700 dark:text-red-400">{(q.error as Error).message}</p>
       ) : !q.data ? (
-        <p className="text-sm text-slate-500">Vergelijken…</p>
+        <p className="text-sm text-slate-500">{tr("p.opnsense.ha.vergelijken")}</p>
       ) : (
         <div className="space-y-3 text-sm">
           {q.data.rows.map((r) => (
@@ -312,11 +301,11 @@ function Drift({ c }: { c: OpnCluster }) {
               <p className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{r.hostname}</span>
                 {r.error ? (
-                  <Badge tone="red">niet te lezen</Badge>
+                  <Badge tone="red">{tr("p.opnsense.ha.niet_te_lezen")}</Badge>
                 ) : r.sections.length === 0 ? (
-                  <Badge tone="green">gelijk aan {q.data.master}</Badge>
+                  <Badge tone="green">{tr("p.opnsense.ha.gelijk_aan", { master: q.data.master })}</Badge>
                 ) : (
-                  <Badge tone="amber">{r.sections.length} onderdelen anders</Badge>
+                  <Badge tone="amber">{tr("p.opnsense.ha.onderdelen_anders", { count: r.sections.length })}</Badge>
                 )}
               </p>
               {r.error && <p className="text-xs text-slate-500">{r.error}</p>}
@@ -326,18 +315,15 @@ function Drift({ c }: { c: OpnCluster }) {
             </div>
           ))}
           <p className="text-xs text-slate-500">
-            Telt niet mee omdat het per firewall hoort te verschillen: interfaces, system, HA-instellingen en de CARP-skew. Een onderdeel
-            dat de master niet synchroniseert (System → High Availability) blijft anders; bij de rest helpt Sync nu op het{" "}
+            {tr("p.opnsense.ha.telt_niet_mee_omdat_het")}{" "}
             <Link href="/opnsense" className="underline">
-              overzicht
-            </Link>
-            . Regel per regel vergelijken doe je bij{" "}
+              {tr("p.opnsense.ha.overzicht")}</Link>
+            {tr("p.opnsense.ha.regel_per_regel_vergelijken_doe")}{" "}
             <Link href="/opnsense/revisies" className="underline">
-              Revisies
-            </Link>
+              {tr("common.revisies")}</Link>
             .
           </p>
-          {q.data.sync_items.length > 0 && <p className="text-xs text-slate-500">Gesynchroniseerd: {q.data.sync_items.join(", ")}</p>}
+          {q.data.sync_items.length > 0 && <p className="text-xs text-slate-500">{tr("p.opnsense.ha.gesynchroniseerd", { sync_items: q.data.sync_items.join(", ") })}</p>}
         </div>
       )}
     </Card>
@@ -356,7 +342,7 @@ function Backups({ c, admin, onDone }: { c: OpnCluster; admin: boolean; onDone: 
       {download && <DownloadDialog id={download} onClose={() => setDownload(null)} />}
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
         {c.nodes.length > 1 && (
-          <Select aria-label="Firewall" value={nodeId} onChange={(e) => setNodeId(e.target.value)} className="w-auto">
+          <Select aria-label={tr("common.firewall")} value={nodeId} onChange={(e) => setNodeId(e.target.value)} className="w-auto">
             {c.nodes.map((n) => (
               <option key={n.node_id} value={n.node_id}>
                 {n.hostname}
@@ -373,32 +359,29 @@ function Backups({ c, admin, onDone }: { c: OpnCluster; admin: boolean; onDone: 
               try {
                 onDone(await now.mutateAsync());
               } catch (e) {
-                setErr(e instanceof Error ? e.message : "Starten mislukt");
+                setErr(e instanceof Error ? e.message : tr("p.opnsense.ha.starten_mislukt"));
               }
             }}
           >
-            Nu back-up maken
-          </Button>
+            {tr("p.opnsense.ha.nu_back_up_maken")}</Button>
         )}
         <span className="text-xs text-slate-500">
-          Elke dag en na elke wijziging; een ongewijzigde configuratie geeft geen nieuwe. De nieuwste {q.data?.keep ?? 30} per firewall
-          blijven.
-        </span>
+          {tr("p.opnsense.ha.elke_dag_en_na_elke", { keep: q.data?.keep ?? 30 })}</span>
       </div>
       {err && <Alert>{err}</Alert>}
       {q.isError ? (
         <p className="text-sm text-red-700 dark:text-red-400">{(q.error as Error).message}</p>
       ) : (q.data?.items.length ?? 0) === 0 ? (
-        <p className="text-sm text-slate-500">Nog geen back-up; de eerste komt binnen het uur, of nu met de knop.</p>
+        <p className="text-sm text-slate-500">{tr("p.opnsense.ha.nog_geen_back_up_de")}</p>
       ) : (
         <div className="max-h-[24rem] overflow-auto">
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>Gemaakt</th>
-                <th className={thClass}>Waarom</th>
-                <th className={thClass}>Versie</th>
-                <th className={thClass}>Grootte</th>
+                <th className={thClass}>{tr("common.gemaakt")}</th>
+                <th className={thClass}>{tr("p.opnsense.ha.waarom")}</th>
+                <th className={thClass}>{tr("common.versie")}</th>
+                <th className={thClass}>{tr("common.grootte")}</th>
                 {admin && <th className={thClass} />}
               </tr>
             </thead>
@@ -412,8 +395,7 @@ function Backups({ c, admin, onDone }: { c: OpnCluster; admin: boolean; onDone: 
                   {admin && (
                     <td className={`${tdClass} text-xs`}>
                       <button type="button" className="text-slate-500 underline" onClick={() => setDownload(b.id)}>
-                        downloaden
-                      </button>
+                        {tr("p.opnsense.ha.downloaden")}</button>
                     </td>
                   )}
                 </tr>
@@ -423,11 +405,9 @@ function Backups({ c, admin, onDone }: { c: OpnCluster; admin: boolean; onDone: 
         </div>
       )}
       <p className="mt-2 text-xs text-slate-500">
-        Een back-up is de volledige config.xml met wachtwoorden en sleutels. Terugzetten doe je in OPNsense via System → Configuration →
-        Backups, of een revisie op de firewall zelf via{" "}
+        {tr("p.opnsense.ha.een_back_up_is_de")}{" "}
         <Link href="/opnsense/revisies" className="underline">
-          Revisies
-        </Link>
+          {tr("common.revisies")}</Link>
         .
       </p>
     </Card>
@@ -439,20 +419,17 @@ function DownloadDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   return (
-    <Modal title="Back-up downloaden" onClose={onClose}>
+    <Modal title={tr("p.opnsense.ha.back_up_downloaden")} onClose={onClose}>
       <div className="space-y-4 text-sm">
         {err && <Alert>{err}</Alert>}
         <p className="text-slate-600 dark:text-slate-300">
-          Het bestand bevat alle wachtwoorden, sleutels en certificaten van de firewall. Bewaar het veilig. Het downloaden komt in het
-          logboek.
-        </p>
-        <Field label="Code van je tweestapsverificatie (of wachtwoord)" htmlFor="opn-dl-code">
+          {tr("p.opnsense.ha.het_bestand_bevat_alle_wachtwoorden")}</p>
+        <Field label={tr("p.opnsense.ha.code_van_je_tweestapsverificatie_of")} htmlFor="opn-dl-code">
           <Input id="opn-dl-code" type="password" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" />
         </Field>
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button
             disabled={!code || busy}
             onClick={async () => {
@@ -462,14 +439,13 @@ function DownloadDialog({ id, onClose }: { id: string; onClose: () => void }) {
                 await downloadOpnBackup(id, code);
                 onClose();
               } catch (e) {
-                setErr(e instanceof Error ? e.message : "Downloaden mislukt");
+                setErr(e instanceof Error ? e.message : tr("p.opnsense.ha.downloaden_mislukt"));
               } finally {
                 setBusy(false);
               }
             }}
           >
-            Downloaden
-          </Button>
+            {tr("common.downloaden")}</Button>
         </div>
       </div>
     </Modal>

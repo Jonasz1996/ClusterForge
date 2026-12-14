@@ -8,6 +8,7 @@ import { Empty, formatBytes, QueryState, tableClass, tdClass, thClass } from "@/
 import { timeFmt } from "@/components/pbs/bits";
 import { Alert, Badge, Button, Card, PageHeader } from "@/components/ui";
 import { call } from "@/lib/replace";
+import { tr } from "@/lib/tr";
 
 // Testronde 30/11, punt 8: back-ups van gasten die in geen enkele gekoppelde
 // Proxmox meer bestaan. ClusterForge stelt ze alleen voor; niets is
@@ -55,7 +56,7 @@ export default function PbsOrphansPage() {
         items: list.map((o) => ({ server_id: o.server_id, store: o.store, ns: o.ns, backup_type: o.backup_type, backup_id: o.backup_id })),
       }),
     onSuccess: (r) => {
-      setMsg(`${r.job_ids.length} ${r.job_ids.length === 1 ? "taak" : "taken"} gestart; zie Taken voor het verloop.`);
+      setMsg(tr("p.pbs.verweesd.gestart_zie_taken_voor_het", { count: r.job_ids.length, v: r.job_ids.length === 1 ? "taak" : "taken" }));
       setPicked(new Set());
       void qc.invalidateQueries({ queryKey: ["pbs-orphans"] });
     },
@@ -71,12 +72,12 @@ export default function PbsOrphansPage() {
     const size = chosen.reduce((n, o) => n + o.size_bytes, 0);
     const prot = chosen.reduce((n, o) => n + o.protected, 0);
     const ok = await askConfirm(
-      `${chosen.length} ${chosen.length === 1 ? "groep" : "groepen"} met verweesde back-ups verwijderen (${formatBytes(size)})?`,
+      tr("p.pbs.verweesd.met_verweesde_back_ups_verwijderen", { count: chosen.length, v: chosen.length === 1 ? "groep" : "groepen", formatBytes: formatBytes(size) }),
       {
-        title: "Verweesde back-ups verwijderen",
-        confirmLabel: "Verwijderen",
+        title: tr("p.pbs.verweesd.verweesde_back_ups_verwijderen"),
+        confirmLabel: tr("common.verwijderen"),
         what: `${chosen.map((o) => `${typeLabel[o.backup_type] ?? o.backup_type} ${o.backup_id} (${o.store})`).join(", ")}. De ruimte komt pas vrij na de volgende garbage collection.${prot ? ` ${prot} beschermde snapshot${prot === 1 ? "" : "s"} blijven staan.` : ""}`,
-        undo: "Nee: weg is weg. Twijfel je, zet dan eerst een notitie met 'archief' op de groep in Inhoud.",
+        undo: tr("p.pbs.verweesd.nee_weg_is_weg_twijfel"),
       },
     );
     if (ok) del.mutate(chosen);
@@ -84,8 +85,8 @@ export default function PbsOrphansPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Verweesde back-ups"
-        description="Back-ups van VM's en containers die in geen enkele gekoppelde Proxmox meer bestaan. Alleen wat ouder is dan de bewaartermijn van de prune-jobs en geen tag zoals 'archief' heeft. Niets gaat vanzelf weg: vink aan en bevestig."
+        title={tr("p.pbs.verweesd.verweesde_back_ups")}
+        description={tr("p.pbs.verweesd.back_ups_van_vm_s")}
       />
       <Card>
         <div className="space-y-4">
@@ -96,38 +97,34 @@ export default function PbsOrphansPage() {
             </Alert>
           ))}
           <p className="text-sm text-slate-500">
-            Een VMID telt als bestaand als hij in een gekoppelde Proxmox staat ({q.data?.connections ?? 0} gekoppeld). Staat een Proxmox-cluster niet
-            in ClusterForge, dan lijken zijn back-ups hier verweesd: kijk dat eerst na bij{" "}
+            {tr("p.pbs.verweesd.een_vmid_telt_als_bestaand", { connections: q.data?.connections ?? 0 })}{" "}
             <Link href="/proxmox" className="underline">
-              Proxmox
-            </Link>
-            . Tags die uitsluiten: {(q.data?.tags ?? []).join(", ")}.
-          </p>
+              {tr("common.proxmox")}</Link>
+            {tr("p.pbs.verweesd.tags_die_uitsluiten", { tags: (q.data?.tags ?? []).join(", ") })}</p>
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="secondary" disabled={q.isFetching} onClick={() => void q.refetch()}>
-              {q.isFetching ? "Lezen…" : "Opnieuw lezen"}
+              {q.isFetching ? tr("common.lezen") : tr("p.pbs.verweesd.opnieuw_lezen")}
             </Button>
             <Button variant="danger" disabled={chosen.length === 0 || del.isPending} onClick={onDelete}>
-              Aangevinkte verwijderen{chosen.length ? ` (${chosen.length})` : ""}
-            </Button>
-            <span className="ml-auto text-xs text-slate-500">{q.data ? `Gelezen ${timeFmt.format(new Date(q.data.at))}` : ""}</span>
+              {tr("p.pbs.verweesd.aangevinkte_verwijderen", { v: chosen.length ? ` (${chosen.length})` : "" })}</Button>
+            <span className="ml-auto text-xs text-slate-500">{q.data ? tr("p.pbs.verweesd.gelezen", { timeFmt: timeFmt.format(new Date(q.data.at)) }) : ""}</span>
           </div>
           <QueryState q={q}>
             {items.length === 0 ? (
-              <Empty>Geen verweesde back-ups.</Empty>
+              <Empty>{tr("p.pbs.verweesd.geen_verweesde_back_ups")}</Empty>
             ) : (
               <div className="relative -mx-4 overflow-x-auto sm:mx-0">
                 <table className={tableClass}>
                   <thead>
                     <tr>
                       <th className={thClass}>
-                        <span className="sr-only">Kiezen</span>
+                        <span className="sr-only">{tr("common.kiezen")}</span>
                       </th>
-                      <th className={thClass}>Gast</th>
-                      <th className={thClass}>Waar</th>
-                      <th className={thClass}>Snapshots</th>
-                      <th className={thClass}>Nieuwste</th>
-                      <th className={thClass}>Grootte</th>
+                      <th className={thClass}>{tr("p.pbs.verweesd.gast")}</th>
+                      <th className={thClass}>{tr("common.waar")}</th>
+                      <th className={thClass}>{tr("common.snapshots")}</th>
+                      <th className={thClass}>{tr("common.nieuwste")}</th>
+                      <th className={thClass}>{tr("common.grootte")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -148,11 +145,11 @@ export default function PbsOrphansPage() {
                           {o.count}
                           {o.protected > 0 && (
                             <span className="ml-2">
-                              <Badge tone="blue">{o.protected} beschermd</Badge>
+                              <Badge tone="blue">{tr("p.pbs.verweesd.beschermd", { protected: o.protected })}</Badge>
                             </span>
                           )}
                         </td>
-                        <td className={tdClass} title={`bewaartermijn ${o.keep_days} dagen`}>
+                        <td className={tdClass} title={tr("p.pbs.verweesd.bewaartermijn_dagen", { keep_days: o.keep_days })}>
                           {timeFmt.format(new Date(o.last))}
                         </td>
                         <td className={tdClass}>{formatBytes(o.size_bytes)}</td>
@@ -164,7 +161,7 @@ export default function PbsOrphansPage() {
             )}
             {(q.data?.skipped ?? []).length > 0 && (
               <details className="mt-4 text-sm">
-                <summary className="cursor-pointer text-slate-500">Zonder gast maar niet voorgesteld ({q.data?.skipped.length})</summary>
+                <summary className="cursor-pointer text-slate-500">{tr("p.pbs.verweesd.zonder_gast_maar_niet_voorgesteld")}{q.data?.skipped.length})</summary>
                 <ul className="mt-2 space-y-1">
                   {q.data?.skipped.map((s) => (
                     <li key={[s.server, s.store, s.ns, s.backup_type, s.backup_id].join("|")}>

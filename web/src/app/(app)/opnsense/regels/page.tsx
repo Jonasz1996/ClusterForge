@@ -8,13 +8,14 @@ import { Badge, Button, Card, Input, PageHeader } from "@/components/ui";
 import { useMe } from "@/lib/auth";
 import { readNode, useOpnGet, type OpnCluster, type OpnFirewall, type OpnSearch } from "@/lib/opnsense";
 import type { Job } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 export default function OpnRulesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Regels en aliassen"
-        description="De firewallregels en aliassen van OPNsense, gelezen op de master. Elke wijziging gaat met een herstelpunt en een terugdraaitimer op de firewall: valt de webinterface, een CARP-VIP of een gateway weg, dan staat de oude configuratie meteen terug. Daarna gaat ze naar de backup."
+        title={tr("p.opnsense.regels.regels_en_aliassen")}
+        description={tr("p.opnsense.regels.de_firewallregels_en_aliassen_van")}
       />
       <Suspense>
         <OpnGate>{(c) => <Rules key={c.key} c={c} />}</OpnGate>
@@ -91,55 +92,55 @@ function ifaceOptions(n: OpnFirewall, current?: string): [string, string][] {
 
 function ruleSpecs(n: OpnFirewall, r?: Rule): FieldSpec[] {
   return [
-    { key: "enabled", label: "Aan", kind: "check" },
+    { key: "enabled", label: tr("common.aan"), kind: "check" },
     {
       key: "action",
-      label: "Actie",
+      label: tr("common.actie"),
       kind: "select",
       options: [
-        ["pass", "Doorlaten (pass)"],
-        ["block", "Blokkeren (block)"],
-        ["reject", "Weigeren (reject)"],
+        ["pass", tr("p.opnsense.regels.doorlaten_pass")],
+        ["block", tr("p.opnsense.regels.blokkeren_block")],
+        ["reject", tr("p.opnsense.regels.weigeren_reject")],
       ],
     },
-    { key: "interface", label: "Interface", kind: "select", options: ifaceOptions(n, r?.interface) },
+    { key: "interface", label: tr("common.interface"), kind: "select", options: ifaceOptions(n, r?.interface) },
     {
       key: "direction",
-      label: "Richting",
+      label: tr("p.opnsense.regels.richting"),
       kind: "select",
       options: [
-        ["in", "Binnenkomend"],
-        ["out", "Uitgaand"],
+        ["in", tr("p.opnsense.regels.binnenkomend")],
+        ["out", tr("common.uitgaand")],
       ],
     },
     {
       key: "ipprotocol",
-      label: "IP-versie",
+      label: tr("p.opnsense.regels.ip_versie"),
       kind: "select",
       options: [
-        ["inet", "IPv4"],
-        ["inet6", "IPv6"],
-        ["inet46", "IPv4 en IPv6"],
+        ["inet", tr("common.ipv4")],
+        ["inet6", tr("common.ipv6")],
+        ["inet46", tr("p.opnsense.regels.ipv4_en_ipv6")],
       ],
     },
     {
       key: "protocol",
-      label: "Protocol",
+      label: tr("common.protocol"),
       kind: "select",
       options: [
-        ["any", "Alle"],
+        ["any", tr("common.alle_2")],
         ["TCP", "TCP"],
         ["UDP", "UDP"],
         ["TCP/UDP", "TCP/UDP"],
         ["ICMP", "ICMP"],
       ],
     },
-    { key: "source_net", label: "Bron", hint: "any, een net (192.168.90.0/24), een alias of lan, opt1 …" },
-    { key: "destination_net", label: "Doel", hint: "any, een adres, een alias of wanip" },
-    { key: "destination_port", label: "Doelpoort", hint: "Leeg of een poort, bereik of alias" },
-    { key: "sequence", label: "Volgorde", hint: "Lager eerst" },
-    { key: "log", label: "Loggen", kind: "check" },
-    { key: "description", label: "Omschrijving", wide: true },
+    { key: "source_net", label: tr("common.bron"), hint: tr("p.opnsense.regels.any_een_net_192_168") },
+    { key: "destination_net", label: tr("common.doel"), hint: tr("p.opnsense.regels.any_een_adres_een_alias") },
+    { key: "destination_port", label: tr("p.opnsense.regels.doelpoort"), hint: tr("p.opnsense.regels.leeg_of_een_poort_bereik") },
+    { key: "sequence", label: tr("common.volgorde"), hint: tr("p.opnsense.regels.lager_eerst") },
+    { key: "log", label: tr("p.opnsense.regels.loggen"), kind: "check" },
+    { key: "description", label: tr("common.omschrijving"), wide: true },
   ];
 }
 
@@ -195,30 +196,27 @@ function RulesCard({ n, admin, onChange }: { n: OpnFirewall; admin: boolean; onC
       ) : (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <Input placeholder="Zoeken" value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-xs" />
+            <Input placeholder={tr("common.zoeken")} value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-xs" />
             {admin && (
               <Button variant="secondary" onClick={() => setEdit("new")}>
-                Regel toevoegen
-              </Button>
+                {tr("common.regel_toevoegen")}</Button>
             )}
           </div>
           {q.data && q.data.rows.length === 0 && (
             <p className="mb-2 text-sm text-slate-500">
-              Geen regels via de API. Regels uit het klassieke scherm (Firewall → Rules) staan in de revisies; nieuwe regels die je hier
-              maakt, komen in de nieuwe regelset van OPNsense.
-            </p>
+              {tr("p.opnsense.regels.geen_regels_via_de_api")}</p>
           )}
           <div className="overflow-x-auto">
             <table className={tableClass}>
               <thead>
                 <tr>
                   <th className={thClass}>#</th>
-                  <th className={thClass}>Actie</th>
-                  <th className={thClass}>Interface</th>
-                  <th className={thClass}>Bron</th>
-                  <th className={thClass}>Doel</th>
-                  <th className={thClass}>Poort</th>
-                  <th className={thClass}>Omschrijving</th>
+                  <th className={thClass}>{tr("common.actie")}</th>
+                  <th className={thClass}>{tr("common.interface")}</th>
+                  <th className={thClass}>{tr("common.bron")}</th>
+                  <th className={thClass}>{tr("common.doel")}</th>
+                  <th className={thClass}>{tr("common.poort")}</th>
+                  <th className={thClass}>{tr("common.omschrijving")}</th>
                   {admin && <th className={thClass} />}
                 </tr>
               </thead>
@@ -229,7 +227,7 @@ function RulesCard({ n, admin, onChange }: { n: OpnFirewall; admin: boolean; onC
                     <td className={tdClass}>
                       <Badge tone={actionTone(r.action)}>{r.action}</Badge>
                     </td>
-                    <td className={tdClass}>{r.interface || "zwevend"}</td>
+                    <td className={tdClass}>{r.interface || tr("p.opnsense.regels.zwevend")}</td>
                     <td className={`${tdClass} font-mono text-xs`}>{r.source_net || "any"}</td>
                     <td className={`${tdClass} font-mono text-xs`}>{r.destination_net || "any"}</td>
                     <td className={`${tdClass} font-mono text-xs`}>
@@ -245,13 +243,13 @@ function RulesCard({ n, admin, onChange }: { n: OpnFirewall; admin: boolean; onC
                           onToggle={() =>
                             onChange({
                               calls: [{ path: `firewall/filter/toggleRule/${r.uuid}/${r.enabled === "0" ? 1 : 0}` }],
-                              before: <Before what={`Regel ${name(r)} ${r.enabled === "0" ? "aanzetten" : "uitzetten"}.`} changed={[]} />,
+                              before: <Before what={tr("p.opnsense.regels.regel", { name: name(r), v: r.enabled === "0" ? "aanzetten" : "uitzetten" })} changed={[]} />,
                             })
                           }
                           onDelete={() =>
                             onChange({
                               calls: [{ path: `firewall/filter/delRule/${r.uuid}` }],
-                              before: <Before what={`Regel ${name(r)} verwijderen.`} changed={[]} />,
+                              before: <Before what={tr("p.opnsense.regels.regel_verwijderen", { name: name(r) })} changed={[]} />,
                             })
                           }
                         />
@@ -266,7 +264,7 @@ function RulesCard({ n, admin, onChange }: { n: OpnFirewall; admin: boolean; onC
       )}
       {edit && (
         <EditForm
-          title={edit === "new" ? "Firewallregel toevoegen" : `Firewallregel ${name(edit)} wijzigen`}
+          title={edit === "new" ? tr("p.opnsense.regels.firewallregel_toevoegen") : tr("p.opnsense.regels.firewallregel_wijzigen", { name: name(edit) })}
           specs={ruleSpecs(n, edit === "new" ? undefined : edit)}
           initial={ruleValues(edit === "new" ? undefined : edit)}
           isNew={edit === "new"}
@@ -280,7 +278,7 @@ function RulesCard({ n, admin, onChange }: { n: OpnFirewall; admin: boolean; onC
                   ? { path: "firewall/filter/addRule", body: toBody("rule", changed, all) }
                   : { path: `firewall/filter/setRule/${edit.uuid}`, body: toBody("rule", changed) },
               ],
-              before: <Before what={isNew ? "Nieuwe regel:" : `Regel ${name(edit)}:`} changed={changed} />,
+              before: <Before what={isNew ? tr("p.opnsense.regels.nieuwe_regel") : tr("p.opnsense.regels.regel_2", { name: name(edit) })} changed={changed} />,
             });
             setEdit(null);
           }}
@@ -294,39 +292,37 @@ function RowActions({ on, onEdit, onToggle, onDelete }: { on: boolean; onEdit: (
   return (
     <span className="flex gap-2 text-slate-500">
       <button type="button" className="underline" onClick={onEdit}>
-        wijzigen
-      </button>
+        {tr("common.wijzigen_2")}</button>
       <button type="button" className="underline" onClick={onToggle}>
-        {on ? "uitzetten" : "aanzetten"}
+        {on ? tr("common.uitzetten_2") : tr("common.aanzetten_2")}
       </button>
       <button type="button" className="text-red-700 underline dark:text-red-400" onClick={onDelete}>
-        verwijderen
-      </button>
+        {tr("common.verwijderen_2")}</button>
     </span>
   );
 }
 
 const aliasTypes: [string, string][] = [
-  ["host", "Host(s)"],
-  ["network", "Netwerk(en)"],
-  ["port", "Poort(en)"],
-  ["url", "URL (IP's)"],
-  ["urltable", "URL-tabel"],
+  ["host", tr("p.opnsense.regels.host_s")],
+  ["network", tr("p.opnsense.regels.netwerk_en")],
+  ["port", tr("p.opnsense.regels.poort_en")],
+  ["url", tr("p.opnsense.regels.url_ip_s")],
+  ["urltable", tr("p.opnsense.regels.url_tabel")],
   ["geoip", "GeoIP"],
-  ["networkgroup", "Netwerkgroep"],
-  ["mac", "MAC-adres"],
+  ["networkgroup", tr("p.opnsense.regels.netwerkgroep")],
+  ["mac", tr("p.opnsense.regels.mac_adres")],
   ["asn", "BGP ASN"],
-  ["dynipv6host", "Dynamische IPv6-host"],
-  ["internal", "Intern"],
-  ["external", "Extern (geavanceerd)"],
+  ["dynipv6host", tr("p.opnsense.regels.dynamische_ipv6_host")],
+  ["internal", tr("p.opnsense.regels.intern")],
+  ["external", tr("p.opnsense.regels.extern_geavanceerd")],
 ];
 
 const aliasSpecs: FieldSpec[] = [
-  { key: "enabled", label: "Aan", kind: "check" },
-  { key: "name", label: "Naam", hint: "Letters, cijfers en _; zo heet hij in de regels" },
-  { key: "type", label: "Type", kind: "select", options: aliasTypes },
-  { key: "content", label: "Inhoud", kind: "textarea", hint: "Eén waarde per regel" },
-  { key: "description", label: "Omschrijving", wide: true },
+  { key: "enabled", label: tr("common.aan"), kind: "check" },
+  { key: "name", label: tr("common.naam"), hint: tr("p.opnsense.regels.letters_cijfers_en_zo_heet") },
+  { key: "type", label: tr("common.type"), kind: "select", options: aliasTypes },
+  { key: "content", label: tr("common.inhoud"), kind: "textarea", hint: tr("p.opnsense.regels.een_waarde_per_regel") },
+  { key: "description", label: tr("common.omschrijving"), wide: true },
 ];
 
 function AliasesCard({ id, admin, onChange }: { id: string; admin: boolean; onChange: (p: Pending) => void }) {
@@ -356,21 +352,20 @@ function AliasesCard({ id, admin, onChange }: { id: string; admin: boolean; onCh
       ) : (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <Input placeholder="Zoeken" value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-xs" />
+            <Input placeholder={tr("common.zoeken")} value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-xs" />
             {admin && (
               <Button variant="secondary" onClick={() => setEdit("new")}>
-                Alias toevoegen
-              </Button>
+                {tr("p.opnsense.regels.alias_toevoegen")}</Button>
             )}
           </div>
           <div className="overflow-x-auto">
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>Naam</th>
-                  <th className={thClass}>Type</th>
-                  <th className={thClass}>Inhoud</th>
-                  <th className={thClass}>Omschrijving</th>
+                  <th className={thClass}>{tr("common.naam")}</th>
+                  <th className={thClass}>{tr("common.type")}</th>
+                  <th className={thClass}>{tr("common.inhoud")}</th>
+                  <th className={thClass}>{tr("common.omschrijving")}</th>
                   {admin && <th className={thClass} />}
                 </tr>
               </thead>
@@ -392,7 +387,7 @@ function AliasesCard({ id, admin, onChange }: { id: string; admin: boolean; onCh
                             onToggle={() =>
                               onChange({
                                 calls: [{ path: `firewall/alias/toggleItem/${a.uuid}/${a.enabled === "0" ? 1 : 0}` }],
-                                before: <Before what={`Alias ${a.name} ${a.enabled === "0" ? "aanzetten" : "uitzetten"}.`} changed={[]} />,
+                                before: <Before what={tr("p.opnsense.regels.alias", { name: a.name, v: a.enabled === "0" ? "aanzetten" : "uitzetten" })} changed={[]} />,
                               })
                             }
                             onDelete={() =>
@@ -400,7 +395,7 @@ function AliasesCard({ id, admin, onChange }: { id: string; admin: boolean; onCh
                                 calls: [{ path: `firewall/alias/delItem/${a.uuid}` }],
                                 before: (
                                   <Before
-                                    what={`Alias ${a.name} verwijderen. OPNsense weigert dat als een regel hem nog gebruikt.`}
+                                    what={tr("p.opnsense.regels.alias_verwijderen_opnsense_weigert_dat", { name: a.name })}
                                     changed={[]}
                                   />
                                 ),
@@ -419,7 +414,7 @@ function AliasesCard({ id, admin, onChange }: { id: string; admin: boolean; onCh
       )}
       {edit && (
         <EditForm
-          title={edit === "new" ? "Alias toevoegen" : `Alias ${edit.name} wijzigen`}
+          title={edit === "new" ? tr("p.opnsense.regels.alias_toevoegen") : tr("p.opnsense.regels.alias_wijzigen", { name: edit.name })}
           specs={aliasSpecs}
           initial={values(edit === "new" ? undefined : edit)}
           isNew={edit === "new"}
@@ -434,7 +429,7 @@ function AliasesCard({ id, admin, onChange }: { id: string; admin: boolean; onCh
                   ? { path: "firewall/alias/addItem", body: toBody("alias", changed, keep) }
                   : { path: `firewall/alias/setItem/${edit.uuid}`, body: toBody("alias", changed, keep) },
               ],
-              before: <Before what={isNew ? "Nieuwe alias:" : `Alias ${edit.name}:`} changed={changed} />,
+              before: <Before what={isNew ? tr("p.opnsense.regels.nieuwe_alias") : tr("p.opnsense.regels.alias_2", { name: edit.name })} changed={changed} />,
             });
             setEdit(null);
           }}

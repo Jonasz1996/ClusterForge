@@ -7,14 +7,12 @@ import { ItemTiles, type ItemSpec } from "@/components/opnsense/ItemTable";
 import { Tile as Win } from "@/components/Tiles";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { useOpnGet, type OpnFirewall, type OpnSearch } from "@/lib/opnsense";
+import { tr } from "@/lib/tr";
 
 export default function OpnVpnPage() {
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="VPN"
-        description="WireGuard, OpenVPN en IPsec op de OPNsense-master: wie er verbonden is, en de peers en instanties beheren. Sleutels gaan versleuteld mee en komen nooit in een taak of het logboek."
-      />
+      <PageHeader title="VPN" description={tr("p.opnsense.vpn.wireguard_openvpn_en_ipsec_op")} />
       <Suspense>
         <OpnGate>
           {(c) => (
@@ -45,58 +43,58 @@ export default function OpnVpnPage() {
 
 const specs: ItemSpec[] = [
   {
-    title: "WireGuard: peers",
+    title: tr("p.opnsense.vpn.wireguard_peers"),
     search: "wireguard/client/searchClient",
     base: "wireguard/client",
-    x: "Client",
+    x: tr("p.opnsense.vpn.client"),
     root: "client",
     what: "WireGuard-peer",
     name: "name",
     cols: [
-      ["name", "Naam"],
-      ["tunneladdress", "Tunneladres"],
-      ["serveraddress", "Endpoint"],
-      ["keepalive", "Keepalive"],
+      ["name", tr("common.naam")],
+      ["tunneladdress", tr("p.opnsense.vpn.tunneladres")],
+      ["serveraddress", tr("p.opnsense.vpn.endpoint")],
+      ["keepalive", tr("p.opnsense.vpn.keepalive")],
     ],
     fields: () => [
-      { key: "enabled", label: "Aan", kind: "check" },
-      { key: "name", label: "Naam" },
-      { key: "pubkey", label: "Publieke sleutel", wide: true },
-      { key: "psk", label: "Pre-shared key", hint: "Leeg laten om hem te houden", wide: true },
-      { key: "tunneladdress", label: "Toegelaten adressen", hint: "Bijvoorbeeld 10.10.10.2/32" },
-      { key: "serveraddress", label: "Endpoint", hint: "Alleen als de firewall zelf verbindt" },
-      { key: "serverport", label: "Endpointpoort" },
-      { key: "keepalive", label: "Keepalive (s)" },
+      { key: "enabled", label: tr("common.aan"), kind: "check" },
+      { key: "name", label: tr("common.naam") },
+      { key: "pubkey", label: tr("p.opnsense.vpn.publieke_sleutel"), wide: true },
+      { key: "psk", label: tr("p.opnsense.vpn.pre_shared_key"), hint: tr("p.opnsense.vpn.leeg_laten_om_hem_te"), wide: true },
+      { key: "tunneladdress", label: tr("p.opnsense.vpn.toegelaten_adressen"), hint: tr("p.opnsense.vpn.bijvoorbeeld_10_10_10_2") },
+      { key: "serveraddress", label: tr("p.opnsense.vpn.endpoint"), hint: tr("p.opnsense.vpn.alleen_als_de_firewall_zelf") },
+      { key: "serverport", label: tr("p.opnsense.vpn.endpointpoort") },
+      { key: "keepalive", label: tr("p.opnsense.vpn.keepalive_s") },
     ],
     defaults: { enabled: "1", keepalive: "25" },
   },
   {
-    title: "WireGuard: instanties",
+    title: tr("p.opnsense.vpn.wireguard_instanties"),
     search: "wireguard/server/searchServer",
     base: "wireguard/server",
-    x: "Server",
+    x: tr("common.server"),
     root: "server",
     what: "WireGuard-instantie",
     name: "name",
     noAdd: true,
-    hint: "Een nieuwe instantie maak je in OPNsense (die maakt de sleutels); hier pas je ze aan.",
+    hint: tr("p.opnsense.vpn.een_nieuwe_instantie_maak_je"),
     cols: [
-      ["name", "Naam"],
-      ["interface", "Apparaat"],
-      ["port", "Poort"],
-      ["tunneladdress", "Tunneladres"],
+      ["name", tr("common.naam")],
+      ["interface", tr("common.apparaat")],
+      ["port", tr("common.poort")],
+      ["tunneladdress", tr("p.opnsense.vpn.tunneladres")],
     ],
     fields: () => [
-      { key: "enabled", label: "Aan", kind: "check" },
-      { key: "name", label: "Naam" },
-      { key: "port", label: "Luisterpoort" },
-      { key: "tunneladdress", label: "Tunneladres" },
+      { key: "enabled", label: tr("common.aan"), kind: "check" },
+      { key: "name", label: tr("common.naam") },
+      { key: "port", label: tr("p.opnsense.vpn.luisterpoort") },
+      { key: "tunneladdress", label: tr("p.opnsense.vpn.tunneladres") },
       { key: "mtu", label: "MTU" },
       { key: "dns", label: "DNS" },
     ],
   },
   {
-    title: "OpenVPN: instanties",
+    title: tr("p.opnsense.vpn.openvpn_instanties"),
     search: "openvpn/instances/search",
     base: "openvpn/instances",
     x: "",
@@ -104,19 +102,19 @@ const specs: ItemSpec[] = [
     what: "OpenVPN-instantie",
     name: "description",
     noAdd: true,
-    hint: "Instanties met certificaten maak je in OPNsense; hier zet je ze aan of uit en pas je de basis aan.",
+    hint: tr("p.opnsense.vpn.instanties_met_certificaten_maak_je"),
     cols: [
-      ["description", "Naam"],
-      ["role", "Rol"],
-      ["dev_type", "Soort"],
-      ["proto", "Protocol"],
-      ["port", "Poort"],
+      ["description", tr("common.naam")],
+      ["role", tr("common.rol")],
+      ["dev_type", tr("common.soort")],
+      ["proto", tr("common.protocol")],
+      ["port", tr("common.poort")],
     ],
     fields: () => [
-      { key: "enabled", label: "Aan", kind: "check" },
-      { key: "description", label: "Naam" },
-      { key: "port", label: "Poort" },
-      { key: "server", label: "Tunnelnet (server)" },
+      { key: "enabled", label: tr("common.aan"), kind: "check" },
+      { key: "description", label: tr("common.naam") },
+      { key: "port", label: tr("common.poort") },
+      { key: "server", label: tr("p.opnsense.vpn.tunnelnet_server") },
     ],
   },
 ];
@@ -140,19 +138,19 @@ function WireGuardStatus({ n }: { n: OpnFirewall }) {
   return (
     <Card title={`WireGuard: verbindingen${q.data ? ` · ${peers.filter((p) => p["peer-status"] === "online").length} online` : ""}`}>
       {q.isError ? (
-        <p className="text-sm text-slate-500">Geen WireGuard op deze firewall ({(q.error as Error).message}).</p>
+        <p className="text-sm text-slate-500">{tr("p.opnsense.vpn.geen_wireguard_op_deze_firewall", { message: (q.error as Error).message })}</p>
       ) : peers.length === 0 ? (
-        <p className="text-sm text-slate-500">Geen peers.</p>
+        <p className="text-sm text-slate-500">{tr("p.opnsense.vpn.geen_peers")}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>Peer</th>
-                <th className={thClass}>Instantie</th>
-                <th className={thClass}>Endpoint</th>
-                <th className={thClass}>Laatste handshake</th>
-                <th className={thClass}>In / uit</th>
+                <th className={thClass}>{tr("p.opnsense.vpn.peer")}</th>
+                <th className={thClass}>{tr("p.opnsense.vpn.instantie")}</th>
+                <th className={thClass}>{tr("p.opnsense.vpn.endpoint")}</th>
+                <th className={thClass}>{tr("p.opnsense.vpn.laatste_handshake")}</th>
+                <th className={thClass}>{tr("p.opnsense.vpn.in_uit")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -166,7 +164,7 @@ function WireGuardStatus({ n }: { n: OpnFirewall }) {
                   </td>
                   <td className={tdClass}>{p.ifname}</td>
                   <td className={`${tdClass} font-mono text-xs`}>{p.endpoint || "–"}</td>
-                  <td className={tdClass}>{p["latest-handshake"] ? ago(p["latest-handshake"]) : "nooit"}</td>
+                  <td className={tdClass}>{p["latest-handshake"] ? ago(p["latest-handshake"]) : tr("common.nooit")}</td>
                   <td className={tdClass}>
                     {formatBytes(p["transfer-rx"] ?? 0)} / {formatBytes(p["transfer-tx"] ?? 0)}
                   </td>
@@ -195,9 +193,9 @@ function OpenVPNSessions({ n }: { n: OpnFirewall }) {
   return (
     <Card title={`OpenVPN: sessies${q.data ? ` · ${rows.length}` : ""}`}>
       {q.isError ? (
-        <p className="text-sm text-slate-500">Geen OpenVPN op deze firewall.</p>
+        <p className="text-sm text-slate-500">{tr("p.opnsense.vpn.geen_openvpn_op_deze_firewall")}</p>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-slate-500">Niemand verbonden.</p>
+        <p className="text-sm text-slate-500">{tr("p.opnsense.vpn.niemand_verbonden")}</p>
       ) : (
         <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
           {rows.map((r, i) => (
@@ -206,7 +204,7 @@ function OpenVPNSessions({ n }: { n: OpnFirewall }) {
               <span className="ml-2 font-mono text-xs text-slate-500">
                 {r.real_address} → {r.virtual_address}
               </span>
-              {r.connected_since && <span className="block text-xs text-slate-500">sinds {r.connected_since}</span>}
+              {r.connected_since && <span className="block text-xs text-slate-500">{tr("p.opnsense.vpn.sinds", { connected_since: r.connected_since })}</span>}
             </li>
           ))}
         </ul>
@@ -223,9 +221,9 @@ function IPsecSessions({ n }: { n: OpnFirewall }) {
   return (
     <Card title={`IPsec: tunnels${q.data ? ` · ${rows.length}` : ""}`}>
       {q.isError ? (
-        <p className="text-sm text-slate-500">Geen IPsec op deze firewall.</p>
+        <p className="text-sm text-slate-500">{tr("p.opnsense.vpn.geen_ipsec_op_deze_firewall")}</p>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-slate-500">Geen tunnels.</p>
+        <p className="text-sm text-slate-500">{tr("p.opnsense.vpn.geen_tunnels")}</p>
       ) : (
         <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
           {rows.map((r, i) => (
@@ -236,7 +234,7 @@ function IPsecSessions({ n }: { n: OpnFirewall }) {
                   {r["local-addrs"]} ↔ {r["remote-addrs"]}
                 </span>
               </span>
-              <Badge tone={r.connected ? "green" : "red"}>{r.connected ? "verbonden" : "niet verbonden"}</Badge>
+              <Badge tone={r.connected ? "green" : "red"}>{r.connected ? tr("p.opnsense.vpn.verbonden") : tr("common.niet_verbonden")}</Badge>
             </li>
           ))}
         </ul>

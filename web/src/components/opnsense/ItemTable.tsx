@@ -9,6 +9,7 @@ import { Button, Card, Input } from "@/components/ui";
 import { useMe } from "@/lib/auth";
 import { readNode, useOpnGet, type OpnCluster, type OpnFirewall, type OpnSearch } from "@/lib/opnsense";
 import type { Job } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 // ItemTable toont een lijst uit een MVC-model van OPNsense (VIP's, routes,
 // DNS-overrides, reservaties …) met toevoegen, wijzigen, aan/uit en
@@ -58,24 +59,23 @@ export function ItemTable({ n, s, admin, onChange }: { n: OpnFirewall; s: ItemSp
   return (
     <Card title={`${s.title}${q.data ? ` · ${all.length}` : ""}`}>
       {q.isError ? (
-        <p className="text-sm text-slate-500">Niet beschikbaar op deze firewall ({(q.error as Error).message}).</p>
+        <p className="text-sm text-slate-500">{tr("c.opnsense.itemtable.niet_beschikbaar_op_deze_firewall", { message: (q.error as Error).message })}</p>
       ) : (
         <>
           {s.hint && <p className="mb-2 text-xs text-slate-500">{s.hint}</p>}
           {(all.length > 8 || canEdit) && (
             <div className="mb-3 flex flex-wrap items-center gap-2">
               {all.length > 8 && (
-                <Input placeholder="Zoeken" value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-xs" />
+                <Input placeholder={tr("common.zoeken")} value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-xs" />
               )}
               {canEdit && !s.noAdd && (
                 <Button variant="secondary" onClick={() => setEdit("new")}>
-                  Toevoegen
-                </Button>
+                  {tr("common.toevoegen")}</Button>
               )}
             </div>
           )}
           {rows.length === 0 ? (
-            <p className="text-sm text-slate-500">Leeg.</p>
+            <p className="text-sm text-slate-500">{tr("c.opnsense.itemtable.leeg")}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className={tableClass}>
@@ -102,8 +102,7 @@ export function ItemTable({ n, s, admin, onChange }: { n: OpnFirewall; s: ItemSp
                           <span className="flex gap-2 text-slate-500">
                             {s.fields && (
                               <button type="button" className="underline" onClick={() => setEdit(r)}>
-                                wijzigen
-                              </button>
+                                {tr("common.wijzigen_2")}</button>
                             )}
                             {s.toggle !== false && (
                               <button
@@ -116,7 +115,7 @@ export function ItemTable({ n, s, admin, onChange }: { n: OpnFirewall; s: ItemSp
                                   })
                                 }
                               >
-                                {on(r) ? "uitzetten" : "aanzetten"}
+                                {on(r) ? tr("common.uitzetten_2") : tr("common.aanzetten_2")}
                               </button>
                             )}
                             <button
@@ -126,8 +125,7 @@ export function ItemTable({ n, s, admin, onChange }: { n: OpnFirewall; s: ItemSp
                                 onChange({ calls: [{ path: `${s.base}/del${s.x}/${r.uuid}` }], before: say(`${name(r)} verwijderen.`) })
                               }
                             >
-                              verwijderen
-                            </button>
+                              {tr("common.verwijderen_2")}</button>
                           </span>
                         </td>
                       )}

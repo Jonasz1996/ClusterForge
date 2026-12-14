@@ -9,6 +9,7 @@ import { useIsAdmin } from "@/lib/inventory";
 import { pbsLink, type PbsServer } from "@/lib/pbs";
 import { pveGet, useDatacenters, type Datacenter } from "@/lib/pve";
 import type { Job } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 type PveStorage = { storage: string; type: string; server?: string; datastore?: string; namespace?: string; fingerprint?: string; disable?: number };
 
@@ -30,12 +31,11 @@ export function LinkCard({ srv, fingerprint }: { srv: PbsServer; fingerprint?: s
   const matches = (s: PveStorage) =>
     s.type === "pbs" && ((!!fingerprint && s.fingerprint?.toLowerCase() === fingerprint.toLowerCase()) || s.server === srv.address || s.server === srv.hostname || s.server?.startsWith(srv.hostname + "."));
   return (
-    <Card title="Proxmox koppelen">
+    <Card title={tr("c.pbs.linkcard.proxmox_koppelen")}>
       <div className="space-y-3 text-sm">
         {list.length === 0 ? (
           <p className="text-slate-500">
-            Geen Proxmox-cluster met een agent. Installeer de agent op je Proxmox-hosts; daarna koppel je deze PBS hier met één klik.
-          </p>
+            {tr("c.pbs.linkcard.geen_proxmox_cluster_met_een")}</p>
         ) : (
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {list.map((d, i) => {
@@ -46,15 +46,15 @@ export function LinkCard({ srv, fingerprint }: { srv: PbsServer; fingerprint?: s
                     <span className="font-medium">{d.name}</span>
                     <span className="block text-xs text-slate-500">
                       {storages[i]?.isLoading
-                        ? "Laden…"
+                        ? tr("common.laden")
                         : linked.length > 0
-                          ? "Gekoppeld als " + linked.map((s) => `${s.storage} (${s.datastore}${s.namespace ? "/" + s.namespace : ""})`).join(", ")
-                          : "Nog niet gekoppeld"}
+                          ? tr("c.pbs.linkcard.gekoppeld_als") + linked.map((s) => `${s.storage} (${s.datastore}${s.namespace ? "/" + s.namespace : ""})`).join(", ")
+                          : tr("c.pbs.linkcard.nog_niet_gekoppeld")}
                     </span>
                   </span>
                   {isAdmin && (
                     <Button variant={linked.length ? "secondary" : "primary"} onClick={() => setOpen(d)}>
-                      {linked.length ? "Nog een datastore" : "Koppelen"}
+                      {linked.length ? tr("c.pbs.linkcard.nog_een_datastore") : tr("common.koppelen")}
                     </Button>
                   )}
                 </li>
@@ -83,13 +83,13 @@ function LinkDialog({ srv, dc, onClose }: { srv: PbsServer; dc: Datacenter; onCl
     try {
       setJob(await pbsLink(srv.node_id, { datacenter: dc.id, datacenter_name: dc.name, datastore: store, storage: name.trim(), namespace: ns.trim() || undefined, server: server.trim(), role }));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Mislukt");
+      setErr(e instanceof Error ? e.message : tr("common.mislukt_2"));
     } finally {
       setBusy(false);
     }
   };
   return (
-    <Modal title={`${srv.hostname} koppelen aan ${dc.name}`} onClose={onClose}>
+    <Modal title={tr("c.pbs.linkcard.koppelen_aan", { hostname: srv.hostname, name: dc.name })} onClose={onClose}>
       <form
         className="space-y-3 text-sm"
         onSubmit={(e) => {
@@ -100,18 +100,15 @@ function LinkDialog({ srv, dc, onClose }: { srv: PbsServer; dc: Datacenter; onCl
         {err && <Alert>{err}</Alert>}
         {job ? (
           <Alert kind="success">
-            Op de PBS staan een eigen gebruiker en token voor {dc.name} met rechten op {store}. De storage wordt nu in Proxmox gezet.{" "}
+            {tr("c.pbs.linkcard.op_de_pbs_staan_een", { name: dc.name, store })}{" "}
             <Link href={`/taken/detail?id=${job.id}`} className="underline">
-              Volgen
-            </Link>
+              {tr("common.volgen")}</Link>
           </Alert>
         ) : (
           <>
             <p className="text-slate-600 dark:text-slate-300">
-              ClusterForge maakt op de PBS een gebruiker voor dit cluster met een API-token per storage, geeft die alleen rechten op de gekozen datastore, en zet de storage in Proxmox
-              met de fingerprint van de PBS. Het geheim gaat versleuteld mee en komt nergens in een log. Daarna kies je de storage bij een back-upjob onder Proxmox → Back-ups.
-            </p>
-            <Field label="Datastore" htmlFor="l-store">
+              {tr("c.pbs.linkcard.clusterforge_maakt_op_de_pbs")}</p>
+            <Field label={tr("common.datastore")} htmlFor="l-store">
               <Select
                 id="l-store"
                 value={store}
@@ -125,30 +122,30 @@ function LinkDialog({ srv, dc, onClose }: { srv: PbsServer; dc: Datacenter; onCl
                 ))}
               </Select>
             </Field>
-            <Field label="Namespace (leeg = hoofd)" htmlFor="l-ns" hint="Handig met meer Proxmox-clusters op één datastore, zoals de naam van het cluster.">
+            <Field label={tr("c.pbs.linkcard.namespace_leeg_hoofd")} htmlFor="l-ns" hint={tr("c.pbs.linkcard.handig_met_meer_proxmox_clusters")}>
               <Input id="l-ns" value={ns} onChange={(e) => setNs(e.target.value)} placeholder={dc.name} />
             </Field>
-            <Field label="Naam van de storage in Proxmox" htmlFor="l-name">
+            <Field label={tr("c.pbs.linkcard.naam_van_de_storage_in")} htmlFor="l-name">
               <Input id="l-name" value={name} onChange={(e) => setName(e.target.value)} />
             </Field>
-            <Field label="Adres van de PBS voor Proxmox" htmlFor="l-server">
+            <Field label={tr("c.pbs.linkcard.adres_van_de_pbs_voor")} htmlFor="l-server">
               <Input id="l-server" value={server} onChange={(e) => setServer(e.target.value)} />
             </Field>
-            <Field label="Rechten" htmlFor="l-role">
+            <Field label={tr("common.rechten")} htmlFor="l-role">
               <Select id="l-role" value={role} onChange={(e) => setRole(e.target.value as typeof role)}>
-                <option value="DatastoreBackup">Back-ups maken en terugzetten (aanbevolen)</option>
-                <option value="DatastorePowerUser">Ook prune en verwijderen vanuit Proxmox</option>
+                <option value="DatastoreBackup">{tr("c.pbs.linkcard.back_ups_maken_en_terugzetten")}</option>
+                <option value="DatastorePowerUser">{tr("c.pbs.linkcard.ook_prune_en_verwijderen_vanuit")}</option>
               </Select>
             </Field>
           </>
         )}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            {job ? "Sluiten" : "Annuleren"}
+            {job ? tr("common.sluiten") : tr("common.annuleren")}
           </Button>
           {!job && (
             <Button type="submit" disabled={busy || !store || !name.trim() || !server.trim()}>
-              {busy ? "Bezig…" : "Koppelen"}
+              {busy ? tr("common.bezig_3") : tr("common.koppelen")}
             </Button>
           )}
         </div>
