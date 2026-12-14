@@ -23,6 +23,7 @@ import {
 import type { components } from "@/lib/api/schema";
 import { useIsAdmin } from "@/lib/inventory";
 import { call } from "@/lib/replace";
+import { tr } from "@/lib/tr";
 
 // Centrale meldingen (plugin centrale-meldingen, plan Jonas 8/12): elke
 // inframelding naar het ntfy-kanaal van de app, als probleem met een vaste
@@ -69,7 +70,7 @@ function ProblemRow({
     mutationFn: () =>
       call("POST", `/notify-central/problems/${p.id}/resolve`),
     onSuccess: () => {
-      onMsg(`${p.id} gesloten; Opgelost is verstuurd met dezelfde ID.`);
+      onMsg(tr("p.instellingen.meldingen.gesloten_opgelost_is_verstuurd_met", { id: p.id }));
       void qc.invalidateQueries({ queryKey: key });
     },
     onError: (e) => onMsg(String(e)),
@@ -82,16 +83,16 @@ function ProblemRow({
       <td className={tdClass}>
         {p.title}
         <span className="block text-xs text-slate-500">
-          <code>{p.id}</code> · kanaal {topicText(p.topic, channelTopic)}
+          <code>{p.id}</code> {" "}{tr("p.instellingen.meldingen.kanaal")}{" "}{topicText(p.topic, channelTopic)}
           {p.count > 1 && ` · ${p.count} keer`}
-          {p.mailed_at && " · ook gemaild"}
+          {p.mailed_at && tr("p.instellingen.meldingen.ook_gemaild")}
         </span>
       </td>
       <td className={tdClass + " whitespace-nowrap"}>
         {timeFmt.format(new Date(p.opened_at))}
         {p.resolved_at && (
           <span className="block text-xs text-slate-500">
-            opgelost {timeFmt.format(new Date(p.resolved_at))}
+            {tr("p.instellingen.meldingen.opgelost")}{" "}{timeFmt.format(new Date(p.resolved_at))}
           </span>
         )}
       </td>
@@ -103,8 +104,7 @@ function ProblemRow({
               disabled={close.isPending}
               onClick={() => close.mutate()}
             >
-              Sluiten
-            </Button>
+              {tr("common.sluiten")}</Button>
           )}
         </td>
       )}
@@ -137,7 +137,7 @@ export default function CentralNotifyPage() {
   });
   const testMail = useMutation({
     mutationFn: () => call("POST", "/notify-central/test-mail"),
-    onSuccess: () => setMsg("Testmail verstuurd via de relay."),
+    onSuccess: () => setMsg(tr("p.instellingen.meldingen.testmail_verstuurd_via_de_relay")),
     onError: (e) => setMsg(String(e)),
   });
   const testProblem = useMutation({
@@ -149,7 +149,7 @@ export default function CentralNotifyPage() {
       ),
     onSuccess: (r) => {
       setMsg(
-        `Testprobleem ${r.id} verstuurd. Sluit het hieronder: Opgelost vervangt de melding op je gsm.`,
+        tr("p.instellingen.meldingen.testprobleem_verstuurd_sluit_het_hierond", { id: r.id }),
       );
       void qc.invalidateQueries({ queryKey: key });
     },
@@ -172,24 +172,22 @@ export default function CentralNotifyPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Centrale meldingen"
-        description="ClusterForge meldt alle infra (dienst plat, schijf, back-ups, certificaten, updates, databasereplica's) op het ntfy-kanaal van de app waar het over gaat: media plat komt op het kanaal media. Apps melden alleen hun eigen functionele zaken. Elk probleem heeft een vaste ID; komt het terug terwijl het open staat, dan telt ClusterForge het zonder nieuwe melding, en Opgelost vervangt de melding op de gsm."
+        title={tr("p.instellingen.meldingen.centrale_meldingen")}
+        description={tr("p.instellingen.meldingen.clusterforge_meldt_alle_infra_dienst")}
       />
       {msg && <Alert kind="info">{msg}</Alert>}
       <QueryState q={q}>
         {v && form && (
           <>
-            <Card title="ntfy en vangnet">
+            <Card title={tr("p.instellingen.meldingen.ntfy_en_vangnet")}>
               {!v.ntfy.found ? (
                 <Alert>
-                  Geen Postfix-relay met ntfy aan. Zet ntfy aan op de relay en
-                  kies daar &quot;Meldingen hierheen sturen&quot;.
-                  {v.ntfy.error && ` (${v.ntfy.error})`}
+                  {tr("p.instellingen.meldingen.geen_postfix_relay_met_ntfy")}{v.ntfy.error && ` (${v.ntfy.error})`}
                 </Alert>
               ) : (
                 <ul className="space-y-1 text-sm">
                   <li>
-                    ntfy op{" "}
+                    {tr("p.instellingen.meldingen.ntfy_op")}{" "}
                     <Link
                       href={`/clusters/detail?id=${v.ntfy.cluster}`}
                       className="hover:underline"
@@ -198,13 +196,12 @@ export default function CentralNotifyPage() {
                     </Link>{" "}
                     ({v.ntfy.url}):{" "}
                     {v.ntfy.healthy == null ? (
-                      <span className="text-slate-500">nog niet gecontroleerd</span>
+                      <span className="text-slate-500">{tr("common.nog_niet_gecontroleerd")}</span>
                     ) : v.ntfy.healthy ? (
-                      <Badge tone="green">gezond</Badge>
+                      <Badge tone="green">{tr("p.instellingen.meldingen.gezond")}</Badge>
                     ) : (
                       <Badge tone="red">
-                        antwoordt niet ({v.ntfy.fails}×)
-                      </Badge>
+                        {tr("p.instellingen.meldingen.antwoordt_niet", { fails: v.ntfy.fails })}</Badge>
                     )}
                     {v.ntfy.error && (
                       <span className="block text-xs text-red-700 dark:text-red-300">
@@ -213,22 +210,21 @@ export default function CentralNotifyPage() {
                     )}
                   </li>
                   <li>
-                    Mail via de relay naar{" "}
+                    {tr("p.instellingen.meldingen.mail_via_de_relay_naar")}{" "}
                     {v.mail.to.length ? (
                       v.mail.to.join(", ")
                     ) : (
-                      <Badge tone="amber">geen ontvanger</Badge>
+                      <Badge tone="amber">{tr("p.instellingen.meldingen.geen_ontvanger")}</Badge>
                     )}{" "}
-                    van {v.mail.sender || "?"}
-                    {v.mail.last_at && (
+                    {tr("p.instellingen.meldingen.van", { sender: v.mail.sender || "?" })}{v.mail.last_at && (
                       <span className="block text-xs text-slate-500">
-                        laatste mail {timeFmt.format(new Date(v.mail.last_at))}
+                        {tr("p.instellingen.meldingen.laatste_mail")}{" "}{timeFmt.format(new Date(v.mail.last_at))}
                         {v.mail.error ? `: ${v.mail.error}` : ": gelukt"}
                       </span>
                     )}
                   </li>
                   <li className="text-slate-600 dark:text-slate-400">
-                    Abonneer in de ntfy-app (of in media) op deze kanalen:{" "}
+                    {tr("p.instellingen.meldingen.abonneer_in_de_ntfy_app")}{" "}
                     {topics.map((t) => (
                       <code key={t} className="mr-2">
                         {t}
@@ -239,12 +235,11 @@ export default function CentralNotifyPage() {
               )}
             </Card>
 
-            <Card title="Instellingen">
+            <Card title={tr("common.instellingen")}>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="mc-fallback">
-                    Kanaal voor wat bij geen app hoort
-                  </Label>
+                    {tr("p.instellingen.meldingen.kanaal_voor_wat_bij_geen")}</Label>
                   <Input
                     id="mc-fallback"
                     placeholder={channelTopic}
@@ -253,12 +248,10 @@ export default function CentralNotifyPage() {
                     onChange={(e) => set({ fallback: e.target.value })}
                   />
                   <p className="mt-1 text-xs text-slate-500">
-                    Proxmox-hosts, databaseclusters, OPNsense, Zabbix-hosts
-                    zonder node. Leeg: het kanaal van ClusterForge zelf.
-                  </p>
+                    {tr("p.instellingen.meldingen.proxmox_hosts_databaseclusters_opnsense")}</p>
                 </div>
                 <div>
-                  <Label htmlFor="mc-app">Kanaal van de meldingen-app</Label>
+                  <Label htmlFor="mc-app">{tr("p.instellingen.meldingen.kanaal_van_de_meldingen_app")}</Label>
                   <Input
                     id="mc-app"
                     value={form.mail_app}
@@ -266,12 +259,10 @@ export default function CentralNotifyPage() {
                     onChange={(e) => set({ mail_app: e.target.value })}
                   />
                   <p className="mt-1 text-xs text-slate-500">
-                    Ligt deze app plat (prioriteit 5), dan zie je ntfy daar niet:
-                    dan gaat het ook via mail.
-                  </p>
+                    {tr("p.instellingen.meldingen.ligt_deze_app_plat_prioriteit")}</p>
                 </div>
                 <div>
-                  <Label htmlFor="mc-mail">Mail van het vangnet naar</Label>
+                  <Label htmlFor="mc-mail">{tr("p.instellingen.meldingen.mail_van_het_vangnet_naar")}</Label>
                   <Input
                     id="mc-mail"
                     placeholder={v.mail.to.join(", ") || "jij@voorbeeld.be"}
@@ -280,11 +271,10 @@ export default function CentralNotifyPage() {
                     onChange={(e) => set({ mail_to: e.target.value })}
                   />
                   <p className="mt-1 text-xs text-slate-500">
-                    Leeg: de ontvanger van de testmail van de relay.
-                  </p>
+                    {tr("p.instellingen.meldingen.leeg_de_ontvanger_van_de")}</p>
                 </div>
                 <div>
-                  <Label htmlFor="mc-zbx">Zabbix doorsturen vanaf</Label>
+                  <Label htmlFor="mc-zbx">{tr("p.instellingen.meldingen.zabbix_doorsturen_vanaf")}</Label>
                   <Select
                     id="mc-zbx"
                     value={form.zabbix ? String(form.zabbix_from) : "0"}
@@ -298,15 +288,14 @@ export default function CentralNotifyPage() {
                       );
                     }}
                   >
-                    <option value="0">niet (Zabbix stuurt niets door)</option>
-                    <option value="2">waarschuwing</option>
-                    <option value="3">gemiddeld</option>
-                    <option value="4">hoog</option>
-                    <option value="5">ramp</option>
+                    <option value="0">{tr("p.instellingen.meldingen.niet_zabbix_stuurt_niets_door")}</option>
+                    <option value="2">{tr("common.waarschuwing_2")}</option>
+                    <option value="3">{tr("p.instellingen.meldingen.gemiddeld")}</option>
+                    <option value="4">{tr("p.instellingen.meldingen.hoog")}</option>
+                    <option value="5">{tr("p.instellingen.meldingen.ramp")}</option>
                   </Select>
                   <p className="mt-1 text-xs text-slate-500">
-                    Alleen wat ClusterForge zelf niet ziet.
-                  </p>
+                    {tr("p.instellingen.meldingen.alleen_wat_clusterforge_zelf_niet")}</p>
                 </div>
                 <label className="flex items-center gap-2 text-sm">
                   <input
@@ -315,8 +304,7 @@ export default function CentralNotifyPage() {
                     disabled={!isAdmin}
                     onChange={(e) => set({ mail_critical: e.target.checked })}
                   />
-                  Elke prioriteit 5 ook via mail
-                </label>
+                  {tr("p.instellingen.meldingen.elke_prioriteit_5_ook_via")}</label>
                 <label className="flex items-center gap-2 text-sm">
                   <input
                     type="checkbox"
@@ -324,8 +312,7 @@ export default function CentralNotifyPage() {
                     disabled={!isAdmin}
                     onChange={(e) => set({ watch_ntfy: e.target.checked })}
                   />
-                  ntfy elke minuut controleren
-                </label>
+                  {tr("p.instellingen.meldingen.ntfy_elke_minuut_controleren")}</label>
               </div>
               {isAdmin && (
                 <div className="mt-4 flex flex-wrap gap-2">
@@ -333,22 +320,20 @@ export default function CentralNotifyPage() {
                     disabled={save.isPending}
                     onClick={() => save.mutate(form)}
                   >
-                    Bewaren
-                  </Button>
+                    {tr("common.bewaren_2")}</Button>
                   <Button
                     variant="secondary"
                     disabled={testMail.isPending}
                     onClick={() => testMail.mutate()}
                   >
-                    Testmail sturen
-                  </Button>
+                    {tr("p.instellingen.meldingen.testmail_sturen")}</Button>
                   <Select
-                    aria-label="Cluster voor het testprobleem"
+                    aria-label={tr("p.instellingen.meldingen.cluster_voor_het_testprobleem")}
                     value={testCluster}
                     onChange={(e) => setTestCluster(e.target.value)}
                     className="w-auto"
                   >
-                    <option value="">kanaal voor de rest</option>
+                    <option value="">{tr("p.instellingen.meldingen.kanaal_voor_de_rest")}</option>
                     {v.routes.map((r) => (
                       <option key={r.cluster_id} value={r.cluster_id}>
                         {r.name} → {topicText(r.topic, channelTopic)}
@@ -360,23 +345,22 @@ export default function CentralNotifyPage() {
                     disabled={testProblem.isPending}
                     onClick={() => testProblem.mutate()}
                   >
-                    Testprobleem sturen
-                  </Button>
+                    {tr("p.instellingen.meldingen.testprobleem_sturen")}</Button>
                 </div>
               )}
             </Card>
 
-            <Card title={`Open problemen (${v.open.length})`}>
+            <Card title={tr("p.instellingen.meldingen.open_problemen", { count: v.open.length })}>
               {v.open.length === 0 ? (
-                <Empty>Geen brandjes.</Empty>
+                <Empty>{tr("p.instellingen.meldingen.geen_brandjes")}</Empty>
               ) : (
                 <div className="relative -mx-4 overflow-x-auto sm:mx-0">
                   <table className={tableClass}>
                     <thead>
                       <tr>
-                        <th className={thClass}>Prio</th>
-                        <th className={thClass}>Probleem</th>
-                        <th className={thClass}>Sinds</th>
+                        <th className={thClass}>{tr("p.instellingen.meldingen.prio")}</th>
+                        <th className={thClass}>{tr("p.instellingen.meldingen.probleem")}</th>
+                        <th className={thClass}>{tr("common.sinds")}</th>
                         {isAdmin && <th className={thClass} />}
                       </tr>
                     </thead>
@@ -397,8 +381,7 @@ export default function CentralNotifyPage() {
               {v.recent.length > 0 && (
                 <details className="mt-4">
                   <summary className="cursor-pointer text-sm">
-                    Opgelost in de laatste 24 uur ({v.recent.length})
-                  </summary>
+                    {tr("p.instellingen.meldingen.opgelost_in_de_laatste_24", { count: v.recent.length })}</summary>
                   <table className={tableClass + " mt-2"}>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {v.recent.map((p) => (
@@ -416,14 +399,14 @@ export default function CentralNotifyPage() {
               )}
             </Card>
 
-            <Card title="Kanaal per cluster">
+            <Card title={tr("p.instellingen.meldingen.kanaal_per_cluster")}>
               <div className="relative -mx-4 overflow-x-auto sm:mx-0">
                 <table className={tableClass}>
                   <thead>
                     <tr>
-                      <th className={thClass}>Cluster</th>
-                      <th className={thClass}>App</th>
-                      <th className={thClass}>Kanaal</th>
+                      <th className={thClass}>{tr("common.cluster")}</th>
+                      <th className={thClass}>{tr("common.app")}</th>
+                      <th className={thClass}>{tr("p.instellingen.meldingen.kanaal_2")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -437,13 +420,13 @@ export default function CentralNotifyPage() {
                             {r.name}
                           </Link>
                           <span className="block text-xs text-slate-500">
-                            {r.template || "eigen cluster"}
+                            {r.template || tr("p.instellingen.meldingen.eigen_cluster")}
                           </span>
                         </td>
                         <td className={tdClass}>{r.app || "-"}</td>
                         <td className={tdClass}>
                           <Input
-                            aria-label={`Kanaal voor ${r.name}`}
+                            aria-label={tr("p.instellingen.meldingen.kanaal_voor", { name: r.name })}
                             className="w-48"
                             disabled={!isAdmin}
                             placeholder={r.app || form.fallback || channelTopic}
@@ -464,12 +447,10 @@ export default function CentralNotifyPage() {
                 </table>
               </div>
               <p className="mt-2 text-xs text-slate-500">
-                Leeg volgt de app van de template, anders het kanaal voor de
-                rest. Vergeet niet te bewaren.
-              </p>
+                {tr("p.instellingen.meldingen.leeg_volgt_de_app_van")}</p>
             </Card>
 
-            <Card title="Prioriteiten (voor alle apps)">
+            <Card title={tr("p.instellingen.meldingen.prioriteiten_voor_alle_apps")}>
               <ul className="space-y-2 text-sm">
                 {v.table.map((l) => (
                   <li key={l.priority}>
@@ -482,32 +463,22 @@ export default function CentralNotifyPage() {
                 ))}
               </ul>
               <p className="mt-3 text-xs text-slate-500">
-                Alleen 5 komt tijdens de stille uren door. Een app stuurt een
-                probleem met een eigen vaste ID in X-Sequence-ID en sluit het
-                met hetzelfde ID (prioriteit 2, tag white_check_mark).
-              </p>
+                {tr("p.instellingen.meldingen.alleen_5_komt_tijdens_de")}</p>
             </Card>
 
-            <Card title="Zabbix">
+            <Card title={tr("common.zabbix")}>
               <p className="text-sm">
-                Zabbix blijft de meetmotor voor wat ClusterForge niet ziet
-                (switches, UPS, hosts zonder agent, CPU, geheugen, netwerk).
-                ClusterForge stuurt die problemen door; wat het zelf al meldt
-                (node of agent weg, schijf, diensten, databases, certificaten)
-                niet.
-              </p>
+                {tr("p.instellingen.meldingen.zabbix_blijft_de_meetmotor_voor")}</p>
               {!v.settings.zabbix ? (
-                <p className="mt-2 text-sm text-slate-500">Staat uit.</p>
+                <p className="mt-2 text-sm text-slate-500">{tr("p.instellingen.meldingen.staat_uit")}</p>
               ) : (
                 <ul className="mt-2 space-y-1 text-sm">
                   <li>
-                    {v.zabbix.forwarded} open probleem(en) doorgestuurd,{" "}
-                    {v.zabbix.covered} niet omdat ClusterForge ze zelf meldt,{" "}
-                    {v.zabbix.below} onder de drempel.
-                    {v.zabbix.covered_samples.length > 0 && (
+                    {tr("p.instellingen.meldingen.open_probleem_en_doorgestuurd", { forwarded: v.zabbix.forwarded })}{" "}
+                    {tr("p.instellingen.meldingen.niet_omdat_clusterforge_ze_zelf", { covered: v.zabbix.covered })}{" "}
+                    {tr("p.instellingen.meldingen.onder_de_drempel", { below: v.zabbix.below })}{v.zabbix.covered_samples.length > 0 && (
                       <span className="block text-xs text-slate-500">
-                        Zelf gemeld: {v.zabbix.covered_samples.join(" · ")}
-                      </span>
+                        {tr("p.instellingen.meldingen.zelf_gemeld", { covered_samples: v.zabbix.covered_samples.join(" · ") })}</span>
                     )}
                     {v.zabbix.error && (
                       <span className="block text-xs text-amber-700 dark:text-amber-300">
@@ -518,18 +489,13 @@ export default function CentralNotifyPage() {
                   {v.zabbix_actions.length > 0 && (
                     <li>
                       <Alert kind="info">
-                        Zabbix stuurt zelf ook berichten met:{" "}
-                        {v.zabbix_actions.join(", ")}. Zet die acties uit in
-                        Zabbix (anders dubbel), behalve één actie voor de
-                        template ClusterForge: die meldt als ClusterForge zelf
-                        plat ligt.
-                      </Alert>
+                        {tr("p.instellingen.meldingen.zabbix_stuurt_zelf_ook_berichten")}{" "}
+                        {tr("p.instellingen.meldingen.zet_die_acties_uit_in", { zabbix_actions: v.zabbix_actions.join(", ") })}</Alert>
                     </li>
                   )}
                   {v.zabbix_actions_error && (
                     <li className="text-xs text-slate-500">
-                      Acties van Zabbix niet te lezen: {v.zabbix_actions_error}
-                    </li>
+                      {tr("p.instellingen.meldingen.acties_van_zabbix_niet_te", { zabbix_actions_error: v.zabbix_actions_error })}</li>
                   )}
                 </ul>
               )}

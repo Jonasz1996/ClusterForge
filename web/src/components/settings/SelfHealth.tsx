@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components/ui";
 import { api } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { tr } from "@/lib/tr";
 
 type Health = components["schemas"]["Health"];
 type Part = "ok" | "unreachable" | "off";
@@ -23,29 +24,29 @@ export function SelfHealth() {
   const h = q.data;
   if (!h) return null;
   const parts: [string, Part, string][] = [
-    ["Database", h.database, "PostgreSQL: zonder werkt ClusterForge niet."],
+    [tr("common.database"), h.database, tr("c.settings.selfhealth.postgresql_zonder_werkt_clusterforge_nie")],
     [
       "VictoriaMetrics",
       h.metrics,
-      "Grafieken en trends; zonder werkt de rest verder.",
+      tr("c.settings.selfhealth.grafieken_en_trends_zonder_werkt"),
     ],
     [
       "NATS",
       h.nats,
-      "Verbinding met de agents op de nodes; zonder krijgen ze geen opdrachten.",
+      tr("c.settings.selfhealth.verbinding_met_de_agents_op"),
     ],
   ];
   return (
     <div
       className="flex flex-wrap items-center gap-2"
-      aria-label="Gezondheid van de server"
+      aria-label={tr("c.settings.selfhealth.gezondheid_van_de_server")}
     >
-      <span className="text-slate-500">Gezondheid:</span>
+      <span className="text-slate-500">{tr("c.settings.selfhealth.gezondheid")}</span>
       {parts.map(([label, v, hint]) => (
         <span key={label} title={hint}>
           <Badge tone={v === "ok" ? "green" : v === "off" ? "slate" : "red"}>
             {label}{" "}
-            {v === "ok" ? "werkt" : v === "off" ? "uit" : "onbereikbaar"}
+            {v === "ok" ? tr("c.settings.selfhealth.werkt") : v === "off" ? tr("common.uit") : tr("c.settings.selfhealth.onbereikbaar")}
           </Badge>
         </span>
       ))}

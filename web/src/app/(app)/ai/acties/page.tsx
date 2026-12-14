@@ -8,6 +8,7 @@ import { Empty, QueryState } from "@/components/inventory/bits";
 import { Alert, PageHeader, Select } from "@/components/ui";
 import { actionStatusLabel, useAiActions } from "@/lib/ai";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 const statuses = ["pending", "", "done", "failed", "rejected", "expired", "running"];
 
@@ -20,29 +21,28 @@ export default function AiActionsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Voorstellen van de AI"
-        description="Wat de AI-assistent, de AI-scan en programma's met een AI-token voorstelden. Uitvoeren gebeurt met jouw rechten en de controles van de gewone knop (op prod de slug, bij hoog risico je wachtwoord of code), en komt in het logboek en het auditlog."
+        title={tr("p.ai.acties.voorstellen_van_de_ai")}
+        description={tr("p.ai.acties.wat_de_ai_assistent_de")}
       />
       <AiStatusLine />
       {!admin ? (
-        <Alert kind="info">Voorstellen bekijken en uitvoeren is voor beheerders.</Alert>
+        <Alert kind="info">{tr("p.ai.acties.voorstellen_bekijken_en_uitvoeren_is")}</Alert>
       ) : (
         <>
           <div className="flex items-center gap-2 text-sm">
             <label htmlFor="ai-actions-status" className="text-slate-600 dark:text-slate-400">
-              Tonen
-            </label>
+              {tr("common.tonen")}</label>
             <Select id="ai-actions-status" value={status} onChange={(e) => setStatus(e.target.value)} className="w-auto">
               {statuses.map((s) => (
                 <option key={s} value={s}>
-                  {s === "" ? "alle" : actionStatusLabel[s]}
+                  {s === "" ? tr("p.ai.acties.alle") : actionStatusLabel[s]}
                 </option>
               ))}
             </Select>
           </div>
           <QueryState q={q}>
             {q.data && q.data.items.length === 0 && (
-              <Empty>{status === "pending" ? "Geen voorstellen die op je wachten." : "Geen voorstellen."}</Empty>
+              <Empty>{status === "pending" ? tr("p.ai.acties.geen_voorstellen_die_op_je") : tr("p.ai.acties.geen_voorstellen")}</Empty>
             )}
             <div className="space-y-3">
               {q.data?.items.map((a) => (
@@ -52,12 +52,10 @@ export default function AiActionsPage() {
                     <p className="mt-1 px-1 text-xs text-slate-500">
                       {a.conversation_id ? (
                         <Link href={`/ai?gesprek=${a.conversation_id}`} className="underline">
-                          naar het gesprek
-                        </Link>
+                          {tr("p.ai.acties.naar_het_gesprek")}</Link>
                       ) : (
                         <Link href="/ai/scan" className="underline">
-                          naar de scan
-                        </Link>
+                          {tr("p.ai.acties.naar_de_scan")}</Link>
                       )}
                     </p>
                   )}

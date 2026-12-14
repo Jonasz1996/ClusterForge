@@ -10,6 +10,7 @@ import { Alert, Badge, Button, Card, cx, PageHeader } from "@/components/ui";
 import { jobLive, severityOrder, severityTone, useAiScans, useStartAiScan, type AiAction, type AiFinding, type AiScan } from "@/lib/ai";
 import { auditTimeFmt } from "@/lib/audit";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 // De AI-scan (plugin ai, Jonas 7/12): het lokale model leest de hele
 // toestand van ClusterForge (clusters, agents, alarmen, logs, versies),
@@ -27,29 +28,29 @@ export default function AiScanPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="AI-scan"
-        description="Het lokale model leest alles van ClusterForge (clusters, agents, alarmen, logs, versies), zegt wat de impact is en stelt fixes voor. Een fix voert ClusterForge pas uit als jij ze bevestigt."
+        title={tr("p.ai.scan.ai_scan")}
+        description={tr("p.ai.scan.het_lokale_model_leest_alles")}
         actions={
           admin && (
             <Button onClick={() => start.mutate()} disabled={start.isPending || live}>
-              {live ? "Scan loopt…" : "Scan starten"}
+              {live ? tr("p.ai.scan.scan_loopt") : tr("p.ai.scan.scan_starten")}
             </Button>
           )
         }
       />
       <AiStatusLine />
       {!admin ? (
-        <Alert kind="info">De AI-scan is voor beheerders.</Alert>
+        <Alert kind="info">{tr("p.ai.scan.de_ai_scan_is_voor")}</Alert>
       ) : (
         <QueryState q={scans}>
           {start.isError && <Alert>{start.error.message}</Alert>}
           {scans.data?.job && (live || scans.data.job.status !== "done") && <JobProgress job={scans.data.job} canCancel />}
           {items.length === 0 ? (
-            !live && <Empty>Nog geen scan. Een scan wacht op het GPU-venster en duurt enkele minuten.</Empty>
+            !live && <Empty>{tr("p.ai.scan.nog_geen_scan_een_scan")}</Empty>
           ) : (
             <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
               <aside className="space-y-1">
-                <h2 className="mb-2 text-sm font-semibold">Scans</h2>
+                <h2 className="mb-2 text-sm font-semibold">{tr("p.ai.scan.scans")}</h2>
                 {items.map((s) => (
                   <button
                     key={s.id}
@@ -62,7 +63,7 @@ export default function AiScanPage() {
                   >
                     <span className="font-medium">{auditTimeFmt.format(new Date(s.created_at))}</span>
                     <span className="mt-0.5 block text-xs text-slate-500">
-                      {s.findings.length} {s.findings.length === 1 ? "bevinding" : "bevindingen"}
+                      {s.findings.length} {s.findings.length === 1 ? tr("common.bevinding") : tr("p.ai.scan.bevindingen")}
                       {s.actions.some((a) => a.status === "pending") ? ` · ${s.actions.filter((a) => a.status === "pending").length} voorstel(len) open` : ""}
                     </span>
                   </button>
@@ -84,19 +85,19 @@ function ScanView({ scan }: { scan: AiScan }) {
   const findings = [...scan.findings].sort((a, b) => severityOrder[a.severity] - severityOrder[b.severity]);
   return (
     <div className="min-w-0 space-y-4">
-      <Card title="Samenvatting">
-        <Markdown text={scan.summary || "Geen samenvatting."} />
+      <Card title={tr("common.samenvatting")}>
+        <Markdown text={scan.summary || tr("p.ai.scan.geen_samenvatting")} />
         <p className="mt-3 text-xs text-slate-500">
-          {scan.model} · {Math.round(scan.input_chars / 1000)}k tekens van de toestand gelezen
+          {tr("p.ai.scan.k_tekens_van_de_toestand", { model: scan.model, Math: Math.round(scan.input_chars / 1000) })}
           {scan.dropped.length > 0 ? ` · niet gelezen (te groot voor de context): ${scan.dropped.join(", ")}` : ""}
         </p>
       </Card>
-      {findings.length === 0 && <Empty>De AI vond niets dat aandacht vraagt.</Empty>}
+      {findings.length === 0 && <Empty>{tr("p.ai.scan.de_ai_vond_niets_dat")}</Empty>}
       {findings.map((f, i) => (
         <FindingCard key={i} f={f} actions={f.actions.map((id) => byId.get(id)).filter((a): a is AiAction => !!a)} />
       ))}
       {loose.length > 0 && (
-        <Card title="Andere voorstellen">
+        <Card title={tr("p.ai.scan.andere_voorstellen")}>
           <div className="space-y-2">
             {loose.map((a) => (
               <ActionCard key={a.id} a={a} compact />
@@ -116,26 +117,26 @@ function FindingCard({ f, actions }: { f: AiFinding; actions: AiAction[] }) {
         <h3 className="font-semibold">{f.title}</h3>
         {f.link && (
           <Link href={f.link} className="text-xs text-brand-700 underline dark:text-sky-300">
-            bekijken
+            {tr("common.bekijken")}
           </Link>
         )}
       </div>
       <dl className="mt-2 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[6rem_minmax(0,1fr)]">
         {f.impact && (
           <>
-            <dt className="text-slate-500">Impact</dt>
+            <dt className="text-slate-500">{tr("p.ai.scan.impact")}</dt>
             <dd>{f.impact}</dd>
           </>
         )}
         {f.cause && (
           <>
-            <dt className="text-slate-500">Oorzaak</dt>
+            <dt className="text-slate-500">{tr("p.ai.scan.oorzaak")}</dt>
             <dd>{f.cause}</dd>
           </>
         )}
         {f.fix && (
           <>
-            <dt className="text-slate-500">Fix</dt>
+            <dt className="text-slate-500">{tr("p.ai.scan.fix")}</dt>
             <dd>
               <Markdown text={f.fix} />
             </dd>

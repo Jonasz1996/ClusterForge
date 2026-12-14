@@ -7,6 +7,7 @@ import { toast } from "@/components/Toast";
 import { Alert, Button, Card, Field, Input } from "@/components/ui";
 import { api, ApiError, unwrap } from "@/lib/api/client";
 import { meQueryKey, useMe } from "@/lib/auth";
+import { tr } from "@/lib/tr";
 
 // AuthentikLinkCard (backlog 288, SSO-principe van Jonas): je eigen account
 // koppel je zelf aan Authentik; ClusterForge koppelt nooit vanzelf. Lokaal
@@ -25,7 +26,7 @@ export function AuthentikLinkCard() {
     if (typeof window === "undefined") return null;
     const q = new URLSearchParams(window.location.search);
     const fout = q.get("authentik_fout");
-    if (q.get("authentik") === "gekoppeld") return { ok: true, text: "Je account is aan Authentik gekoppeld." };
+    if (q.get("authentik") === "gekoppeld") return { ok: true, text: tr("c.settings.authentiklinkcard.je_account_is_aan_authentik") };
     if (fout) return { ok: false, text: fout.charAt(0).toUpperCase() + fout.slice(1) + "." };
     return null;
   });
@@ -45,7 +46,7 @@ export function AuthentikLinkCard() {
     onSuccess: () => {
       setPassword("");
       void qc.invalidateQueries({ queryKey: meQueryKey });
-      toast("Ontkoppeld van Authentik; je andere sessies zijn afgemeld.");
+      toast(tr("c.settings.authentiklinkcard.ontkoppeld_van_authentik_je_andere"));
     },
   });
 
@@ -55,19 +56,16 @@ export function AuthentikLinkCard() {
   const err = unlink.error instanceof ApiError ? unlink.error.message : null;
 
   return (
-    <Card title="Authentik koppelen">
+    <Card title={tr("c.settings.authentiklinkcard.authentik_koppelen")}>
       <div className="space-y-3 text-sm">
         {msg && <Alert kind={msg.ok ? "success" : "error"}>{msg.text}</Alert>}
         <p className="text-slate-600 dark:text-slate-400">
-          Met een koppeling meld je je ook via Authentik aan op dit account. Je gebruikersnaam, wachtwoord en code blijven
-          altijd werken, ook als Authentik plat ligt. ClusterForge koppelt nooit vanzelf.
-        </p>
+          {tr("c.settings.authentiklinkcard.met_een_koppeling_meld_je")}</p>
         {linked ? (
           <>
             <p>
-              Dit account is <span className="font-medium">gekoppeld</span> aan Authentik.
-            </p>
-            <Field label="Je lokale wachtwoord" htmlFor="authentik-unlink-pw" hint="Zo weet ClusterForge dat je daarna nog lokaal kan aanmelden">
+              {tr("c.settings.authentiklinkcard.dit_account_is")}{" "}<span className="font-medium">{tr("c.settings.authentiklinkcard.gekoppeld")}</span> {" "}{tr("c.settings.authentiklinkcard.aan_authentik")}</p>
+            <Field label={tr("c.settings.authentiklinkcard.je_lokale_wachtwoord")} htmlFor="authentik-unlink-pw" hint={tr("c.settings.authentiklinkcard.zo_weet_clusterforge_dat_je")}>
               <Input
                 id="authentik-unlink-pw"
                 type="password"
@@ -83,27 +81,26 @@ export function AuthentikLinkCard() {
               disabled={!password || unlink.isPending}
               onClick={async () => {
                 if (
-                  await askConfirm("Dit account ontkoppelen van Authentik?", {
-                    confirmLabel: "Ontkoppelen",
-                    what: "Aanmelden via Authentik op dit account kan daarna niet meer; je andere sessies worden afgemeld.",
-                    undo: "Opnieuw koppelen kan hier, lokaal aangemeld.",
+                  await askConfirm(tr("c.settings.authentiklinkcard.dit_account_ontkoppelen_van_authentik"), {
+                    confirmLabel: tr("common.ontkoppelen"),
+                    what: tr("c.settings.authentiklinkcard.aanmelden_via_authentik_op_dit"),
+                    undo: tr("c.settings.authentiklinkcard.opnieuw_koppelen_kan_hier_lokaal"),
                   })
                 )
                   unlink.mutate();
               }}
             >
-              Ontkoppelen…
-            </Button>
+              {tr("c.settings.authentiklinkcard.ontkoppelen")}</Button>
           </>
         ) : local ? (
           <Button
             type="button"
             onClick={async () => {
               if (
-                await askConfirm("Dit account aan je Authentik-gebruiker koppelen?", {
-                  confirmLabel: "Naar Authentik",
-                  what: "Je meldt je aan bij Authentik; de gebruiker waarmee je dat doet, wordt aan dit account gekoppeld.",
-                  undo: "Ontkoppelen kan hier, met je lokale wachtwoord.",
+                await askConfirm(tr("c.settings.authentiklinkcard.dit_account_aan_je_authentik"), {
+                  confirmLabel: tr("c.settings.authentiklinkcard.naar_authentik"),
+                  what: tr("c.settings.authentiklinkcard.je_meldt_je_aan_bij"),
+                  undo: tr("c.settings.authentiklinkcard.ontkoppelen_kan_hier_met_je"),
                 })
               )
                 // Een API-redirect naar Authentik, geen Next.js-pagina.
@@ -111,10 +108,9 @@ export function AuthentikLinkCard() {
                 window.location.assign(`${window.location.origin}/api/v1/auth/oidc/start?mode=link`);
             }}
           >
-            Koppelen aan Authentik…
-          </Button>
+            {tr("c.settings.authentiklinkcard.koppelen_aan_authentik")}</Button>
         ) : (
-          <p>Koppelen kan alleen als je lokaal aangemeld bent (gebruiker, wachtwoord en code).</p>
+          <p>{tr("c.settings.authentiklinkcard.koppelen_kan_alleen_als_je")}</p>
         )}
       </div>
     </Card>

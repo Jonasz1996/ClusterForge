@@ -7,14 +7,15 @@ import { useOidcSession } from "@/lib/auth";
 import { ConfirmCode, useConfirmBody } from "@/components/settings/ConfirmCode";
 import { SelfHealth } from "@/components/settings/SelfHealth";
 import { useCheckImage, useMetricsImport, useSelfInfo, useSelfMove, useSelfUpdate, type SelfJob, type SelfTarget } from "@/lib/selfhost";
+import { tr } from "@/lib/tr";
 
 const statusTone = { succeeded: "green", failed: "red", canceled: "slate", running: "blue", queued: "blue" } as const;
 const statusLabel: Record<string, string> = {
-  succeeded: "gelukt",
+  succeeded: tr("c.settings.selfhostcard.gelukt"),
   failed: "mislukt",
-  canceled: "geannuleerd",
-  running: "loopt",
-  queued: "wacht",
+  canceled: tr("c.settings.selfhostcard.geannuleerd"),
+  running: tr("common.loopt"),
+  queued: tr("common.wacht_2"),
 };
 
 function JobLine({ j }: { j: SelfJob }) {
@@ -38,30 +39,29 @@ export function SelfHostCard({ isAdmin }: { isAdmin: boolean }) {
   const q = useSelfInfo();
   const d = q.data;
   return (
-    <Card title="ClusterForge zelf">
+    <Card title={tr("common.clusterforge_zelf")}>
       <div className="space-y-5 text-sm">
         <SelfHealth />
-        {q.isLoading && <p className="text-slate-500">Laden…</p>}
-        {q.isError && !d && <Alert>De server antwoordt niet; herstart hij net (bijwerken)? Deze pagina probeert het vanzelf opnieuw.</Alert>}
+        {q.isLoading && <p className="text-slate-500">{tr("common.laden")}</p>}
+        {q.isError && !d && <Alert>{tr("c.settings.selfhostcard.de_server_antwoordt_niet_herstart")}</Alert>}
         {d && (
           <>
             <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[10rem_1fr]">
-              <dt className="text-slate-500">Versie</dt>
+              <dt className="text-slate-500">{tr("common.versie")}</dt>
               <dd className="font-mono">{d.version}</dd>
-              <dt className="text-slate-500">Image</dt>
-              <dd className="break-all font-mono">{d.image || "zelf gebouwd (onbekend)"}</dd>
-              <dt className="text-slate-500">Draait als</dt>
+              <dt className="text-slate-500">{tr("common.image")}</dt>
+              <dd className="break-all font-mono">{d.image || tr("c.settings.selfhostcard.zelf_gebouwd_onbekend")}</dd>
+              <dt className="text-slate-500">{tr("c.settings.selfhostcard.draait_als")}</dt>
               <dd>
                 {d.mode === "cluster" && d.cluster ? (
                   <>
-                    cluster{" "}
+                    {tr("common.cluster_2")}{" "}
                     <Link href={`/clusters/detail?id=${d.cluster.id}`} className="underline">
                       {d.cluster.name}
                     </Link>{" "}
-                    ({d.cluster.nodes.length} nodes{d.cluster.vip ? `, VIP ${d.cluster.vip}` : ""}); de server draait op de node met het VIP
-                  </>
+                    {tr("c.settings.selfhostcard.nodes", { count: d.cluster.nodes.length })}{d.cluster.vip ? `, VIP ${d.cluster.vip}` : ""}{tr("c.settings.selfhostcard.de_server_draait_op_de")}</>
                 ) : (
-                  "één server met docker compose"
+                  tr("c.settings.selfhostcard.een_server_met_docker_compose")
                 )}
               </dd>
             </dl>
@@ -70,7 +70,7 @@ export function SelfHostCard({ isAdmin }: { isAdmin: boolean }) {
             {d.mode === "compose" && <MoveSection info={d} isAdmin={isAdmin} />}
             {d.jobs.length > 0 && (
               <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-                <p className="font-medium">Laatste taken</p>
+                <p className="font-medium">{tr("c.settings.selfhostcard.laatste_taken")}</p>
                 <ul className="space-y-1">
                   {d.jobs.map((j) => (
                     <JobLine key={j.id} j={j} />
@@ -104,35 +104,32 @@ function UpdateSection({ info, isAdmin }: { info: NonNullable<ReturnType<typeof 
 
   return (
     <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
-      <p className="font-medium">Bijwerken</p>
+      <p className="font-medium">{tr("common.bijwerken")}</p>
       <p className="text-slate-600 dark:text-slate-400">
-        Kies een tag van {info.repo} (zoals de korte commit die je krijgt). Eerst een back-up van de database, dan het nieuwe image, een herstart en
-        een gezondheidscontrole. Wordt de nieuwe versie niet gezond, dan gaat alles terug, met de database uit de back-up als er migraties liepen.
-        {info.mode === "cluster"
-          ? " In het cluster halen eerst de andere nodes het image; daarna werkt de VIP-node bij en krijgen de andere nodes de nieuwe versie."
-          : " De agent op de host doet het werk; deze pagina is even weg tijdens de herstart."}
+        {tr("c.settings.selfhostcard.kies_een_tag_van_zoals", { repo: info.repo })}{info.mode === "cluster"
+          ? tr("c.settings.selfhostcard.in_het_cluster_halen_eerst")
+          : tr("c.settings.selfhostcard.de_agent_op_de_host")}
       </p>
-      {running && <Alert kind="info">Bijwerken loopt; deze pagina werkt zich vanzelf bij.</Alert>}
+      {running && <Alert kind="info">{tr("c.settings.selfhostcard.bijwerken_loopt_deze_pagina_werkt")}</Alert>}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Tag of image" htmlFor="self-tag" hint={`Nu: ${info.image || info.version}`}>
+        <Field label={tr("c.settings.selfhostcard.tag_of_image")} htmlFor="self-tag" hint={tr("c.settings.selfhostcard.nu", { image: info.image || info.version })}>
           <div className="flex gap-2">
             <Input
               id="self-tag"
               className="font-mono"
-              placeholder="b9116ae"
+              placeholder={tr("c.settings.selfhostcard.b9116ae")}
               value={tag}
               disabled={!isAdmin}
               onChange={(e) => setTag(e.target.value.trim())}
             />
             <Button variant="secondary" disabled={!tag || check.isPending || !isAdmin} onClick={() => check.mutate(tag)}>
-              Controleren
-            </Button>
+              {tr("c.settings.selfhostcard.controleren")}</Button>
           </div>
         </Field>
         {needsHost && (
-          <Field label="Host van ClusterForge" htmlFor="self-host" hint="De node met de agent op de LXC of VM waar docker compose draait.">
+          <Field label={tr("c.settings.selfhostcard.host_van_clusterforge")} htmlFor="self-host" hint={tr("c.settings.selfhostcard.de_node_met_de_agent")}>
             <Select id="self-host" value={chosenHost} disabled={!isAdmin} onChange={(e) => setHost(e.target.value)}>
-              <option value="">Kies…</option>
+              <option value="">{tr("common.kies_2")}</option>
               {info.hosts.map((n) => (
                 <option key={n.id} value={n.id}>
                   {n.hostname}
@@ -145,12 +142,10 @@ function UpdateSection({ info, isAdmin }: { info: NonNullable<ReturnType<typeof 
       </div>
       {needsHost && info.hosts.length === 0 && (
         <Alert kind="info">
-          Geen agent op de host van ClusterForge gevonden. Installeer er één keer de agent (Nodes → Agent installeren, op de LXC of VM zelf), dan werkt
-          bijwerken vanaf hier.
-        </Alert>
+          {tr("c.settings.selfhostcard.geen_agent_op_de_host")}</Alert>
       )}
-      {checked && checked.exists && <Alert kind="success">{checked.image} staat klaar in de registry.</Alert>}
-      {checked && !checked.exists && <Alert>{checked.error ? checked.error : `${checked.image} bestaat niet (nog niet gebouwd door CI?).`}</Alert>}
+      {checked && checked.exists && <Alert kind="success">{tr("c.settings.selfhostcard.staat_klaar_in_de_registry", { image: checked.image })}</Alert>}
+      {checked && !checked.exists && <Alert>{checked.error ? checked.error : tr("c.settings.selfhostcard.bestaat_niet_nog_niet_gebouwd", { image: checked.image })}</Alert>}
       {check.isError && <Alert>{check.error.message}</Alert>}
       {isAdmin && checked?.exists && (
         <div className="space-y-3">
@@ -170,7 +165,7 @@ function UpdateSection({ info, isAdmin }: { info: NonNullable<ReturnType<typeof 
               )
             }
           >
-            Bijwerken naar {checked.image.split(":").pop()}
+            {tr("c.settings.selfhostcard.bijwerken_naar")}{" "}{checked.image.split(":").pop()}
           </Button>
         </div>
       )}
@@ -199,27 +194,23 @@ function MoveSection({ info, isAdmin }: { info: NonNullable<ReturnType<typeof us
 
   return (
     <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
-      <p className="font-medium">Verhuizen naar een eigen cluster</p>
+      <p className="font-medium">{tr("c.settings.selfhostcard.verhuizen_naar_een_eigen_cluster")}</p>
       <ol className="list-decimal space-y-1 pl-5 text-slate-600 dark:text-slate-400">
         <li>
-          Rol drie CT&apos;s uit met de template{" "}
+          {tr("c.settings.selfhostcard.rol_drie_ct_s_uit")}{" "}
           <Link href="/templates" className="underline">
-            ClusterForge zelf (HA)
-          </Link>
-          : een vrij VIP en een vrij VIP voor de database (niet .1 tot .3). PostgreSQL komt er vanzelf bij.
-        </li>
-        <li>Kies hieronder dat cluster en de host waarop ClusterForge nu draait, en start de verhuizing.</li>
+            {tr("c.settings.selfhostcard.clusterforge_zelf_ha")}</Link>
+          {tr("c.settings.selfhostcard.een_vrij_vip_en_een")}</li>
+        <li>{tr("c.settings.selfhostcard.kies_hieronder_dat_cluster_en")}</li>
         <li>
-          ClusterForge maakt een dump, zet die met de hoofdsleutel en de instellingen op het cluster, start de server op het VIP, zet alle agents om
-          naar het VIP en stopt de oude server. Daarna log je in op http://VIP:8080; zet je reverse proxy (NPM) naar dat adres.
-        </li>
+          {tr("c.settings.selfhostcard.clusterforge_maakt_een_dump_zet")}</li>
       </ol>
       {info.targets.length === 0 ? (
-        <Alert kind="info">Er is nog geen cluster met de template ClusterForge zelf.</Alert>
+        <Alert kind="info">{tr("c.settings.selfhostcard.er_is_nog_geen_cluster")}</Alert>
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Cluster" htmlFor="self-target">
+            <Field label={tr("common.cluster")} htmlFor="self-target">
               <Select id="self-target" value={t?.id ?? ""} disabled={!isAdmin} onChange={(e) => setTarget(e.target.value)}>
                 {info.targets.map((x) => (
                   <option key={x.id} value={x.id}>
@@ -229,9 +220,9 @@ function MoveSection({ info, isAdmin }: { info: NonNullable<ReturnType<typeof us
                 ))}
               </Select>
             </Field>
-            <Field label="Host van ClusterForge nu" htmlFor="self-move-host">
+            <Field label={tr("c.settings.selfhostcard.host_van_clusterforge_nu")} htmlFor="self-move-host">
               <Select id="self-move-host" value={chosenHost} disabled={!isAdmin} onChange={(e) => setHost(e.target.value)}>
-                <option value="">Kies…</option>
+                <option value="">{tr("common.kies_2")}</option>
                 {info.hosts.map((n) => (
                   <option key={n.id} value={n.id}>
                     {n.hostname}
@@ -243,7 +234,7 @@ function MoveSection({ info, isAdmin }: { info: NonNullable<ReturnType<typeof us
           </div>
           {t && (
             <p className="text-slate-600 dark:text-slate-400">
-              Nodes: {t.nodes.map((n) => `${n.hostname}${n.online ? "" : " (niet verbonden)"}`).join(", ") || "nog geen"}.
+              {tr("c.settings.selfhostcard.nodes_2")}{" "}{t.nodes.map((n) => `${n.hostname}${n.online ? "" : " (niet verbonden)"}`).join(", ") || tr("common.nog_geen")}.
             </p>
           )}
         </>
@@ -253,26 +244,20 @@ function MoveSection({ info, isAdmin }: { info: NonNullable<ReturnType<typeof us
       ))}
       {info.stragglers.length > 0 && (
         <Alert>
-          Deze agents zijn te oud om om te zetten (protocol &lt; {info.protocol}): {info.stragglers.map((n) => n.hostname).join(", ")}. Werk ze eerst
-          bij bij Nodes → Agents bijwerken, of kies hieronder toch verhuizen (ze blijven dan naar de oude server wijzen).
-        </Alert>
+          {tr("c.settings.selfhostcard.deze_agents_zijn_te_oud", { protocol: info.protocol, v: info.stragglers.map((n) => n.hostname).join(", ") })}</Alert>
       )}
       {info.offline.length > 0 && (
         <Alert kind="info">
-          Niet verbonden, dus niet om te zetten: {info.offline.map((n) => n.hostname).join(", ")}. Die installeer je later opnieuw met het commando van
-          het cluster.
-        </Alert>
+          {tr("c.settings.selfhostcard.niet_verbonden_dus_niet_om", { v: info.offline.map((n) => n.hostname).join(", ") })}</Alert>
       )}
       {isAdmin && info.targets.length > 0 && (
         <div className="space-y-3">
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={metrics} onChange={(e) => setMetrics(e.target.checked)} />
-            Metrics (grafieken) meenemen
-          </label>
+            {tr("c.settings.selfhostcard.metrics_grafieken_meenemen")}</label>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} />
-            Toch verhuizen als niet elke agent mee kan
-          </label>
+            {tr("c.settings.selfhostcard.toch_verhuizen_als_niet_elke")}</label>
           <Confirm value={code} onChange={setCode} />
           <Button
             disabled={!can || move.isPending}
@@ -284,11 +269,11 @@ function MoveSection({ info, isAdmin }: { info: NonNullable<ReturnType<typeof us
               )
             }
           >
-            Verhuizen naar {t?.name ?? "het cluster"}
+            {tr("c.settings.selfhostcard.verhuizen_naar")}{" "}{t?.name ?? tr("common.het_cluster")}
           </Button>
         </div>
       )}
-      {running && <Alert kind="info">De verhuizing loopt; volg ze bij de taak hieronder. Op het einde stopt deze server en ga je naar het VIP.</Alert>}
+      {running && <Alert kind="info">{tr("c.settings.selfhostcard.de_verhuizing_loopt_volg_ze")}</Alert>}
       {move.isError && <Alert>{move.error.message}</Alert>}
     </div>
   );
@@ -310,12 +295,10 @@ function MetricsImport() {
   const busy = nodes.some((n) => n.state === "bezig");
   return (
     <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-      <p className="font-medium">Metrics van de oude server</p>
+      <p className="font-medium">{tr("c.settings.selfhostcard.metrics_van_de_oude_server")}</p>
       {busy && (
         <p className="text-slate-600 dark:text-slate-400">
-          Ze worden op de achtergrond ingeladen, op alle nodes tegelijk. ClusterForge werkt al; de grafieken van vóór de verhuizing
-          verschijnen zodra een node klaar is.
-        </p>
+          {tr("c.settings.selfhostcard.ze_worden_op_de_achtergrond")}</p>
       )}
       <ul className="space-y-1">
         {nodes.map((n) => (

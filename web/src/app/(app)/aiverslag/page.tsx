@@ -38,13 +38,14 @@ import {
   type AIVStart,
   type AIVUnit,
 } from "@/lib/aiverslag";
+import { tr } from "@/lib/tr";
 
 export default function AIVerslagPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="AI-verslag"
-        description="De AI-analyse van je netwerk (OPNsense, CrowdSec, Zenarmor, dreigingsfeeds) in ClusterForge: dreigingsniveau, wat nu belangrijk is, alarmen en bevindingen. Via de ClusterForge-agent op de machine van AI-verslag."
+        title={tr("p.aiverslag.ai_verslag")}
+        description={tr("p.aiverslag.de_ai_analyse_van_je")}
       />
       <Suspense>
         <AIVGate>{(v) => <Main key={v.node_id} v={v} />}</AIVGate>
@@ -72,7 +73,7 @@ function Main({ v }: { v: AIVInstance }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <Tabs tabs={tabs} value={tab} onChange={setTab} label="AI-verslag" />
+        <Tabs tabs={tabs} value={tab} onChange={setTab} label={tr("p.aiverslag.ai_verslag")} />
         <form
           className="flex gap-2"
           onSubmit={(e) => {
@@ -83,17 +84,16 @@ function Main({ v }: { v: AIVInstance }) {
           <Input
             value={look}
             onChange={(e) => setLook(e.target.value)}
-            placeholder="IP, domein of CVE opzoeken"
-            aria-label="IP, domein of CVE opzoeken"
+            placeholder={tr("p.aiverslag.ip_domein_of_cve_opzoeken")}
+            aria-label={tr("p.aiverslag.ip_domein_of_cve_opzoeken")}
             className="w-56"
           />
           <Button variant="secondary" type="submit">
-            Opzoeken
-          </Button>
+            {tr("p.aiverslag.opzoeken")}</Button>
         </form>
       </div>
       {ip && (
-        <Modal title={`Opzoeken: ${ip}`} onClose={() => open("")}>
+        <Modal title={tr("p.aiverslag.opzoeken_2", { ip })} onClose={() => open("")}>
           <AIVLookup v={v} q={ip} />
         </Modal>
       )}
@@ -116,12 +116,12 @@ function OverviewView({ v }: { v: AIVInstance }) {
           {runner.banner}
           <Band o={o.data} admin={admin} runner={runner} />
           {o.data.warnings.length > 0 && (
-            <Card title="Aandacht nodig">
+            <Card title={tr("p.aiverslag.aandacht_nodig")}>
               <ul className="space-y-1.5 text-sm">
                 {o.data.warnings.map((w) => (
                   <li key={w.text} className="flex items-start gap-2">
                     <Badge tone={w.level === "critical" ? "red" : "amber"}>
-                      {w.level === "critical" ? "Ernstig" : "Let op"}
+                      {w.level === "critical" ? tr("p.aiverslag.ernstig") : tr("common.let_op")}
                     </Badge>
                     <span>{w.text}</span>
                   </li>
@@ -151,7 +151,7 @@ function OverviewView({ v }: { v: AIVInstance }) {
           </TileGrid>
           {Object.keys(o.data.errors).length > 0 && (
             <p className="text-xs text-slate-500">
-              Niet gelezen:{" "}
+              {tr("p.aiverslag.niet_gelezen")}{" "}
               {Object.entries(o.data.errors)
                 .map(([k, e]) => `${k} (${e})`)
                 .join(" · ")}
@@ -193,7 +193,7 @@ function Band({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-slate-500">Dreigingsniveau</span>
+            <span className="text-sm text-slate-500">{tr("p.aiverslag.dreigingsniveau")}</span>
             <NiveauBadge niveau={n?.niveau} />
           </div>
           <ul className="text-sm">
@@ -209,14 +209,13 @@ function Band({
         </div>
         <div className="flex flex-wrap items-start gap-6">
           <div>
-            <div className="text-sm text-slate-500">Netwerkscore</div>
+            <div className="text-sm text-slate-500">{tr("p.aiverslag.netwerkscore")}</div>
             <div className="text-2xl font-semibold tabular-nums">
               {score ?? "–"}
             </div>
             {s?.score?.gisteren != null && (
               <div className="text-xs text-slate-500">
-                gisteren {s.score.gisteren}
-              </div>
+                {tr("p.aiverslag.gisteren", { gisteren: s.score.gisteren })}</div>
             )}
             <Sparkline
               points={(s?.score?.reeks ?? []).filter(
@@ -225,22 +224,21 @@ function Band({
             />
           </div>
           <div>
-            <div className="text-sm text-slate-500">Incidenten open</div>
+            <div className="text-sm text-slate-500">{tr("p.aiverslag.incidenten_open")}</div>
             <div className="text-2xl font-semibold tabular-nums">
               {s?.incidenten_n ?? o.app?.incidenten ?? "–"}
             </div>
           </div>
           <div className="space-y-2">
             <div className="text-xs text-slate-500">
-              Laatste analyse: {o.state?.last || o.app?.laatste_run || "–"}
-              {running ? " · bezig" : ""}
+              {tr("p.aiverslag.laatste_analyse", { last: o.state?.last || o.app?.laatste_run || "–" })}{running ? tr("p.aiverslag.bezig") : ""}
             </div>
             {admin && (
               <Button
                 disabled={runner.pending || running}
                 onClick={() => runner.run({ path: "/api/run" })}
               >
-                {running ? "Analyse loopt" : "Analyse nu"}
+                {running ? tr("p.aiverslag.analyse_loopt") : tr("p.aiverslag.analyse_nu")}
               </Button>
             )}
           </div>
@@ -255,9 +253,9 @@ function NowCard({ o }: { o: AIVOverview }) {
   const inc = o.start?.incidenten ?? [];
   const url = webURL(o.instance);
   return (
-    <Card title="Nu belangrijk">
+    <Card title={tr("common.nu_belangrijk")}>
       {nu.length === 0 && inc.length === 0 ? (
-        <Empty>Niets dringends volgens AI-verslag.</Empty>
+        <Empty>{tr("p.aiverslag.niets_dringends_volgens_ai_verslag")}</Empty>
       ) : (
         <ul className="space-y-3 text-sm">
           {nu.map((x) => (
@@ -273,8 +271,7 @@ function NowCard({ o }: { o: AIVOverview }) {
                   {x.titel}
                   {x.prio != null && (
                     <span className="ml-2 text-xs font-normal text-slate-500">
-                      prio {Math.round(x.prio * 10) / 10}
-                    </span>
+                      {tr("p.aiverslag.prio", { v: Math.round(x.prio * 10) / 10 })}</span>
                   )}
                 </div>
                 {x.tekst && (
@@ -289,8 +286,7 @@ function NowCard({ o }: { o: AIVOverview }) {
                     rel="noreferrer"
                     className="text-xs underline"
                   >
-                    Openen in AI-verslag
-                  </a>
+                    {tr("p.aiverslag.openen_in_ai_verslag")}</a>
                 )}
               </div>
             </li>
@@ -300,8 +296,7 @@ function NowCard({ o }: { o: AIVOverview }) {
       {(o.start?.risico ?? []).length > 0 && (
         <div className="mt-4 text-sm">
           <div className="mb-1 text-xs font-medium tracking-wide text-slate-500 uppercase">
-            Hoogste risico per toestel
-          </div>
+            {tr("p.aiverslag.hoogste_risico_per_toestel")}</div>
           <div className="flex flex-wrap gap-2">
             {o.start!.risico!.map((r) => (
               <Badge
@@ -325,20 +320,20 @@ function num(v: unknown) {
 function NetCard({ s }: { s?: AIVStart }) {
   const n = s?.ngfw;
   const rows: [string, string][] = [
-    ["DNS-opzoekingen", num(n?.dns?.n)],
-    ["DNS geblokkeerd", num(n?.dns?.blok)],
-    ["Nieuwe domeinen", num(n?.dns?.nieuw)],
-    ["Firewall geblokkeerd", num(n?.firewall?.blok)],
+    [tr("p.aiverslag.dns_opzoekingen"), num(n?.dns?.n)],
+    [tr("p.aiverslag.dns_geblokkeerd"), num(n?.dns?.blok)],
+    [tr("p.aiverslag.nieuwe_domeinen"), num(n?.dns?.nieuw)],
+    [tr("p.aiverslag.firewall_geblokkeerd"), num(n?.firewall?.blok)],
     ["  waarvan binnenkomend", num(n?.firewall?.blok_in)],
     ["CrowdSec-alerts", num(n?.crowdsec?.alerts)],
     ["CrowdSec-bans", num(n?.crowdsec?.bans)],
-    ["Zenarmor dreiging", num(n?.zenarmor?.dreiging)],
-    ["Open detecties", num(n?.detecties)],
+    [tr("p.aiverslag.zenarmor_dreiging"), num(n?.zenarmor?.dreiging)],
+    [tr("p.aiverslag.open_detecties"), num(n?.detecties)],
   ];
   return (
-    <Card title="Netwerk (24 u)">
+    <Card title={tr("p.aiverslag.netwerk_24_u")}>
       {!n ? (
-        <Empty>Niet gelezen.</Empty>
+        <Empty>{tr("p.aiverslag.niet_gelezen_2")}</Empty>
       ) : (
         <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
           {rows.map(([k, val]) => (
@@ -351,8 +346,7 @@ function NetCard({ s }: { s?: AIVStart }) {
       )}
       {s?.feeds && (
         <p className="mt-3 text-xs text-slate-500">
-          Dreigingsfeeds: {s.feeds.ok ?? 0} ok
-          {s.feeds.fout ? `, ${s.feeds.fout} met fout` : ""} · bijgewerkt{" "}
+          {tr("p.aiverslag.dreigingsfeeds_ok", { ok: s.feeds.ok ?? 0 })}{s.feeds.fout ? tr("p.aiverslag.met_fout", { fout: s.feeds.fout }) : ""} {" "}{tr("p.aiverslag.bijgewerkt")}{" "}
           {aivDate(s.feeds.laatst)}
         </p>
       )}
@@ -364,16 +358,16 @@ function AlarmCard({ o, admin }: { o: AIVOverview; admin: boolean }) {
   const list = o.app?.meldingen ?? [];
   const now = useAIVNow(o.instance.node_id);
   return (
-    <Card title="Alarmen">
+    <Card title={tr("p.aiverslag.alarmen")}>
       {now.isError && (
         <div className="mb-2">
           <Alert kind="error">
-            {now.error instanceof Error ? now.error.message : "Mislukt"}
+            {now.error instanceof Error ? now.error.message : tr("common.mislukt_2")}
           </Alert>
         </div>
       )}
       {list.length === 0 ? (
-        <Empty>Geen alarmen.</Empty>
+        <Empty>{tr("p.aiverslag.geen_alarmen")}</Empty>
       ) : (
         <ul className="space-y-2 text-sm">
           {list.map((m) => (
@@ -403,8 +397,7 @@ function AlarmCard({ o, admin }: { o: AIVOverview; admin: boolean }) {
                     })
                   }
                 >
-                  Gezien
-                </Button>
+                  {tr("common.gezien")}</Button>
               )}
             </li>
           ))}
@@ -417,20 +410,20 @@ function AlarmCard({ o, admin }: { o: AIVOverview; admin: boolean }) {
 function FindingsCard({ o }: { o: AIVOverview }) {
   const st = o.state;
   return (
-    <Card title="Bevindingen">
+    <Card title={tr("p.aiverslag.bevindingen")}>
       {!st ? (
-        <Empty>Niet gelezen.</Empty>
+        <Empty>{tr("p.aiverslag.niet_gelezen_2")}</Empty>
       ) : (
         <div className="space-y-4">
           <div className="overflow-x-auto">
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>Categorie</th>
-                  <th className={thClass}>Hoog</th>
-                  <th className={thClass}>Midden</th>
-                  <th className={thClass}>Laag</th>
-                  <th className={thClass}>Actie nodig</th>
+                  <th className={thClass}>{tr("p.aiverslag.categorie")}</th>
+                  <th className={thClass}>{tr("common.hoog")}</th>
+                  <th className={thClass}>{tr("p.aiverslag.midden")}</th>
+                  <th className={thClass}>{tr("p.aiverslag.laag")}</th>
+                  <th className={thClass}>{tr("p.aiverslag.actie_nodig")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -480,7 +473,7 @@ function FindingsCard({ o }: { o: AIVOverview }) {
                       </div>
                     )}
                     {it.actie_nodig && it.actie && (
-                      <div className="text-xs">Advies: {it.actie}</div>
+                      <div className="text-xs">{tr("p.aiverslag.advies", { actie: it.actie })}</div>
                     )}
                   </div>
                 </li>
@@ -494,15 +487,15 @@ function FindingsCard({ o }: { o: AIVOverview }) {
 }
 
 const unitLabel: Record<string, string> = {
-  "aiverslag-web.service": "Webdienst",
-  "aiverslag-run.timer": "Analyse (elk uur)",
-  "aiverslag-run.service": "Laatste analyse",
-  "aiverslag-inzicht.timer": "Inzicht (elke 10 min)",
-  "aiverslag-inzicht.service": "Laatste Inzicht-ronde",
-  "aiverslag-werker.timer": "Werker (elke 5 min)",
-  "aiverslag-werker.service": "Laatste werkerronde",
-  "aiverslag-github.timer": "Momentopname naar GitHub",
-  "ollama.service": "Ollama (AI-model)",
+  "aiverslag-web.service": tr("p.aiverslag.webdienst"),
+  "aiverslag-run.timer": tr("p.aiverslag.analyse_elk_uur"),
+  "aiverslag-run.service": tr("p.aiverslag.laatste_analyse_2"),
+  "aiverslag-inzicht.timer": tr("p.aiverslag.inzicht_elke_10_min"),
+  "aiverslag-inzicht.service": tr("p.aiverslag.laatste_inzicht_ronde"),
+  "aiverslag-werker.timer": tr("p.aiverslag.werker_elke_5_min"),
+  "aiverslag-werker.service": tr("p.aiverslag.laatste_werkerronde"),
+  "aiverslag-github.timer": tr("p.aiverslag.momentopname_naar_github"),
+  "ollama.service": tr("p.aiverslag.ollama_ai_model"),
   "nginx.service": "nginx",
 };
 
@@ -515,7 +508,7 @@ function unitState(u: AIVUnit) {
       : u.sub === "waiting"
         ? "wacht"
         : u.sub;
-  if (u.active === "activating") return "bezig";
+  if (u.active === "activating") return tr("p.aiverslag.bezig_2");
   if (u.active === "inactive" && u.result === "success") return "klaar";
   return u.active;
 }
@@ -523,27 +516,27 @@ function unitState(u: AIVUnit) {
 function ServiceCard({ o }: { o: AIVOverview }) {
   const v = o.instance;
   return (
-    <Card title="Dienst">
+    <Card title={tr("common.dienst")}>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt className="text-slate-500">Machine</dt>
+        <dt className="text-slate-500">{tr("common.machine")}</dt>
         <dd>
           {v.hostname} {v.address ? `(${v.address})` : ""}
         </dd>
-        <dt className="text-slate-500">Versie</dt>
+        <dt className="text-slate-500">{tr("common.versie")}</dt>
         <dd>{v.facts.version ?? o.start?.versie ?? "–"}</dd>
-        <dt className="text-slate-500">AI-model</dt>
+        <dt className="text-slate-500">{tr("p.aiverslag.ai_model")}</dt>
         <dd>{v.facts.model || "–"}</dd>
-        <dt className="text-slate-500">Schijf</dt>
+        <dt className="text-slate-500">{tr("common.schijf_2")}</dt>
         <dd>
           {v.facts.data_used_pct != null
             ? `${Math.round(v.facts.data_used_pct)}% gebruikt`
             : "–"}
         </dd>
-        <dt className="text-slate-500">Koppeling</dt>
+        <dt className="text-slate-500">{tr("common.koppeling")}</dt>
         <dd>
           {v.facts.paired
-            ? "gekoppeld als app ClusterForge"
-            : "nog niet (gebeurt bij de eerste vraag)"}
+            ? tr("p.aiverslag.gekoppeld_als_app_clusterforge")
+            : tr("p.aiverslag.nog_niet_gebeurt_bij_de")}
         </dd>
       </dl>
       <ul className="mt-3 space-y-1 text-sm">
@@ -567,8 +560,7 @@ function ServiceCard({ o }: { o: AIVOverview }) {
           rel="noreferrer"
           className="mt-3 inline-block text-sm underline"
         >
-          AI-verslag openen
-        </a>
+          {tr("p.aiverslag.ai_verslag_openen")}</a>
       )}
     </Card>
   );
@@ -582,42 +574,37 @@ function ExtCard({ o, admin }: { o: AIVOverview; admin: boolean }) {
   const e = o.ext;
   const tooOld = o.instance.protocol < 54;
   return (
-    <Card title="Koppeling in AI-verslag">
+    <Card title={tr("p.aiverslag.koppeling_in_ai_verslag")}>
       <p className="text-sm text-slate-600 dark:text-slate-400">
-        ClusterForge vertelt AI-verslag elke 5 minuten welke adressen jouw
-        servers en VIP&apos;s zijn, wanneer er gepland onderhoud is en wat er de
-        laatste 24 uur veranderde. Minder vals alarm bij een herstart of
-        failover; een gekaapte server valt nog altijd op.
-      </p>
+        {tr("p.aiverslag.clusterforge_vertelt_ai_verslag_elke")}</p>
       {!e ? (
-        <p className="mt-3 text-sm text-slate-500">Stand niet gelezen.</p>
+        <p className="mt-3 text-sm text-slate-500">{tr("p.aiverslag.stand_niet_gelezen")}</p>
       ) : (
         <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          <dt className="text-slate-500">Stand</dt>
+          <dt className="text-slate-500">{tr("common.stand")}</dt>
           <dd>
             {e.installed ? (
               <Badge tone={e.update ? "amber" : "green"}>
-                {e.update ? "update klaar" : "geïnstalleerd"}
+                {e.update ? tr("p.aiverslag.update_klaar") : tr("p.aiverslag.geinstalleerd")}
               </Badge>
             ) : (
-              <Badge>niet geïnstalleerd</Badge>
+              <Badge>{tr("p.aiverslag.niet_geinstalleerd")}</Badge>
             )}
           </dd>
-          <dt className="text-slate-500">Versie</dt>
+          <dt className="text-slate-500">{tr("common.versie")}</dt>
           <dd>
             {e.version ?? "–"}
             {e.update || !e.installed ? ` (nieuw: ${e.bundled})` : ""}
           </dd>
           {e.installed && (
             <>
-              <dt className="text-slate-500">Regels</dt>
+              <dt className="text-slate-500">{tr("common.regels")}</dt>
               <dd>
-                {e.rules} in de kennisbank
-                {e.stand?.nodes != null
+                {tr("p.aiverslag.in_de_kennisbank", { rules: e.rules })}{e.stand?.nodes != null
                   ? ` (${e.stand.nodes} servers, ${e.stand.vips ?? 0} VIP's)`
                   : ""}
               </dd>
-              <dt className="text-slate-500">Laatst gestuurd</dt>
+              <dt className="text-slate-500">{tr("p.aiverslag.laatst_gestuurd")}</dt>
               <dd>
                 {e.pushed_at
                   ? aivDate(Date.parse(e.pushed_at))
@@ -627,7 +614,7 @@ function ExtCard({ o, admin }: { o: AIVOverview; admin: boolean }) {
               </dd>
               {(e.stand?.onderhoud?.length ?? 0) > 0 && (
                 <>
-                  <dt className="text-slate-500">Onderhoud nu</dt>
+                  <dt className="text-slate-500">{tr("p.aiverslag.onderhoud_nu")}</dt>
                   <dd>{e.stand?.onderhoud?.join(", ")}</dd>
                 </>
               )}
@@ -637,26 +624,25 @@ function ExtCard({ o, admin }: { o: AIVOverview; admin: boolean }) {
       )}
       {e?.push_error && (
         <div className="mt-3">
-          <Alert kind="error">Context sturen mislukt: {e.push_error}</Alert>
+          <Alert kind="error">{tr("p.aiverslag.context_sturen_mislukt", { push_error: e.push_error })}</Alert>
         </div>
       )}
       {ins.isError && (
         <div className="mt-3">
           <Alert kind="error">
-            {ins.error instanceof Error ? ins.error.message : "Mislukt"}
+            {ins.error instanceof Error ? ins.error.message : tr("common.mislukt_2")}
           </Alert>
         </div>
       )}
       {ins.data && (
         <div className="mt-3">
           <Alert kind="success">
-            Taak gestart.{" "}
+            {tr("common.taak_gestart")}{" "}
             <Link
               href={`/taken/detail?id=${ins.data.id}`}
               className="underline"
             >
-              Volgen
-            </Link>
+              {tr("common.volgen")}</Link>
           </Alert>
         </div>
       )}
@@ -664,8 +650,7 @@ function ExtCard({ o, admin }: { o: AIVOverview; admin: boolean }) {
         <div className="mt-3 space-y-2">
           {tooOld ? (
             <p className="text-xs text-slate-500">
-              Werk eerst de agent bij (Nodes → Agents bijwerken).
-            </p>
+              {tr("p.aiverslag.werk_eerst_de_agent_bij")}</p>
           ) : (
             <>
               <label className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-400">
@@ -676,15 +661,13 @@ function ExtCard({ o, admin }: { o: AIVOverview; admin: boolean }) {
                   className="mt-0.5"
                 />
                 <span>
-                  De webdienst van AI-verslag herstart even (een kopie van
-                  app.py wordt teruggezet als hij niet meer start).
-                </span>
+                  {tr("p.aiverslag.de_webdienst_van_ai_verslag")}</span>
               </label>
               <Button
                 disabled={!sure || ins.isPending}
                 onClick={() => ins.mutate()}
               >
-                {e.installed ? "Koppeling bijwerken" : "Koppeling installeren"}
+                {e.installed ? tr("p.aiverslag.koppeling_bijwerken") : tr("p.aiverslag.koppeling_installeren")}
               </Button>
             </>
           )}

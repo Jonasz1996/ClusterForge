@@ -7,6 +7,7 @@ import { Alert, Button, Card, Field, Input } from "@/components/ui";
 import { api, ApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { useMe, useOidcSession } from "@/lib/auth";
+import { tr } from "@/lib/tr";
 
 type OidcSettings = components["schemas"]["OidcSettings"];
 const key = ["security", "oidc"] as const;
@@ -15,12 +16,10 @@ const key = ["security", "oidc"] as const;
 export function OidcSettingsCard() {
   const q = useQuery({ queryKey: key, queryFn: async () => unwrap(await api.GET("/security/oidc")) });
   return (
-    <Card title="Inloggen via Authentik">
+    <Card title={tr("c.settings.oidcsettingscard.inloggen_via_authentik")}>
       <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
-        Een knop &quot;Inloggen met Authentik&quot; op de loginpagina (OpenID Connect). De lokale login met wachtwoord en code blijft altijd
-        werken als noodweg. Wie via Authentik inlogt, gebruikt de tweestapsverificatie van Authentik in plaats van die van ClusterForge.
-      </p>
-      {q.isError && <Alert>Kon de instellingen niet laden.</Alert>}
+        {tr("c.settings.oidcsettingscard.een_knop_inloggen_met_authentik")}</p>
+      {q.isError && <Alert>{tr("common.kon_de_instellingen_niet_laden")}</Alert>}
       {q.data && <Form key={q.data.updated_at ?? "nieuw"} initial={q.data} />}
     </Card>
   );
@@ -68,11 +67,11 @@ function Form({ initial }: { initial: OidcSettings }) {
       setClearSecret(false);
       await qc.invalidateQueries({ queryKey: key });
       await qc.invalidateQueries({ queryKey: ["auth", "oidc"] });
-      toast("Inloggen via Authentik opgeslagen.");
+      toast(tr("c.settings.oidcsettingscard.inloggen_via_authentik_opgeslagen"));
     } catch (err) {
-      if (err instanceof ApiError && err.code === "invalid_totp") setError("Deze code klopt niet of is al gebruikt.");
-      else if (err instanceof ApiError && err.code === "invalid_credentials") setError("Het wachtwoord klopt niet.");
-      else setError(err instanceof Error ? err.message : "Opslaan mislukte.");
+      if (err instanceof ApiError && err.code === "invalid_totp") setError(tr("common.deze_code_klopt_niet_of"));
+      else if (err instanceof ApiError && err.code === "invalid_credentials") setError(tr("common.het_wachtwoord_klopt_niet"));
+      else setError(err instanceof Error ? err.message : tr("c.settings.oidcsettingscard.opslaan_mislukte"));
     } finally {
       setBusy(false);
     }
@@ -83,7 +82,7 @@ function Form({ initial }: { initial: OidcSettings }) {
     try {
       setTest(unwrap(await api.POST("/security/oidc/test", { body: { issuer: v.issuer } })));
     } catch (err) {
-      setTest({ ok: false, message: err instanceof Error ? err.message : "Test mislukt." });
+      setTest({ ok: false, message: err instanceof Error ? err.message : tr("c.settings.oidcsettingscard.test_mislukt") });
     }
   }
 
@@ -101,33 +100,30 @@ function Form({ initial }: { initial: OidcSettings }) {
     <form onSubmit={submit} className="space-y-3">
       {error && <Alert>{error}</Alert>}
       <div className="rounded-md bg-slate-50 p-3 text-xs dark:bg-slate-800/60">
-        <p className="font-medium">In Authentik: Applications → Providers → OAuth2/OpenID Provider</p>
+        <p className="font-medium">{tr("c.settings.oidcsettingscard.in_authentik_applications_providers_oaut")}</p>
         <p className="mt-1">
-          Redirect URI (strict): <code className="break-all select-all">{initial.effective_redirect_url}</code>
+          {tr("c.settings.oidcsettingscard.redirect_uri_strict")}{" "}<code className="break-all select-all">{initial.effective_redirect_url}</code>
         </p>
         <p className="mt-1">
-          Scopes: openid, profile, email (profile bevat de groepen). Signing key: kies een certificaat (RS256). Client type Confidential met geheim,
-          of Public zonder geheim (PKCE).
-        </p>
+          {tr("c.settings.oidcsettingscard.scopes_openid_profile_email_profile")}</p>
       </div>
-      {check("oidc-enabled", "enabled", "Inloggen via Authentik aan")}
-      <Field label="Issuer" htmlFor="oidc-issuer" hint="De OpenID Configuration Issuer uit Authentik, bv. https://auth.example.com/application/o/clusterforge/">
+      {check("oidc-enabled", "enabled", tr("c.settings.oidcsettingscard.inloggen_via_authentik_aan"))}
+      <Field label={tr("c.settings.oidcsettingscard.issuer")} htmlFor="oidc-issuer" hint={tr("c.settings.oidcsettingscard.de_openid_configuration_issuer_uit")}>
         <div className="flex gap-2">
           <Input id="oidc-issuer" value={v.issuer} onChange={(e) => set("issuer", e.target.value)} placeholder="https://…/application/o/clusterforge/" />
           <Button type="button" variant="secondary" onClick={() => void runTest()} disabled={!v.issuer}>
-            Test
-          </Button>
+            {tr("common.test")}</Button>
         </div>
       </Field>
       {test && <Alert kind={test.ok ? "success" : "error"}>{test.message}</Alert>}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Client ID" htmlFor="oidc-client">
+        <Field label={tr("c.settings.oidcsettingscard.client_id")} htmlFor="oidc-client">
           <Input id="oidc-client" value={v.client_id} onChange={(e) => set("client_id", e.target.value)} />
         </Field>
         <Field
-          label="Client secret"
+          label={tr("c.settings.oidcsettingscard.client_secret")}
           htmlFor="oidc-secret"
-          hint={initial.has_client_secret ? "Er staat een geheim (versleuteld). Leeg laten = ongewijzigd." : "Leeg bij een publieke client."}
+          hint={initial.has_client_secret ? tr("c.settings.oidcsettingscard.er_staat_een_geheim_versleuteld") : tr("c.settings.oidcsettingscard.leeg_bij_een_publieke_client")}
         >
           <Input
             id="oidc-secret"
@@ -135,47 +131,45 @@ function Form({ initial }: { initial: OidcSettings }) {
             autoComplete="off"
             value={secret}
             disabled={!initial.can_store_secret}
-            placeholder={initial.can_store_secret ? "" : "CF_MASTER_KEY ontbreekt"}
+            placeholder={initial.can_store_secret ? "" : tr("c.settings.oidcsettingscard.cf_master_key_ontbreekt")}
             onChange={(e) => setSecret(e.target.value)}
           />
         </Field>
       </div>
       {initial.has_client_secret && (
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={clearSecret} onChange={(e) => setClearSecret(e.target.checked)} /> Bewaard geheim wissen (publieke client)
-        </label>
+          <input type="checkbox" checked={clearSecret} onChange={(e) => setClearSecret(e.target.checked)} /> {" "}{tr("c.settings.oidcsettingscard.bewaard_geheim_wissen_publieke_client")}</label>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Groep voor beheerders" htmlFor="oidc-admin" hint="Authentik-groep → rol beheerder">
+        <Field label={tr("c.settings.oidcsettingscard.groep_voor_beheerders")} htmlFor="oidc-admin" hint={tr("c.settings.oidcsettingscard.authentik_groep_rol_beheerder")}>
           <Input id="oidc-admin" value={v.admin_group} onChange={(e) => set("admin_group", e.target.value)} placeholder="clusterforge-admins" />
         </Field>
-        <Field label="Groep voor kijkers" htmlFor="oidc-viewer" hint="Wie in geen van beide zit, komt niet binnen">
+        <Field label={tr("c.settings.oidcsettingscard.groep_voor_kijkers")} htmlFor="oidc-viewer" hint={tr("c.settings.oidcsettingscard.wie_in_geen_van_beide")}>
           <Input id="oidc-viewer" value={v.viewer_group} onChange={(e) => set("viewer_group", e.target.value)} placeholder="clusterforge-viewers" />
         </Field>
       </div>
       <p className="text-sm text-slate-600 dark:text-slate-400">
-        Een bestaand account koppelt elke gebruiker zelf, lokaal aangemeld, bij Instellingen → Authentik koppelen. Een Authentik-gebruiker met de naam van een bestaand account komt niet binnen tot die koppeling er is; lokaal aanmelden blijft altijd werken.
-      </p>
-      {check("oidc-create", "auto_create", "Nieuwe gebruikers meteen een account geven")}
+        {tr("c.settings.oidcsettingscard.een_bestaand_account_koppelt_elke")}</p>
+      {check("oidc-create", "auto_create", tr("c.settings.oidcsettingscard.nieuwe_gebruikers_meteen_een_account"))}
       {check(
         "oidc-trust",
         "trust_mfa",
-        "Authentik dwingt MFA af",
-        "Aan: elke Authentik-login telt als tweestapsverificatie (voor prodacties). Uit: alleen als Authentik 'mfa' meldt in het token.",
+        tr("c.settings.oidcsettingscard.authentik_dwingt_mfa_af"),
+        tr("c.settings.oidcsettingscard.aan_elke_authentik_login_telt"),
       )}
       {check(
         "oidc-logout",
         "logout_at_provider",
-        "Bij uitloggen ook uitloggen bij Authentik",
-        "Aan: na een login via Authentik stuurt Uitloggen je ook naar het uitlogscherm van Authentik, zodat de volgende niet zonder wachtwoord binnenkomt.",
+        tr("c.settings.oidcsettingscard.bij_uitloggen_ook_uitloggen_bij"),
+        tr("c.settings.oidcsettingscard.aan_na_een_login_via"),
       )}
       <details className="text-sm">
-        <summary className="cursor-pointer text-slate-600 dark:text-slate-400">Meer</summary>
+        <summary className="cursor-pointer text-slate-600 dark:text-slate-400">{tr("c.settings.oidcsettingscard.meer")}</summary>
         <div className="mt-2 grid gap-3 sm:grid-cols-2">
-          <Field label="Tekst op de knop" htmlFor="oidc-label">
+          <Field label={tr("c.settings.oidcsettingscard.tekst_op_de_knop")} htmlFor="oidc-label">
             <Input id="oidc-label" value={v.button_label} onChange={(e) => set("button_label", e.target.value)} />
           </Field>
-          <Field label="Redirect URI (vast)" htmlFor="oidc-redirect" hint="Leeg = afgeleid van het adres in je browser">
+          <Field label={tr("c.settings.oidcsettingscard.redirect_uri_vast")} htmlFor="oidc-redirect" hint={tr("c.settings.oidcsettingscard.leeg_afgeleid_van_het_adres")}>
             <Input id="oidc-redirect" value={v.redirect_url} onChange={(e) => set("redirect_url", e.target.value)} placeholder={initial.effective_redirect_url} />
           </Field>
         </div>
@@ -183,7 +177,7 @@ function Form({ initial }: { initial: OidcSettings }) {
       <div className="flex flex-wrap items-end gap-3 border-t border-slate-200 pt-3 dark:border-slate-800">
         {!viaOidc && (
           <div className="w-56">
-            <Field label={totp ? "Code uit de app" : "Je wachtwoord"} htmlFor="oidc-confirm">
+            <Field label={totp ? tr("common.code_uit_de_app") : tr("common.je_wachtwoord")} htmlFor="oidc-confirm">
               <Input
                 id="oidc-confirm"
                 type={totp ? "text" : "password"}
@@ -197,8 +191,7 @@ function Form({ initial }: { initial: OidcSettings }) {
           </div>
         )}
         <Button type="submit" disabled={busy || (!viaOidc && !confirm)}>
-          Opslaan
-        </Button>
+          {tr("common.opslaan")}</Button>
       </div>
     </form>
   );

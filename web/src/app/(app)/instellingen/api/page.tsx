@@ -12,6 +12,7 @@ import {
   promAlerts,
   promAlertsYAML,
 } from "@/lib/promAlerts";
+import { tr } from "@/lib/tr";
 
 // Backlog 28: de API-handleiding in de app. Het pentestproject en aiverslag
 // gebruiken de import-API (cfi_) en de dashboard-API (cfa_); de uitleg
@@ -21,9 +22,9 @@ import {
 type Lang = "curl" | "python" | "powershell" | "go";
 const langs: { id: Lang; label: string }[] = [
   { id: "curl", label: "curl" },
-  { id: "python", label: "Python" },
+  { id: "python", label: tr("p.instellingen.api.python") },
   { id: "powershell", label: "PowerShell" },
-  { id: "go", label: "Go" },
+  { id: "go", label: tr("p.instellingen.api.go") },
 ];
 
 type Example = Record<Lang, string>;
@@ -69,7 +70,7 @@ _ = json.NewDecoder(res.Body).Decode(&run)`,
     python: `r = requests.get(f"${imp}/runs/{run_id}", headers={"Authorization": f"Bearer {key}"}, timeout=30)
 st = r.json()
 print(st["status"], [f["title"] for f in st["fixed"]])`,
-    powershell: `Invoke-RestMethod -Uri "${imp}/runs/$($run.run_id)" -Headers @{ Authorization = "Bearer $key" }`,
+    powershell: tr("p.instellingen.api.invoke_restmethod_uri_runs_run", { imp }),
     go: `req, _ := http.NewRequest("GET", "${imp}/runs/"+runID, nil)
 req.Header.Set("Authorization", "Bearer "+os.Getenv("CF_IMPORT_KEY"))`,
   };
@@ -104,18 +105,8 @@ curl -fsS -X POST -H "Authorization: Bearer $CF_AI_TOKEN" -H "Content-Type: appl
 # Een actie voorstellen (scope ai.propose); een beheerder bevestigt ze in ClusterForge
 curl -fsS -X POST -H "Authorization: Bearer $CF_AI_TOKEN" -H "Content-Type: application/json" \\
   -d '{"cluster":"media","reden":"drift na de update"}' "${ai}/tools/drift_controleren"`,
-    python: `import os, requests
-
-h = {"Authorization": f"Bearer {os.environ['CF_AI_TOKEN']}"}  # cfa_… met ai.read
-tools = requests.get("${ai}/tools", params={"format": "ollama"}, headers=h, timeout=15).json()
-# Geef tools["tools"] aan je model; voer elke tool-call zo uit:
-r = requests.post("${ai}/tools/aandacht", json={}, headers=h, timeout=60)
-print(r.json()["result"])
-# De hele toestand als tekst voor de context:
-print(requests.get("${ai}/state", params={"format": "text", "max": 60000}, headers=h, timeout=60).text[:500])`,
-    powershell: `$h = @{ Authorization = "Bearer $env:CF_AI_TOKEN" }  # cfa_… met ai.read
-Invoke-RestMethod -Uri "${ai}/tools?format=openai" -Headers $h
-Invoke-RestMethod -Method Post -Uri "${ai}/tools/aandacht" -Headers $h -ContentType "application/json" -Body "{}"`,
+    python: tr("p.instellingen.api.import_os_requests_h_authorization", { ai }),
+    powershell: tr("p.instellingen.api.h_authorization_bearer_env_cf", { ai }),
     go: `req, _ := http.NewRequest("POST", "${ai}/tools/aandacht", strings.NewReader("{}"))
 req.Header.Set("Authorization", "Bearer "+os.Getenv("CF_AI_TOKEN"))
 req.Header.Set("Content-Type", "application/json")
@@ -136,21 +127,21 @@ _ = json.NewDecoder(res.Body).Decode(&out)`,
 // dataSetGuide zijn de tabellen van /api/v1/data (Jonas 1/12, punt 1). Een
 // Go-test kijkt na dat elke tabel hier staat.
 const dataSetGuide: [string, string][] = [
-  ["clusters", "elk cluster met zijn toestand nu."],
-  ["nodes", "elke node met cluster, adres, agent en toestand nu."],
+  ["clusters", tr("p.instellingen.api.elk_cluster_met_zijn_toestand")],
+  ["nodes", tr("p.instellingen.api.elke_node_met_cluster_adres")],
   [
     "uptime_daily",
     "per cluster en per dag: hoe lang plat en verminderd, en het uptimepercentage.",
   ],
   [
     "incidents",
-    "elk incident dat in de periode begon, met duur, wat geraakt was en de notitie over de oorzaak.",
+    tr("p.instellingen.api.elk_incident_dat_in_de"),
   ],
-  ["jobs_daily", "taken per dag, soort en uitkomst, met de gemiddelde duur."],
-  ["events_daily", "regels in het logboek per dag en soort."],
+  ["jobs_daily", tr("p.instellingen.api.taken_per_dag_soort_en")],
+  ["events_daily", tr("p.instellingen.api.regels_in_het_logboek_per")],
   [
     "notify_daily",
-    "meldingen per dag, soort en uitkomst (los, gebundeld, tegengehouden).",
+    tr("p.instellingen.api.meldingen_per_dag_soort_en"),
   ],
   [
     "jobs",
@@ -162,11 +153,11 @@ const dataSetGuide: [string, string][] = [
   ],
   [
     "account_events",
-    "elke wijziging en login van een account, met wie het deed en hoe.",
+    tr("p.instellingen.api.elke_wijziging_en_login_van"),
   ],
   [
     "db_stuck",
-    "elke keer dat een MariaDB vastzat: hoe lang, en wat ClusterForge deed.",
+    tr("p.instellingen.api.elke_keer_dat_een_mariadb"),
   ],
   [
     "notify_channels",
@@ -174,61 +165,61 @@ const dataSetGuide: [string, string][] = [
   ],
   [
     "certificates",
-    "elk certificaat met waar het staat, vervaldatum en dagen nog geldig.",
+    tr("p.instellingen.api.elk_certificaat_met_waar_het"),
   ],
-  ["vips", "elke VIP met eigenaar nu, sinds wanneer en wissels in 24 uur."],
+  ["vips", tr("p.instellingen.api.elke_vip_met_eigenaar_nu")],
   [
     "updates",
-    "openstaande updates per node, waarvan beveiliging, en of een herstart nodig is.",
+    tr("p.instellingen.api.openstaande_updates_per_node_waarvan"),
   ],
   [
     "findings",
-    "open en aanvaarde beveiligingsbevindingen met ernst en dagen open.",
+    tr("p.instellingen.api.open_en_aanvaarde_beveiligingsbevindinge"),
   ],
   [
     "attention_daily",
-    "Wat moet ik doen per dag en kleur: het hoogste en het laatste aantal regels.",
+    tr("p.instellingen.api.wat_moet_ik_doen_per"),
   ],
   [
     "rollouts",
-    "Elke Toepassen: cluster, versie, revisie, wie, uitkomst, nodes, snapshots, duur en bij een mislukte de node waar ze stopte.",
+    tr("p.instellingen.api.elke_toepassen_cluster_versie_revisie"),
   ],
   [
     "users",
-    "Elk account: rol, 2FA, aan Authentik gekoppeld, uitgeschakeld, laatste login, logins in 30 dagen, break-glass en een openstaand tijdelijk wachtwoord; geen geheimen.",
+    tr("p.instellingen.api.elk_account_rol_2fa_aan"),
   ],
   [
     "update_snapshots",
-    "Elke snapshot die ClusterForge nam vóór een update of Toepassen: node, gast, taak, genomen, teruggezet en verwijderd.",
+    tr("p.instellingen.api.elke_snapshot_die_clusterforge_nam"),
   ],
   [
     "agents",
-    "elke agent met versie, laatst gezien en of hij bijgewerkt moet worden.",
+    tr("p.instellingen.api.elke_agent_met_versie_laatst"),
   ],
   [
     "muted",
-    "wat nu gedempt is (soort, titel of cluster), sinds en tot wanneer.",
+    tr("p.instellingen.api.wat_nu_gedempt_is_soort"),
   ],
   [
     "notify_titles",
-    "meldingen per dag en titel: welke VM of taak het meeste lawaai maakt.",
+    tr("p.instellingen.api.meldingen_per_dag_en_titel"),
   ],
   [
     "attention",
-    "Wat moet ik doen nu: elke regel met kleur, aantal en sinds wanneer.",
+    tr("p.instellingen.api.wat_moet_ik_doen_nu"),
   ],
   [
     "capacity",
-    "per schijf, datastore en host de bezetting, de groei per week en de dagen tot vol.",
+    tr("p.instellingen.api.per_schijf_datastore_en_host"),
   ],
   [
     "capacity_daily",
-    "per dag de bezetting van elke schijf, datastore en host.",
+    tr("p.instellingen.api.per_dag_de_bezetting_van"),
   ],
-  ["backups", "per bewaakte VM de nieuwste back-up en of die vers is."],
+  ["backups", tr("p.instellingen.api.per_bewaakte_vm_de_nieuwste")],
   [
     "backups_daily",
-    "back-ups per dag en VM met aantal, grootte en mislukte verificaties.",
+    tr("p.instellingen.api.back_ups_per_dag_en"),
   ],
   [
     "tests",
@@ -236,11 +227,11 @@ const dataSetGuide: [string, string][] = [
   ],
   [
     "zabbix_problems",
-    "Zabbix-problemen op ClusterForge-nodes, met duur en tags.",
+    tr("p.instellingen.api.zabbix_problemen_op_clusterforge_nodes"),
   ],
   [
     "flows_hourly",
-    "verkeer door de OPNsense-firewalls per uur: van, naar, poort, doorgelaten of geblokkeerd, met de namen van nodes, VIP's en netten.",
+    tr("p.instellingen.api.verkeer_door_de_opnsense_firewalls"),
   ],
 ];
 
@@ -269,8 +260,7 @@ function Code({ ex, lang }: { ex: Example; lang: Lang }) {
             .then(() => toast("Gekopieerd."));
         }}
       >
-        Kopiëren
-      </button>
+        {tr("common.kopieren")}</button>
     </div>
   );
 }
@@ -280,9 +270,9 @@ function Endpoints({ rows }: { rows: [string, string, string][] }) {
     <table className="w-full text-left text-sm">
       <thead className="text-xs text-slate-500">
         <tr>
-          <th className="py-1 pr-3 font-medium">Methode</th>
-          <th className="py-1 pr-3 font-medium">Pad</th>
-          <th className="py-1 font-medium">Wat</th>
+          <th className="py-1 pr-3 font-medium">{tr("p.instellingen.api.methode")}</th>
+          <th className="py-1 pr-3 font-medium">{tr("common.pad")}</th>
+          <th className="py-1 font-medium">{tr("common.wat")}</th>
         </tr>
       </thead>
       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -330,15 +320,15 @@ export default function ApiGuidePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="API-handleiding"
-        description="API's voor andere systemen: de import-API (sleutel cfi_) om scanrapporten en bevindingen in te lezen, de dashboard-API (token cfa_) om de stand alleen te lezen, metrics voor een scraper, en de AI-API voor een AI-programma. Elke sleutel doet maar één ding en is apart in te trekken."
+        title={tr("common.api_handleiding")}
+        description={tr("p.instellingen.api.api_s_voor_andere_systemen")}
       />
       <div
         className="flex flex-wrap items-center gap-2 text-sm print:hidden"
         role="tablist"
-        aria-label="Taal van de voorbeelden"
+        aria-label={tr("p.instellingen.api.taal_van_de_voorbeelden")}
       >
-        <span className="text-slate-500">Voorbeelden in</span>
+        <span className="text-slate-500">{tr("p.instellingen.api.voorbeelden_in")}</span>
         {langs.map((l) => (
           <button
             key={l.id}
@@ -353,10 +343,9 @@ export default function ApiGuidePage() {
         ))}
       </div>
 
-      <Card title="Beschrijving (OpenAPI)">
+      <Card title={tr("p.instellingen.api.beschrijving_openapi")}>
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          De volledige beschrijving van alle aanvragen en antwoorden van deze
-          versie staat in{" "}
+          {tr("p.instellingen.api.de_volledige_beschrijving_van_alle")}{" "}
           <a
             href="/api/v1/openapi.yaml"
             target="_blank"
@@ -370,105 +359,65 @@ export default function ApiGuidePage() {
             href="/api/v1/openapi.yaml?download=1"
             className="text-brand-600 hover:underline dark:text-sky-300"
           >
-            downloaden
-          </a>
-          ). Een generator zoals openapi-generator of oapi-codegen maakt daar
-          een client van.
-        </p>
+            {tr("p.instellingen.api.downloaden")}</a>
+          {tr("p.instellingen.api.een_generator_zoals_openapi_generator")}</p>
       </Card>
 
-      <Card title="Aanmelden">
+      <Card title={tr("p.instellingen.api.aanmelden")}>
         <div className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
           <p>
-            Elke aanvraag stuurt de sleutel als{" "}
+            {tr("p.instellingen.api.elke_aanvraag_stuurt_de_sleutel")}{" "}
             <code className="font-mono text-xs">Authorization: Bearer …</code>{" "}
-            (of als <code className="font-mono text-xs">X-API-Key: …</code>).
-            Bewaar de sleutel in een omgevingsvariabele of een geheimenkluis,
-            niet in de code.
-          </p>
+            {tr("p.instellingen.api.of_als")}{" "}<code className="font-mono text-xs">X-API-Key: …</code>{tr("p.instellingen.api.bewaar_de_sleutel_in_een")}</p>
           <ul className="list-disc space-y-1 pl-5">
             <li>
-              <strong>Importsleutel (cfi_…)</strong>: maken, vernieuwen en
-              intrekken bij{" "}
+              <strong>{tr("p.instellingen.api.importsleutel_cfi")}</strong>{tr("p.instellingen.api.maken_vernieuwen_en_intrekken_bij")}{" "}
               <Link href="/kwetsbaarheden/scans" className={linkClass}>
-                Kwetsbaarheden → Scans
-              </Link>
-              , onder Automatisch importeren. Met een vervaldatum; 14 dagen
-              vooraf staat ze in Wat moet ik doen.
-            </li>
+                {tr("p.instellingen.api.kwetsbaarheden_scans")}</Link>
+              {tr("p.instellingen.api.onder_automatisch_importeren_met_een")}</li>
             <li>
-              <strong>API-token (cfa_…)</strong>: bij{" "}
+              <strong>{tr("p.instellingen.api.api_token_cfa")}</strong>{tr("p.instellingen.api.bij")}{" "}
               <Link href="/instellingen#dashboard-api" className={linkClass}>
-                Instellingen → Dashboard-API
-              </Link>
-              . Alleen lezen (GET). Een token met scope{" "}
-              <code className="font-mono text-xs">dashboard</code> leest de
-              dashboard-API, een met scope{" "}
-              <code className="font-mono text-xs">pentest</code> de
-              pentest-inventaris, een met scope{" "}
-              <code className="font-mono text-xs">metrics</code> alleen de
-              metrics (zie onderaan).
-            </li>
+                {tr("p.instellingen.api.instellingen_dashboard_api")}</Link>
+              {tr("p.instellingen.api.alleen_lezen_get_een_token")}{" "}
+              <code className="font-mono text-xs">dashboard</code> {" "}{tr("p.instellingen.api.leest_de_dashboard_api_een")}{" "}
+              <code className="font-mono text-xs">pentest</code> {" "}{tr("p.instellingen.api.de_pentest_inventaris_een_met")}{" "}
+              <code className="font-mono text-xs">metrics</code> {" "}{tr("p.instellingen.api.alleen_de_metrics_zie_onderaan")}</li>
           </ul>
           <p>
-            Antwoorden zijn JSON. Een fout heeft de vorm{" "}
+            {tr("p.instellingen.api.antwoorden_zijn_json_een_fout")}{" "}
             <code className="font-mono text-xs">{`{"code": "…", "message": "…"}`}</code>{" "}
-            met 400 (fout in de aanvraag), 401 (sleutel ontbreekt, onbekend,
-            ingetrokken of verlopen), 403 (scope ontbreekt) of 429 (te veel
-            aanvragen).
-          </p>
+            {tr("p.instellingen.api.met_400_fout_in_de")}</p>
           <p>
-            <strong>Remmen.</strong> Elk API-token mag 60 aanvragen meteen en
-            daarna twee per seconde; daarboven komt 429 met{" "}
-            <code className="font-mono text-xs">Retry-After: 30</code> (wacht
-            zoveel seconden). Een token met de ruime rem mag 300 meteen en 10
-            per seconde. Dat geldt per token: een ander token heeft er geen last
-            van. Een importsleutel (cfi_) mag 30 aanvragen meteen en daarna één
-            per seconde, of met de ruime rem ook 300 en 10 per seconde. Foute
-            sleutels remmen het IP-adres, net als foute logins.
-          </p>
+            <strong>{tr("p.instellingen.api.remmen")}</strong> {" "}{tr("p.instellingen.api.elk_api_token_mag_60")}{" "}
+            <code className="font-mono text-xs">Retry-After: 30</code> {" "}{tr("p.instellingen.api.wacht_zoveel_seconden_een_token")}</p>
         </div>
       </Card>
 
-      <Card title="Toezicht op sleutels">
+      <Card title={tr("p.instellingen.api.toezicht_op_sleutels")}>
         <div className="space-y-3 text-sm">
           <p className="text-slate-600 dark:text-slate-300">
-            Wat ClusterForge over elke sleutel bijhoudt, en waar je het ziet.
-          </p>
+            {tr("p.instellingen.api.wat_clusterforge_over_elke_sleutel")}</p>
           <ul className="list-disc space-y-1 pl-5">
             <li>
-              <strong>Gebruik.</strong> Aanvragen per API-token per dag staan in
-              het weekrapport (kaart API-tokens en de CSV), en sinds de start
-              van de server in{" "}
+              <strong>{tr("p.instellingen.api.gebruik")}</strong> {" "}{tr("p.instellingen.api.aanvragen_per_api_token_per")}{" "}
               <code className="font-mono text-xs">
                 clusterforge_api_token_requests_total
               </code>
               .
             </li>
             <li>
-              <strong>Nieuwe adressen.</strong> Komt een API-token van een adres
-              waarvandaan het nog niet kwam, dan staat dat in het logboek. De
-              laatste adressen staan bij het token onder API-tokens; na een
-              verhuis kun je ze daar wissen.
-            </li>
+              <strong>{tr("p.instellingen.api.nieuwe_adressen")}</strong> {" "}{tr("p.instellingen.api.komt_een_api_token_van")}</li>
             <li>
-              <strong>Geremd.</strong> Wordt een sleutel in 6 van de laatste 24
-              uur geremd, dan komt er een oranje regel in Wat moet ik doen. Laat
-              het minder vaak vragen of geef de ruime rem.
-            </li>
+              <strong>{tr("p.instellingen.api.geremd")}</strong> {" "}{tr("p.instellingen.api.wordt_een_sleutel_in_6")}</li>
             <li>
-              <strong>Verloopt.</strong> Wat binnen een week verloopt, staat in
-              het dagoverzicht; wat binnen twee weken verloopt of net verliep,
-              in Wat moet ik doen.
-            </li>
+              <strong>{tr("p.instellingen.api.verloopt")}</strong> {" "}{tr("p.instellingen.api.wat_binnen_een_week_verloopt")}</li>
             <li>
-              <strong>Wijzigen zonder nieuw geheim.</strong> Naam, clusters,
-              scope en rem van een API-token, en naam en rem van een
-              importsleutel, wijzig je zonder dat het geheim verandert:{" "}
+              <strong>{tr("p.instellingen.api.wijzigen_zonder_nieuw_geheim")}</strong> {" "}{tr("p.instellingen.api.naam_clusters_scope_en_rem")}{" "}
               <code className="font-mono text-xs">
                 PATCH /api/v1/api-tokens/&#123;id&#125;
               </code>{" "}
-              en{" "}
+              {tr("common.en_2")}{" "}
               <code className="font-mono text-xs">
                 PATCH /api/v1/security/import-tokens/&#123;id&#125;
               </code>
@@ -478,40 +427,36 @@ export default function ApiGuidePage() {
         </div>
       </Card>
 
-      <Card title="Import-API (cfi_)">
+      <Card title={tr("p.instellingen.api.import_api_cfi")}>
         <div className="space-y-4 text-sm">
           <p className="text-slate-600 dark:text-slate-300">
-            Voor het pentestsysteem: nmap-rapporten (-oX) en eigen bevindingen
-            inlezen. ClusterForge legt ze naast wat het weet en maakt er
-            bevindingen van bij de juiste node. Elke import staat in het logboek
-            en onder Scans → Uitvoeringen.
-          </p>
+            {tr("p.instellingen.api.voor_het_pentestsysteem_nmap_rapporten")}</p>
           <Endpoints
             rows={[
               [
                 "POST",
                 "/api/import/v1/nmap",
-                "Eén tot 20 XML-bestanden (multipart, veld file) of ruwe XML in de body; ?name= geeft de uitvoering een naam. Hoogstens 64 MB.",
+                tr("p.instellingen.api.een_tot_20_xml_bestanden"),
               ],
               [
                 "POST",
                 "/api/import/v1/findings",
-                "Eigen bevindingen als JSON: {cf_node_id, findings: [{id, host, port, proto, severity, title, cve, status}]}.",
+                tr("p.instellingen.api.eigen_bevindingen_als_json_cf"),
               ],
               [
                 "GET",
                 "/api/import/v1/runs",
-                "De laatste uitvoeringen, als {runs: […]}.",
+                tr("p.instellingen.api.de_laatste_uitvoeringen_als_runs"),
               ],
               [
                 "GET",
                 "/api/import/v1/runs/{id}",
-                "Eén uitvoering: status, bevindingen en welke ervan intussen opgelost zijn (fixed: host, port, title, cve).",
+                tr("p.instellingen.api.een_uitvoering_status_bevindingen_en"),
               ],
               [
                 "GET",
                 "/api/import/v1/nodes",
-                "De nodes met hun adressen en pentest-instellingen (alleen lezen).",
+                tr("p.instellingen.api.de_nodes_met_hun_adressen"),
               ],
             ]}
           />
@@ -519,167 +464,142 @@ export default function ApiGuidePage() {
             <h3 className="mb-1 font-medium">nmap-rapport sturen</h3>
             <Code ex={ex.importNmap} lang={lang} />
             <p className="mt-1 text-xs text-slate-500">
-              Antwoord 201:{" "}
+              {tr("p.instellingen.api.antwoord_201")}{" "}
               <code className="font-mono">{`{"run_id": "…", "hosts_up": 12, "open_ports": 48, "findings": 3, "url": "/kwetsbaarheden/scans?…"}`}</code>
             </p>
           </div>
           <div>
-            <h3 className="mb-1 font-medium">Uitvoering opvragen</h3>
+            <h3 className="mb-1 font-medium">{tr("p.instellingen.api.uitvoering_opvragen")}</h3>
             <Code ex={ex.importRun} lang={lang} />
           </div>
         </div>
       </Card>
 
-      <Card title="Dashboard-API (cfa_)">
+      <Card title={tr("p.instellingen.api.dashboard_api_cfa")}>
         <div className="space-y-4 text-sm">
           <p className="text-slate-600 dark:text-slate-300">
-            Alleen lezen, voor een eigen dashboard (homepage, Grafana, een
-            script). De velden zijn plat, zodat de customapi-tegel van homepage
-            ze rechtstreeks toont. Antwoorden worden 15 seconden bewaard.
-          </p>
+            {tr("p.instellingen.api.alleen_lezen_voor_een_eigen")}</p>
           <Endpoints
             rows={[
               [
                 "GET",
                 "/api/dashboard/v1/",
-                "Overzicht: clusters per status, nodes online, open incidenten, updates en CrowdSec, met de clusters erbij.",
+                tr("p.instellingen.api.overzicht_clusters_per_status_nodes"),
               ],
               [
                 "GET",
                 "/api/dashboard/v1/clusters",
-                "Elk cluster: status, health score, nodes online, VIP-eigenaar, database, incidenten, updates.",
+                tr("p.instellingen.api.elk_cluster_status_health_score"),
               ],
-              ["GET", "/api/dashboard/v1/clusters/{slug}", "Eén cluster."],
+              ["GET", "/api/dashboard/v1/clusters/{slug}", tr("p.instellingen.api.een_cluster")],
               [
                 "GET",
                 "/api/dashboard/v1/nodes",
-                "Elke node met status en cluster.",
+                tr("p.instellingen.api.elke_node_met_status_en"),
               ],
               [
                 "GET",
                 "/api/dashboard/v1/soc",
-                "CrowdSec en beveiliging in cijfers.",
+                tr("p.instellingen.api.crowdsec_en_beveiliging_in_cijfers"),
               ],
               [
                 "GET",
                 "/api/dashboard/v1/zabbix",
-                "Open Zabbix-problemen per ernst.",
+                tr("p.instellingen.api.open_zabbix_problemen_per_ernst"),
               ],
               [
                 "GET",
                 "/api/dashboard/v1/opnsense",
-                "Stand van de OPNsense-firewalls.",
+                tr("p.instellingen.api.stand_van_de_opnsense_firewalls"),
               ],
-              ["GET", "/api/dashboard/v1/aiverslag", "Stand van aiverslag."],
+              ["GET", "/api/dashboard/v1/aiverslag", tr("p.instellingen.api.stand_van_aiverslag")],
               [
                 "GET",
                 "/api/dashboard/v2/apps",
-                "Versie 2 voor homepage: tegels per app, met /apps/{app} en /homepage/layout (ETag).",
+                tr("p.instellingen.api.versie_2_voor_homepage_tegels"),
               ],
               [
                 "GET",
                 "/api/v1/pentest/nodes",
-                "Pentest-inventaris; alleen met een token met scope pentest.",
+                tr("p.instellingen.api.pentest_inventaris_alleen_met_een"),
               ],
             ]}
           />
           <div>
-            <h3 className="mb-1 font-medium">Clusters lezen</h3>
+            <h3 className="mb-1 font-medium">{tr("p.instellingen.api.clusters_lezen")}</h3>
             <Code ex={ex.dashboard} lang={lang} />
           </div>
         </div>
       </Card>
 
       <div id="ai" className="scroll-mt-20">
-        <Card title="AI-API (cfa_ met ai-scopes)">
+        <Card title={tr("p.instellingen.api.ai_api_cfa_met_ai")}>
           <div className="space-y-4 text-sm">
             <p className="text-slate-600 dark:text-slate-300">
-              Voor een AI-programma, zoals een eigen agent met Ollama (plugin
-              AI). Een token met <code>ai.read</code> leest alles wat een viewer
-              ziet, zonder geheimen; <code>ai.logs</code> geeft er de logs bij;
-              met <code>ai.propose</code> stelt het acties voor. Een voorstel
-              doet niets tot een beheerder het bevestigt in{" "}
+              {tr("p.instellingen.api.voor_een_ai_programma_zoals")}{" "}<code>ai.read</code> {" "}{tr("p.instellingen.api.leest_alles_wat_een_viewer")}{" "}<code>ai.logs</code> {" "}{tr("p.instellingen.api.geeft_er_de_logs_bij")}{" "}<code>ai.propose</code> {" "}{tr("p.instellingen.api.stelt_het_acties_voor_een")}{" "}
               <Link href="/ai/acties" className={linkClass}>
-                AI-assistent → Voorstellen
-              </Link>
-              , met dezelfde controles als de gewone knop. Elke aanroep komt in
-              het{" "}
+                {tr("p.instellingen.api.ai_assistent_voorstellen")}</Link>
+              {tr("p.instellingen.api.met_dezelfde_controles_als_de")}{" "}
               <Link href="/ai/auditlog" className={linkClass}>
-                auditlog van de AI
-              </Link>
-              . Een AI-token geldt voor alle clusters; maak het bij Instellingen
-              → API-tokens (Waarvoor: AI-API). Staat de plugin uit, dan
-              antwoordt alles 404.
-            </p>
+                {tr("p.instellingen.api.auditlog_van_de_ai")}</Link>
+              {tr("p.instellingen.api.een_ai_token_geldt_voor")}</p>
             <Endpoints
               rows={[
-                ["GET", "/api/ai/v1/", "Wat dit token mag, de scopes, de endpoints en de regels."],
+                ["GET", "/api/ai/v1/", tr("p.instellingen.api.wat_dit_token_mag_de")],
                 [
                   "GET",
                   "/api/ai/v1/tools?format=openai",
-                  "Het tool-schema: elke leestool en elke actie met een JSON-schema van de invoer. Formaten: openai, ollama, anthropic, clusterforge.",
+                  tr("p.instellingen.api.het_tool_schema_elke_leestool"),
                 ],
                 [
                   "POST",
                   "/api/ai/v1/tools/{naam}",
-                  "Een tool uitvoeren: een leestool antwoordt meteen; een actie wordt een voorstel (202).",
+                  tr("p.instellingen.api.een_tool_uitvoeren_een_leestool"),
                 ],
                 [
                   "GET",
                   "/api/ai/v1/state?format=text",
-                  "De hele toestand (clusters, agents, alarmen, versies, met ai.logs ook logs) als tekst of JSON, ingekort tot max tekens.",
+                  tr("p.instellingen.api.de_hele_toestand_clusters_agents"),
                 ],
                 [
                   "GET",
                   "/api/ai/v1/read/{pad}",
-                  "Elke GET van /api/v1 als viewer, zonder geheimen (bv. /api/ai/v1/read/clusters). Aanmelden, gebruikers, tokens en consoles niet.",
+                  tr("p.instellingen.api.elke_get_van_api_v1"),
                 ],
-                ["GET", "/api/ai/v1/actions", "De voorstellen van dit token en hun uitkomst; DELETE …/actions/{id} trekt een wachtend voorstel in."],
-                ["GET", "/api/ai/v1/audit", "Het auditlog van dit token."],
+                ["GET", "/api/ai/v1/actions", tr("p.instellingen.api.de_voorstellen_van_dit_token")],
+                ["GET", "/api/ai/v1/audit", tr("p.instellingen.api.het_auditlog_van_dit_token")],
               ]}
             />
             <div>
-              <h3 className="mb-1 font-medium">Tools ophalen en uitvoeren</h3>
+              <h3 className="mb-1 font-medium">{tr("p.instellingen.api.tools_ophalen_en_uitvoeren")}</h3>
               <Code ex={ex.aiApi} lang={lang} />
             </div>
           </div>
         </Card>
       </div>
 
-      <Card title="Gezondheid">
+      <Card title={tr("common.gezondheid")}>
         <div className="space-y-4 text-sm">
           <p className="text-slate-600 dark:text-slate-300">
-            Zonder aanmelden, voor een healthcheck van Docker, HAProxy of je
-            monitoring. Het antwoord zegt per onderdeel ok, unreachable of off
-            (niet ingesteld). Alleen een onbereikbare database geeft HTTP 503;
-            zonder VictoriaMetrics of NATS werkt de webinterface nog, dus dan
-            blijft het 200 met status degraded.
-          </p>
+            {tr("p.instellingen.api.zonder_aanmelden_voor_een_healthcheck")}</p>
           <Endpoints
             rows={[
               [
                 "GET",
                 "/api/v1/health",
-                "status (ok of degraded), version, database, metrics (VictoriaMetrics) en nats (de agents).",
+                tr("p.instellingen.api.status_ok_of_degraded_version"),
               ],
             ]}
           />
         </div>
       </Card>
 
-      <Card title="Echtheid van het logboek">
+      <Card title={tr("p.instellingen.api.echtheid_van_het_logboek")}>
         <div className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
           <p>
-            Elke regel van het logboek krijgt na een halve minuut een zegel: een
-            sha256 van de regel, gekoppeld aan het zegel ervoor. Wie een regel
-            achteraf wijzigt of verwijdert, ook rechtstreeks in de database,
-            breekt die keten. De server kijkt de keten elke dag na; Logboek →
-            Echtheid kijkt meteen na en toont de kop van de keten.
-          </p>
+            {tr("p.instellingen.api.elke_regel_van_het_logboek")}</p>
           <p>
-            De kop staat elke week in de weekmelding en in het weekrapport.
-            Bewaar die: wie later alle zegels herrekent, krijgt een andere kop.
-            Een scraper leest de stand als{" "}
+            {tr("p.instellingen.api.de_kop_staat_elke_week")}{" "}
             <code className="font-mono text-xs">
               clusterforge_audit_chain_ok
             </code>
@@ -690,58 +610,46 @@ export default function ApiGuidePage() {
               [
                 "GET",
                 "/api/v1/audit/integrity",
-                "De laatste controle (beheerder, met sessie).",
+                tr("p.instellingen.api.de_laatste_controle_beheerder_met"),
               ],
               [
                 "POST",
                 "/api/v1/audit/integrity",
-                "Zegelt wat klaar is en kijkt nu na.",
+                tr("p.instellingen.api.zegelt_wat_klaar_is_en"),
               ],
             ]}
           />
         </div>
       </Card>
 
-      <Card title="Meldingen en ruis">
+      <Card title={tr("p.instellingen.api.meldingen_en_ruis")}>
         <div className="space-y-4 text-sm">
           <p className="text-slate-600 dark:text-slate-300">
-            Met een sessie, zoals de webinterface ze gebruikt. Dempen kan alleen
-            een beheerder; kritieke meldingen komen altijd door. Hoe bundelen,
-            dempen en stille uren samenwerken, staat in docs/meldingen.md in de
-            repo.
-          </p>
+            {tr("p.instellingen.api.met_een_sessie_zoals_de")}</p>
           <Endpoints
             rows={[
               [
                 "GET",
                 "/api/v1/notify/noise?days=1|7|30",
-                "Wat de meldingen deden: uitkomsten, de luidste soorten met hun luidste titels, en wat gedempt is (tot en sinds wanneer).",
+                tr("p.instellingen.api.wat_de_meldingen_deden_uitkomsten"),
               ],
               [
                 "POST",
                 "/api/v1/notify/mute",
-                'Dempen of weer aanzetten: {"event", "mute", "hours"} met event een soort (job.failed), soort|titel of cluster:<id>; hours 0 (voor altijd), 24 of 168.',
+                tr("p.instellingen.api.dempen_of_weer_aanzetten_event"),
               ],
             ]}
           />
         </div>
       </Card>
 
-      <Card title="Data (Power BI, Excel)">
+      <Card title={tr("p.instellingen.api.data_power_bi_excel")}>
         <div className="space-y-4 text-sm">
           <p className="text-slate-600 dark:text-slate-300">
-            Waar /metrics de stand van nu geeft, geeft /data de geschiedenis als
-            tabellen: één rij per cluster, dag, incident, taak of stroom door de
-            firewall. Met hetzelfde token als voor Prometheus (scope{" "}
-            <code className="font-mono text-xs">metrics</code>, alle clusters).
-            Standaard de laatste 30 dagen; kies zelf met{" "}
-            <code className="font-mono text-xs">from</code> en{" "}
-            <code className="font-mono text-xs">to</code> (2026-11-01 of een RFC
-            3339-tijd), hoogstens 400 dagen en 50.000 rijen per aanvraag. Tijden
-            staan in UTC. Grafana leest dezelfde tabellen met de Infinity-plugin
-            (docs/grafana.md in de repo, met een klaar dashboard in
-            docs/grafana-dashboard.json); of een rapport nog ververst, zie je in
-            /metrics aan{" "}
+            {tr("p.instellingen.api.waar_metrics_de_stand_van")}{" "}
+            <code className="font-mono text-xs">metrics</code>{tr("p.instellingen.api.alle_clusters_standaard_de_laatste")}{" "}
+            <code className="font-mono text-xs">from</code> {" "}{tr("common.en_2")}{" "}
+            <code className="font-mono text-xs">to</code> {" "}{tr("p.instellingen.api.n2026_11_01_of_een")}{" "}
             <code className="font-mono text-xs">
               clusterforge_data_last_read_timestamp_seconds
             </code>
@@ -749,11 +657,11 @@ export default function ApiGuidePage() {
           </p>
           <Endpoints
             rows={[
-              ["GET", "/api/v1/data", "De tabellen met hun kolommen."],
+              ["GET", "/api/v1/data", tr("p.instellingen.api.de_tabellen_met_hun_kolommen")],
               [
                 "GET",
                 "/api/v1/data/{tabel}",
-                "Eén tabel als JSON (een lijst rijen); ?format=csv voor CSV met komma's, ?columns=a,b voor alleen die kolommen.",
+                tr("p.instellingen.api.een_tabel_als_json_een"),
               ],
             ]}
           />
@@ -765,11 +673,9 @@ export default function ApiGuidePage() {
             ))}
           </ul>
           <div>
-            <h3 className="mb-1 font-medium">In Power BI</h3>
+            <h3 className="mb-1 font-medium">{tr("p.instellingen.api.in_power_bi")}</h3>
             <p className="mb-2 text-slate-600 dark:text-slate-300">
-              Gegevens ophalen → Lege query → Geavanceerde editor, en plak dit
-              (vervang het token). Herhaal per tabel.
-            </p>
+              {tr("p.instellingen.api.gegevens_ophalen_lege_query_geavanceerde")}</p>
             <Code
               ex={{
                 curl: powerQuery(origin),
@@ -783,21 +689,16 @@ export default function ApiGuidePage() {
         </div>
       </Card>
 
-      <Card title="Metrics (Prometheus)">
+      <Card title={tr("p.instellingen.api.metrics_prometheus")}>
         <div className="space-y-4 text-sm">
           <p className="text-slate-600 dark:text-slate-300">
-            De stand van ClusterForge in het tekstformaat van Prometheus, voor
-            VictoriaMetrics, Prometheus of Zabbix. Alleen met een API-token met
-            scope <code className="font-mono text-xs">metrics</code> dat voor
-            alle clusters geldt; een ander token krijgt 403. Bij het maken van
-            zo&apos;n token toont ClusterForge een scrape-job om te kopiëren.
-          </p>
+            {tr("p.instellingen.api.de_stand_van_clusterforge_in")}{" "}<code className="font-mono text-xs">metrics</code> {" "}{tr("p.instellingen.api.dat_voor_alle_clusters_geldt")}</p>
           <Endpoints
             rows={[
               [
                 "GET",
                 "/api/v1/metrics",
-                "Alle metrics hieronder, als text/plain; version=0.0.4.",
+                tr("p.instellingen.api.alle_metrics_hieronder_als_text"),
               ],
             ]}
           />
@@ -806,7 +707,7 @@ export default function ApiGuidePage() {
               <code className="font-mono text-xs">
                 clusterforge_cluster_down{"{cluster}"}
               </code>{" "}
-              0 of 1, en{" "}
+              {tr("p.instellingen.api.n0_of_1_en")}{" "}
               <code className="font-mono text-xs">
                 clusterforge_cluster_status{"{cluster,env,status}"}
               </code>
@@ -816,59 +717,49 @@ export default function ApiGuidePage() {
               <code className="font-mono text-xs">
                 clusterforge_audit_chain_ok
               </code>{" "}
-              en{" "}
+              {tr("common.en_2")}{" "}
               <code className="font-mono text-xs">
                 clusterforge_audit_unsealed
               </code>
-              : de hashketen over het logboek (1 = klopt) en hoeveel regels al
-              vijf minuten op een zegel wachten. Daarnaast{" "}
+              {tr("p.instellingen.api.de_hashketen_over_het_logboek")}{" "}
               <code className="font-mono text-xs">
                 clusterforge_audit_chain_problems
               </code>{" "}
-              en{" "}
+              {tr("common.en_2")}{" "}
               <code className="font-mono text-xs">
                 clusterforge_audit_chain_checked_timestamp_seconds
               </code>{" "}
-              van de laatste controle.
-            </li>
+              {tr("p.instellingen.api.van_de_laatste_controle")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_node_up{"{node,cluster,lifecycle,status}"}
               </code>
-              : 1 als de node werkt, 0 als hij plat ligt (nodes zonder agent
-              ontbreken).
-            </li>
+              {tr("p.instellingen.api.n1_als_de_node_werkt")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_nodes{"{status,lifecycle}"}
               </code>{" "}
-              en{" "}
+              {tr("common.en_2")}{" "}
               <code className="font-mono text-xs">
                 clusterforge_clusters{"{status}"}
               </code>
-              : aantallen.
-            </li>
+              {tr("p.instellingen.api.aantallen")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_http_request_duration_seconds
                 {"{route,method,code}"}
               </code>
-              : histogram van de API-aanvragen per route, sinds de start van de
-              server.
-            </li>
+              {tr("p.instellingen.api.histogram_van_de_api_aanvragen")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_api_token_rate_limited_total{"{token,kind}"}
               </code>
-              : hoe vaak een API-token (kind api) of importsleutel (kind import)
-              geremd werd sinds de start van de server.
-            </li>
+              {tr("p.instellingen.api.hoe_vaak_een_api_token")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_api_token_requests_total{"{token}"}
               </code>
-              : aanvragen per API-token sinds de start van de server.
-            </li>
+              {tr("p.instellingen.api.aanvragen_per_api_token_sinds")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_notify_channel_ok{"{channel,kind}"}
@@ -877,443 +768,325 @@ export default function ApiGuidePage() {
               <code className="font-mono text-xs">
                 clusterforge_notify_channel_failures{"{channel,kind}"}
               </code>{" "}
-              en{" "}
+              {tr("common.en_2")}{" "}
               <code className="font-mono text-xs">
                 clusterforge_notify_channel_last_timestamp_seconds
               </code>
-              : per meldingskanaal of de laatste aflevering lukte, hoeveel keer
-              na elkaar het mislukte en wanneer.
-            </li>
+              {tr("p.instellingen.api.per_meldingskanaal_of_de_laatste")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_incidents_open{"{severity}"}
               </code>
-              : open incidenten per ernst (low, high, critical), zonder
-              failovertests.
-            </li>
+              {tr("p.instellingen.api.open_incidenten_per_ernst_low")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_jobs{"{status}"}
               </code>{" "}
-              en{" "}
+              {tr("common.en_2")}{" "}
               <code className="font-mono text-xs">
                 clusterforge_jobs_finished_24h{"{status}"}
               </code>
-              : taken die wachten of lopen, en wat de voorbije 24 uur mislukte
-              of lukte.
-            </li>
+              {tr("p.instellingen.api.taken_die_wachten_of_lopen")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_api_token_expiry_seconds{"{token,kind}"}
               </code>
-              : seconden tot een API-token of importsleutel verloopt (negatief
-              als verlopen); zonder vervaldatum staat hij er niet in.
-            </li>
+              {tr("p.instellingen.api.seconden_tot_een_api_token")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_logins_24h{"{outcome}"}
               </code>
-              : logins van de voorbije 24 uur: success, failed en new_ip (vanaf
-              een nog onbekend adres).
-            </li>
+              {tr("p.instellingen.api.logins_van_de_voorbije_24")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_capacity_used_ratio{"{kind,name,location}"}
               </code>
-              : bezetting per schijf, datastore of host (0-1).
-            </li>
+              {tr("p.instellingen.api.bezetting_per_schijf_datastore_of")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_capacity_days_left{"{kind,name,location}"}
               </code>
-              : dagen tot vol volgens de trend van Onderhoud → Capaciteit;
-              ontbreekt zonder groei.
-            </li>
+              {tr("p.instellingen.api.dagen_tot_vol_volgens_de")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_disk_smart_ok{"{node,device,model}"}
               </code>
-              : 1 als SMART in orde is, 0 bij een fout.
-            </li>
+              {tr("p.instellingen.api.n1_als_smart_in_orde")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_disk_wear_used_ratio{"{node,device,model}"}
               </code>
-              : verbruikte levensduur van een SSD (0-1).
-            </li>
+              {tr("p.instellingen.api.verbruikte_levensduur_van_een_ssd")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_disk_wear_days_left{"{node,device,model}"}
               </code>
-              : dagen tot de SSD op is volgens de trend.
-            </li>
+              {tr("p.instellingen.api.dagen_tot_de_ssd_op")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_agents{"{state}"}
               </code>
-              : agents per toestand (current, outdated, failed, manual, newer,
-              unknown).
-            </li>
+              {tr("p.instellingen.api.agents_per_toestand_current_outdated")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_agent_outdated{"{node,cluster,version,state,auto}"}
               </code>
-              : 1 per agent die bijgewerkt moet worden.
-            </li>
+              {tr("p.instellingen.api.n1_per_agent_die_bijgewerkt")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_backup_guests{"{freshness}"}
               </code>
-              : bewaakte gasten per stand van hun back-up (ok, stale, missing,
-              unknown).
-            </li>
+              {tr("p.instellingen.api.bewaakte_gasten_per_stand_van")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_backup_last_timestamp_seconds
                 {"{connection,vmid,name,node,cluster}"}
               </code>
-              : tijdstip van de nieuwste back-up; daarnaast
-              clusterforge_backup_max_age_seconds met de toegelaten leeftijd.
-            </li>
+              {tr("p.instellingen.api.tijdstip_van_de_nieuwste_back")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_update_snapshots{"{node,cluster,host}"}
               </code>
-              : snapshots van vóór een update die nog bestaan;
-              clusterforge_update_snapshot_oldest_timestamp_seconds geeft de
-              oudste.
-            </li>
+              {tr("p.instellingen.api.snapshots_van_voor_een_update")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_security_findings_open{"{severity}"}
               </code>
-              : open beveiligingsbevindingen per ernst (kritiek, hoog, middel,
-              laag, info); aanvaarde tellen niet.
-            </li>
+              {tr("p.instellingen.api.open_beveiligingsbevindingen_per_ernst_k")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_updates_pending{"{node,cluster,kind}"}
               </code>
-              : openstaande pakketupdates per node; kind=security alleen de
-              beveiligingsupdates.
-            </li>
+              {tr("p.instellingen.api.openstaande_pakketupdates_per_node_kind")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_node_reboot_required{"{node,cluster}"}
               </code>
-              : 1 als de node na een update herstart moet worden.
-            </li>
+              {tr("p.instellingen.api.n1_als_de_node_na")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_haproxy_server_problem
                 {"{node,backend,server,status,check}"}
               </code>
-              : 1 per HAProxy-server die niet UP is; daarnaast
-              clusterforge_haproxy_backend_down per backend zonder enige server
-              UP en clusterforge_haproxy_nodes.
-            </li>
+              {tr("p.instellingen.api.n1_per_haproxy_server_die")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_agent_last_seen_timestamp_seconds{"{node,cluster}"}
               </code>
-              : wanneer de agent zich laatst meldde; time() min deze waarde is
-              hoe lang hij stil is.
-            </li>
+              {tr("p.instellingen.api.wanneer_de_agent_zich_laatst")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_database_health{"{database,engine,health}"}
               </code>
-              : 1 voor de toestand van elke database zoals Databases ze toont
-              (ok, warning, down, unknown); daarnaast
-              clusterforge_database_server_ok en
-              clusterforge_database_server_connections per server.
-            </li>
+              {tr("p.instellingen.api.n1_voor_de_toestand_van")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_vip_owner_changes_24h{"{address,cluster}"}
               </code>
-              : keren dat een VIP de voorbije 24 uur van eigenaar wisselde; een
-              VIP zonder wissel staat er niet in.
-            </li>
+              {tr("p.instellingen.api.keren_dat_een_vip_de")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_syslog_forward_ok
               </code>
-              : 1 als het doorsturen naar syslog lukt; alleen als het aanstaat
-              (clusterforge_syslog_forward_enabled), met _behind, _sent_total en
-              _failing_since_timestamp_seconds.
-            </li>
+              {tr("p.instellingen.api.n1_als_het_doorsturen_naar")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_login_blocks{"{by}"}
               </code>
-              : lopende blokkades van inloggen per gebruikersnaam (user) of IP
-              (ip); clusterforge_login_blocked_24h telt de nieuwe van de
-              voorbije 24 uur.
-            </li>
+              {tr("p.instellingen.api.lopende_blokkades_van_inloggen_per")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_backup_verify_ok{"{cluster,result}"}
               </code>
-              : 1 als de laatste back-upcontrole van het cluster slaagde;
-              clusterforge_backup_verify_last_timestamp_seconds zegt wanneer ze
-              afliep.
-            </li>
+              {tr("p.instellingen.api.n1_als_de_laatste_back")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_zabbix_problems{"{severity}"}
               </code>
-              : open Zabbix-problemen per ernst zoals Monitoring ze toont;
-              daarnaast clusterforge_zabbix_level, _problems_unacked, _hosts
-              {"{state}"} en _updated_timestamp_seconds.
-            </li>
+              {tr("p.instellingen.api.open_zabbix_problemen_per_ernst_2")}{"{state}"} {" "}{tr("p.instellingen.api.en_updated_timestamp_seconds")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_drift_findings{"{node,cluster}"}
               </code>
-              : afwijkingen van de gewenste staat per node (0 = in orde);
-              clusterforge_drift_check_failed als de controle niet lukt, en
-              _since_timestamp_seconds.
-            </li>
+              {tr("p.instellingen.api.afwijkingen_van_de_gewenste_staat")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_failover_test_ok{"{cluster,result}"}
               </code>
-              : 1 als de laatste failovertest van het cluster slaagde;
-              _last_timestamp_seconds en _unrestored (tests die het cluster niet
-              terugzetten).
-            </li>
+              {tr("p.instellingen.api.n1_als_de_laatste_failovertest")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_publish_read_ok{"{system}"}
               </code>
-              : 1 als ClusterForge NPM of Authentik de laatste keer kon lezen;
-              clusterforge_publish_read_timestamp_seconds zegt wanneer.
-            </li>
+              {tr("p.instellingen.api.n1_als_clusterforge_npm_of")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_publish_hosts{"{state}"}
               </code>
-              : proxy hosts per toestand (ok, warn, crit);
-              clusterforge_publish_host_problem{"{domain,level}"} is 1 per host
-              met een probleem.
-            </li>
+              {tr("p.instellingen.api.proxy_hosts_per_toestand_ok")}{"{domain,level}"} {" "}{tr("p.instellingen.api.is_1_per_host_met")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_crowdsec_nodes{"{state}"}
               </code>
-              : nodes met CrowdSec door ClusterForge beheerd (managed) en waarop
-              het draait (running); daarnaast clusterforge_crowdsec_bouncers
-              {"{state}"} (up, down), _active_bans, _alerts_24h en
-              _node_warnings{"{node}"}.
+              {tr("p.instellingen.api.nodes_met_crowdsec_door_clusterforge")}{"{state}"} {" "}{tr("p.instellingen.api.up_down_active_bans_alerts")}{"{node}"}.
             </li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_kube_api_ok{"{cluster,env}"}
               </code>
-              : 1 als de Kubernetes-API bij de laatste samenvatting antwoordde.
-            </li>
+              {tr("p.instellingen.api.n1_als_de_kubernetes_api")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_kube_nodes, clusterforge_kube_nodes_not_ready
               </code>
-              : nodes in het cluster en hoeveel daarvan niet Ready zijn.
-            </li>
+              {tr("p.instellingen.api.nodes_in_het_cluster_en")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_kube_pods{"{state}"}
               </code>
-              : pods die draaien (running), wachten (pending) of aandacht vragen
-              (problem: blijven herstarten, image niet te halen).
-            </li>
+              {tr("p.instellingen.api.pods_die_draaien_running_wachten")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_kube_workloads_not_ready
               </code>
-              : workloads die niet doen wat ze moeten.
-            </li>
+              {tr("p.instellingen.api.workloads_die_niet_doen_wat")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_kube_synced_timestamp_seconds
               </code>
-              : wanneer het cluster laatst samengevat werd.
-            </li>
+              {tr("p.instellingen.api.wanneer_het_cluster_laatst_samengevat")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_opnsense_problems{"{firewall,level}"}
               </code>
-              : problemen die ClusterForge op het firewallcluster ziet, per
-              niveau (crit of warn).
-            </li>
+              {tr("p.instellingen.api.problemen_die_clusterforge_op_het")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_opnsense_carp_master_ok{"{firewall}"}
               </code>
-              : 1 als precies één node MASTER is voor elke CARP-VIP; alleen voor
-              HA-paren.
-            </li>
+              {tr("p.instellingen.api.n1_als_precies_een_node")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_opnsense_node_master{"{firewall,node}"}
               </code>
-              : 1 als deze firewall MASTER is voor al zijn CARP-VIP&apos;s.
-            </li>
+              {tr("p.instellingen.api.n1_als_deze_firewall_master")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_opnsense_carp_demotion,
                 clusterforge_opnsense_carp_maintenance
               </code>
-              : CARP-demotion (hoger dan 0: de node zet zichzelf terug) en
-              onderhoudsmodus per node.
-            </li>
+              {tr("p.instellingen.api.carp_demotion_hoger_dan_0")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_opnsense_node_online
               </code>
-              : 1 als de agent op de firewall recent iets liet horen.
-            </li>
+              {tr("p.instellingen.api.n1_als_de_agent_op")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_opnsense_flows_recent{"{firewall,action}"}
               </code>
-              : pakketten door de firewall in het vorige en het lopende uur, per
-              actie (pass, block, reject). De stromen zelf, per uur en met
-              namen, geeft /api/v1/data/flows_hourly.
-            </li>
+              {tr("p.instellingen.api.pakketten_door_de_firewall_in")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_notify_outcomes_24h{"{outcome}"}
               </code>
-              : meldingen van de laatste 24 uur per uitkomst: sent (los weg),
-              bundled (in een bundelbericht), repeat (dezelfde binnen het uur),
-              muted (gedempt), limited (boven 30 per uur) of quiet (stille
-              uren). Alleen met een meldingskanaal.
-            </li>
+              {tr("p.instellingen.api.meldingen_van_de_laatste_24")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_notify_muted{"{event}"}
               </code>
-              : 1 per soort melding die nu gedempt is (Instellingen → Meldingen
-              → Ruis). Kritieke meldingen komen toch.
-            </li>
+              {tr("p.instellingen.api.n1_per_soort_melding_die")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_notify_muted_until_timestamp_seconds{"{event}"}
               </code>
-              : tot wanneer een soort tijdelijk gedempt is (Unix-tijd);
-              ontbreekt als ze voor altijd gedempt is.
-            </li>
+              {tr("p.instellingen.api.tot_wanneer_een_soort_tijdelijk")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_data_reads_total{"{table}"}
               </code>
-              : Hoe vaak /api/v1/data deze tabel las sinds de start van de
-              server. Ververst Power BI of Grafana nog?
-            </li>
+              {tr("p.instellingen.api.hoe_vaak_api_v1_data")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_data_last_read_timestamp_seconds{"{table}"}
               </code>
-              : Wanneer de tabel het laatst gelezen werd (Unix-tijd); alarm
-              ClusterForgeDataNietGelezen na twee dagen stilte.
-            </li>
+              {tr("p.instellingen.api.wanneer_de_tabel_het_laatst")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_data_truncated_total{"{table}"}
               </code>
-              : Antwoorden van /api/v1/data die op 50.000 rijen afgekapt werden:
-              het rapport mist rijen. Vraag een kortere periode.
-            </li>
+              {tr("p.instellingen.api.antwoorden_van_api_v1_data")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_data_read_seconds_total{"{table}"}
               </code>
-              : Seconden die het ophalen van een tabel samen duurde; gedeeld
-              door clusterforge_data_reads_total is het gemiddelde.
-            </li>
+              {tr("p.instellingen.api.seconden_die_het_ophalen_van")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_data_last_read_seconds{"{table}"}
               </code>
-              : Hoe lang de laatste lezing van een tabel duurde; alarm
-              ClusterForgeDataTraag boven 30 seconden.
-            </li>
+              {tr("p.instellingen.api.hoe_lang_de_laatste_lezing")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_notify_muted_count{"{kind}"}
               </code>
-              : Hoeveel er nu gedempt is per soort demping: event (een soort),
-              title (één titel) en cluster. Ook 0.
-            </li>
+              {tr("p.instellingen.api.hoeveel_er_nu_gedempt_is")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_notify_deliveries_24h{"{channel,kind,result}"}
               </code>
-              : afleveringen naar een meldingskanaal de laatste 24 uur (zonder
-              tests), result ok of failed. Toont een kanaal dat af en toe
-              hapert.
-            </li>
+              {tr("p.instellingen.api.afleveringen_naar_een_meldingskanaal_de")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_apply_snapshot_failed_24h{"{cluster,environment}"}
               </code>
-              : snapshots vóór Toepassen die de voorbije 24 uur mislukten, per cluster met de snapshot aan (Toepassen gaat dan door zonder)
-            </li>
+              {tr("p.instellingen.api.snapshots_voor_toepassen_die_de")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_accounts{"{kind}"}
               </code>
-              : actieve accounts: total, without_2fa, admin_without_2fa (beheerders zonder 2FA; alarm ClusterForgeBeheerderZonder2FA), authentik_linked (aan Authentik gekoppeld), break_glass (lokale noodaccounts), break_glass_untested (break-glass 90 dagen niet gebruikt) en stale (90 dagen geen login, zonder break-glass).
-            </li>
+              {tr("p.instellingen.api.actieve_accounts_total_without_2fa")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_rollouts_7d{"{cluster,environment,status}"}
               </code>
-              : Toepassen de voorbije 7 dagen per cluster, status succeeded of failed (elk cluster, ook met 0). Alarm ClusterForgeToepassenMislukt boven 2 mislukte.
-            </li>
+              {tr("p.instellingen.api.toepassen_de_voorbije_7_dagen")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_oidc{"{kind}"}
               </code>
-              : inloggen via Authentik: enabled (1 als het aan staat) en reachable (1 als Authentik antwoordt). Alarmen ClusterForgeAuthentikOnbereikbaar, ClusterForgeGeenBreakGlass en ClusterForgeBreakGlassNietGetest.
-            </li>
+              {tr("p.instellingen.api.inloggen_via_authentik_enabled_1")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_rollout_last_duration_seconds{"{cluster,environment}"}
               </code>
-              : duur van de laatste geslaagde Toepassen per cluster, in seconden (backlog 352). Alarm ClusterForgeToepassenTraag.
-            </li>
+              {tr("p.instellingen.api.duur_van_de_laatste_geslaagde")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_db_stuck{"{node,cluster,environment,mode}"}
               </code>
-              : 1 als een MariaDB-node nu vastzit volgens het zelfherstel; mode is de stand (auto, notify, off). Alarm ClusterForgeMariaDBVast (backlog 356)
-            </li>
+              {tr("p.instellingen.api.n1_als_een_mariadb_node")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_db_stuck_seconds{"{node,cluster,environment}"}
               </code>
-              : hoe lang een MariaDB-node al vastzit, in seconden
-            </li>
+              {tr("p.instellingen.api.hoe_lang_een_mariadb_node")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_db_stuck_actions_24h{"{cluster,action}"}
               </code>
-              : ingrepen van het zelfherstel in 24 uur: detected, killed, restarted, alarm. Alarm ClusterForgeMariaDBGeeftOp
-            </li>
+              {tr("p.instellingen.api.ingrepen_van_het_zelfherstel_in")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
-              : 1 met eigenaar, 0 zonder.
-            </li>
+              {tr("p.instellingen.api.n1_met_eigenaar_0_zonder")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_certificate_expiry_seconds
                 {"{name,where,source,letsencrypt}"}
               </code>
-              : seconden tot het certificaat verloopt.
-            </li>
+              {tr("p.instellingen.api.seconden_tot_het_certificaat_verloopt")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_database_up
@@ -1336,34 +1109,32 @@ export default function ApiGuidePage() {
               <code className="font-mono text-xs">
                 clusterforge_build_info{"{version}"}
               </code>{" "}
-              en{" "}
+              {tr("common.en_2")}{" "}
               <code className="font-mono text-xs">
                 clusterforge_process_start_time_seconds
               </code>
-              : de gezondheid van de server zelf.
-            </li>
+              {tr("p.instellingen.api.de_gezondheid_van_de_server")}</li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_attention_items{"{tone}"}
               </code>{" "}
-              en per regel{" "}
+              {tr("p.instellingen.api.en_per_regel")}{" "}
               <code className="font-mono text-xs">
                 clusterforge_attention_item{"{id,tone}"}
               </code>
-              : wat in Wat moet ik doen staat.
-            </li>
+              {tr("p.instellingen.api.wat_in_wat_moet_ik")}</li>
           </ul>
           <div>
             <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-medium">Voorbeelden van alarmen</h3>
+              <h3 className="font-medium">{tr("p.instellingen.api.voorbeelden_van_alarmen")}</h3>
               <div className="flex flex-wrap gap-2 print:hidden">
                 <Select
                   className="w-auto py-1 text-xs"
                   value={alertGroup}
                   onChange={(e) => setAlertGroup(e.target.value)}
-                  aria-label="Groep van alarmen"
+                  aria-label={tr("p.instellingen.api.groep_van_alarmen")}
                 >
-                  <option value="">Alle {promAlerts.length} alarmen</option>
+                  <option value="">{tr("p.instellingen.api.alle_alarmen", { count: promAlerts.length })}</option>
                   {promAlertGroups().map((g) => (
                     <option key={g} value={g}>
                       {g} (
@@ -1377,22 +1148,17 @@ export default function ApiGuidePage() {
                   className="px-2 py-1 text-xs"
                   onClick={() => void copyText(promAlertsYAML(shownAlerts))}
                 >
-                  Kopiëren
-                </Button>
+                  {tr("common.kopieren")}</Button>
                 <Button
                   variant="secondary"
                   className="px-2 py-1 text-xs"
                   onClick={() => downloadPromAlerts(shownAlerts)}
                 >
-                  Downloaden als clusterforge-alerts.yml
-                </Button>
+                  {tr("p.instellingen.api.downloaden_als_clusterforge_alerts_yml")}</Button>
               </div>
             </div>
             <p className="mb-2 text-xs text-slate-500">
-              Een regelbestand voor Prometheus: zet het naast prometheus.yml en
-              voeg het toe onder <code className="font-mono">rule_files</code>.
-              Pas de drempels gerust aan.
-            </p>
+              {tr("p.instellingen.api.een_regelbestand_voor_prometheus_zet")}{" "}<code className="font-mono">rule_files</code>{tr("p.instellingen.api.pas_de_drempels_gerust_aan")}</p>
             <pre className="max-h-96 overflow-auto rounded-md bg-slate-900 p-3 font-mono text-xs text-slate-100">
               {promAlertsYAML(shownAlerts)}
             </pre>

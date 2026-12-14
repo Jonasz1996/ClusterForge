@@ -5,6 +5,7 @@ import { Markdown } from "@/components/Markdown";
 import { Alert, Button, Textarea } from "@/components/ui";
 import { useMe } from "@/lib/auth";
 import { useAIVGet, useAIVNow, type AIVInstance } from "@/lib/aiverslag";
+import { tr } from "@/lib/tr";
 
 // Fase 38 M2: een vraag stellen aan de AI-analist van AI-verslag. Die
 // zoekt zelf in zijn gegevens (stappen) en geeft een antwoord; ClusterForge
@@ -19,9 +20,9 @@ type ChatPoll = {
 };
 
 const examples = [
-  "Waarom staat het dreigingsniveau zo?",
-  "Welke toestellen deden vannacht iets ongewoons?",
-  "Wat blokkeerde de firewall het meest de laatste 24 uur?",
+  tr("c.aiverslag.ask.waarom_staat_het_dreigingsniveau_zo"),
+  tr("c.aiverslag.ask.welke_toestellen_deden_vannacht_iets"),
+  tr("c.aiverslag.ask.wat_blokkeerde_de_firewall_het"),
 ];
 
 function stepText(s: unknown) {
@@ -95,7 +96,7 @@ export function AskView({ v }: { v: AIVInstance }) {
         {
           role: "a",
           text: "",
-          error: e instanceof Error ? e.message : "Mislukt",
+          error: e instanceof Error ? e.message : tr("common.mislukt_2"),
         },
       ]);
     }
@@ -104,8 +105,7 @@ export function AskView({ v }: { v: AIVInstance }) {
   if (!admin)
     return (
       <Alert kind="info">
-        Alleen een beheerder kan vragen stellen aan AI-verslag.
-      </Alert>
+        {tr("c.aiverslag.ask.alleen_een_beheerder_kan_vragen")}</Alert>
     );
   const busy = !!cid || start.isPending;
   return (
@@ -114,10 +114,7 @@ export function AskView({ v }: { v: AIVInstance }) {
         {msgs.length === 0 && (
           <div className="space-y-2 text-sm text-slate-600 dark:text-slate-400">
             <p>
-              Stel een vraag over je netwerk. De AI van AI-verslag zoekt het
-              antwoord in zijn eigen gegevens (firewall, DNS, CrowdSec,
-              toestellen).
-            </p>
+              {tr("c.aiverslag.ask.stel_een_vraag_over_je")}</p>
             <div className="flex flex-wrap gap-2">
               {examples.map((e) => (
                 <Button key={e} variant="secondary" onClick={() => ask(e)}>
@@ -152,7 +149,7 @@ export function AskView({ v }: { v: AIVInstance }) {
                 ) : m.text ? (
                   <Markdown text={m.text} />
                 ) : (
-                  <p className="text-slate-500">Bezig met zoeken …</p>
+                  <p className="text-slate-500">{tr("c.aiverslag.ask.bezig_met_zoeken")}</p>
                 )}
               </div>
             )}
@@ -172,7 +169,7 @@ export function AskView({ v }: { v: AIVInstance }) {
           onChange={(e) => setQ(e.target.value)}
           rows={2}
           maxLength={800}
-          placeholder="Bijvoorbeeld: wat deed 192.168.30.24 vannacht?"
+          placeholder={tr("c.aiverslag.ask.bijvoorbeeld_wat_deed_192_168")}
           className="flex-1"
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
@@ -182,7 +179,7 @@ export function AskView({ v }: { v: AIVInstance }) {
           }}
         />
         <Button type="submit" disabled={busy || !q.trim()}>
-          {busy ? "Bezig …" : "Vragen"}
+          {busy ? tr("c.aiverslag.ask.bezig") : tr("c.aiverslag.ask.vragen")}
         </Button>
       </form>
     </div>

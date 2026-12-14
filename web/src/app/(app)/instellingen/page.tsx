@@ -29,27 +29,28 @@ import { AccountsCard } from "@/components/settings/AccountsCard";
 import { PluginsCard } from "@/components/settings/PluginsCard";
 import { LanguageCard } from "@/components/settings/LanguageCard";
 import { usePluginOff } from "@/lib/plugins";
+import { tr } from "@/lib/tr";
 
 const sections: { id: string; label: string }[] = [
-  { id: "tweestap", label: "Tweestapsverificatie" },
-  { id: "prod-2fa", label: "Prodacties" },
-  { id: "authentik", label: "Inloggen via Authentik" },
-  { id: "accounts", label: "Accounts" },
-  { id: "login-blokkades", label: "Login-blokkades" },
-  { id: "wachtwoord", label: "Wachtwoord" },
-  { id: "sessies", label: "Sessies" },
-  { id: "taal", label: "Taal / Language" },
-  { id: "weergave", label: "Weergave" },
-  { id: "assistent", label: "Assistent" },
-  { id: "documentatie-github", label: "Documentatie naar GitHub" },
-  { id: "plugins", label: "Plugins" },
-  { id: "clusterforge-zelf", label: "ClusterForge zelf (bijwerken, cluster)" },
-  { id: "locatie", label: "Locatie van ClusterForge" },
-  { id: "agents-bijwerken", label: "Agents bijwerken" },
-  { id: "schijfbewaking", label: "Schijfbewaking" },
-  { id: "syslog", label: "Logboek naar syslog" },
-  { id: "dashboard-api", label: "Dashboard-API" },
-  { id: "publicatie", label: "Domeinen en publicatie" },
+  { id: "tweestap", label: tr("p.instellingen.tweestapsverificatie") },
+  { id: "prod-2fa", label: tr("p.instellingen.prodacties") },
+  { id: "authentik", label: tr("p.instellingen.inloggen_via_authentik") },
+  { id: "accounts", label: tr("p.instellingen.accounts") },
+  { id: "login-blokkades", label: tr("p.instellingen.login_blokkades") },
+  { id: "wachtwoord", label: tr("common.wachtwoord") },
+  { id: "sessies", label: tr("common.sessies") },
+  { id: "taal", label: tr("p.instellingen.taal_language") },
+  { id: "weergave", label: tr("p.instellingen.weergave") },
+  { id: "assistent", label: tr("common.assistent") },
+  { id: "documentatie-github", label: tr("p.instellingen.documentatie_naar_github") },
+  { id: "plugins", label: tr("p.instellingen.plugins") },
+  { id: "clusterforge-zelf", label: tr("p.instellingen.clusterforge_zelf_bijwerken_cluster") },
+  { id: "locatie", label: tr("p.instellingen.locatie_van_clusterforge") },
+  { id: "agents-bijwerken", label: tr("p.instellingen.agents_bijwerken") },
+  { id: "schijfbewaking", label: tr("p.instellingen.schijfbewaking") },
+  { id: "syslog", label: tr("p.instellingen.logboek_naar_syslog") },
+  { id: "dashboard-api", label: tr("p.instellingen.dashboard_api") },
+  { id: "publicatie", label: tr("p.instellingen.domeinen_en_publicatie") },
 ];
 
 export default function SettingsPage() {
@@ -57,8 +58,8 @@ export default function SettingsPage() {
   const pluginOff = usePluginOff();
   return (
     <div className="space-y-6">
-      <PageHeader title="Instellingen" description="Je eigen account bovenaan, daaronder de instellingen van ClusterForge zelf." />
-      <nav aria-label="Onderdelen" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+      <PageHeader title={tr("common.instellingen")} description={tr("p.instellingen.je_eigen_account_bovenaan_daaronder")} />
+      <nav aria-label={tr("p.instellingen.onderdelen")} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
         {sections.map((s) => (
           <a key={s.id} href={`#${s.id}`} onClick={(e) => openTileOf(e, s.id)} className="text-brand-700 hover:underline dark:text-sky-300">
             {s.label}
@@ -203,16 +204,16 @@ export default function SettingsPage() {
 function AppearanceCard() {
   const [theme, setTheme] = useTheme();
   const opts: { v: Theme; label: string }[] = [
-    { v: "system", label: "Zoals het systeem" },
-    { v: "light", label: "Licht" },
-    { v: "dark", label: "Donker" },
+    { v: "system", label: tr("p.instellingen.zoals_het_systeem") },
+    { v: "light", label: tr("p.instellingen.licht") },
+    { v: "dark", label: tr("p.instellingen.donker") },
   ];
   return (
-    <Card title="Weergave">
+    <Card title={tr("p.instellingen.weergave")}>
       <fieldset>
         <legend className="mb-2 text-sm text-slate-600 dark:text-slate-400">
-          Thema van de interface, voor deze browser. Ook te wisselen met de knop rechtsboven. Zoeken kan overal met{" "}
-          <kbd className="rounded border border-slate-300 px-1 text-xs dark:border-slate-700">Ctrl K</kbd> of{" "}
+          {tr("p.instellingen.thema_van_de_interface_voor")}{" "}
+          <kbd className="rounded border border-slate-300 px-1 text-xs dark:border-slate-700">Ctrl K</kbd> {" "}{tr("p.instellingen.of")}{" "}
           <kbd className="rounded border border-slate-300 px-1 text-xs dark:border-slate-700">/</kbd>.
         </legend>
         <div className="flex flex-wrap gap-2">
@@ -237,11 +238,11 @@ function AppearanceCard() {
 
 function errorText(err: unknown): string {
   if (err instanceof ApiError) {
-    if (err.code === "invalid_totp") return "Deze code klopt niet of is al gebruikt.";
-    if (err.code === "invalid_credentials") return "Het wachtwoord klopt niet.";
+    if (err.code === "invalid_totp") return tr("common.deze_code_klopt_niet_of");
+    if (err.code === "invalid_credentials") return tr("common.het_wachtwoord_klopt_niet");
     return err.message;
   }
-  return "Er ging iets mis.";
+  return tr("common.er_ging_iets_mis");
 }
 
 function TotpCard() {
@@ -277,7 +278,7 @@ function TotpCard() {
       unwrap(await api.POST("/auth/totp/enable", { body: { code } }));
       setSetup(null);
       setCode("");
-      setDone("Tweestapsverificatie staat aan. Vanaf nu vraagt de login ook een code.");
+      setDone(tr("p.instellingen.tweestapsverificatie_staat_aan_vanaf_nu"));
       await qc.invalidateQueries({ queryKey: meQueryKey });
     } catch (err) {
       setError(errorText(err));
@@ -294,7 +295,7 @@ function TotpCard() {
       unwrap(await api.POST("/auth/totp/disable", { body: { password, code } }));
       setPassword("");
       setCode("");
-      setDone("Tweestapsverificatie staat uit.");
+      setDone(tr("p.instellingen.tweestapsverificatie_staat_uit"));
       await qc.invalidateQueries({ queryKey: meQueryKey });
     } catch (err) {
       setError(errorText(err));
@@ -304,35 +305,32 @@ function TotpCard() {
   }
 
   return (
-    <Card title="Tweestapsverificatie (TOTP)">
+    <Card title={tr("p.instellingen.tweestapsverificatie_totp")}>
       <div className="space-y-4">
         {error && <Alert>{error}</Alert>}
         {done && <Alert kind="success">{done}</Alert>}
         {!enabled && !setup && (
           <>
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              Gebruik een authenticator-app zoals Aegis, 2FAS of 1Password. ClusterForge kan al je servers aansturen; een tweede
-              factor is sterk aangeraden.
-            </p>
+              {tr("p.instellingen.gebruik_een_authenticator_app_zoals")}</p>
             <Button onClick={begin} disabled={busy}>
-              Instellen
-            </Button>
+              {tr("common.instellen")}</Button>
           </>
         )}
         {!enabled && setup && (
           <form onSubmit={confirm} className="space-y-4">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
               {/* eslint-disable-next-line @next/next/no-img-element -- data-URL, geen optimalisatie nodig */}
-              <img src={setup.qr} alt="QR-code voor je authenticator-app" className="h-48 w-48 rounded bg-white p-1" />
+              <img src={setup.qr} alt={tr("p.instellingen.qr_code_voor_je_authenticator")} className="h-48 w-48 rounded bg-white p-1" />
               <div className="space-y-2 text-sm">
-                <p>Scan de QR-code, of voer deze sleutel handmatig in:</p>
+                <p>{tr("p.instellingen.scan_de_qr_code_of")}</p>
                 <code className="block break-all rounded bg-slate-100 px-2 py-1 font-mono text-xs dark:bg-slate-800">
                   {setup.secret}
                 </code>
               </div>
             </div>
             <div className="max-w-48">
-              <Label htmlFor="totp-code">Code uit de app</Label>
+              <Label htmlFor="totp-code">{tr("common.code_uit_de_app")}</Label>
               <Input
                 id="totp-code"
                 inputMode="numeric"
@@ -346,18 +344,16 @@ function TotpCard() {
               />
             </div>
             <Button type="submit" disabled={busy}>
-              Activeren
-            </Button>
+              {tr("p.instellingen.activeren")}</Button>
           </form>
         )}
         {enabled && (
           <form onSubmit={disable} className="space-y-4">
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              Tweestapsverificatie staat aan. Uitzetten vraagt je wachtwoord en een geldige code.
-            </p>
+              {tr("p.instellingen.tweestapsverificatie_staat_aan_uitzetten")}</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <Label htmlFor="disable-password">Wachtwoord</Label>
+                <Label htmlFor="disable-password">{tr("common.wachtwoord")}</Label>
                 <Input
                   id="disable-password"
                   type="password"
@@ -368,7 +364,7 @@ function TotpCard() {
                 />
               </div>
               <div>
-                <Label htmlFor="disable-code">Code uit de app</Label>
+                <Label htmlFor="disable-code">{tr("common.code_uit_de_app")}</Label>
                 <Input
                   id="disable-code"
                   inputMode="numeric"
@@ -382,8 +378,7 @@ function TotpCard() {
               </div>
             </div>
             <Button type="submit" variant="secondary" disabled={busy}>
-              Uitzetten
-            </Button>
+              {tr("common.uitzetten")}</Button>
           </form>
         )}
       </div>
@@ -421,18 +416,16 @@ function Prod2FACard() {
   }
 
   return (
-    <Card title="Tweestapsverificatie voor prodacties">
+    <Card title={tr("p.instellingen.tweestapsverificatie_voor_prodacties")}>
       <div className="space-y-4 text-sm">
         {error && <Alert>{error}</Alert>}
         <p className="text-slate-600 dark:text-slate-400">
           {on
-            ? "Aan: op een prodcluster kan alleen een beheerder met tweestapsverificatie iets doen. Daarnaast tik je altijd de clusternaam in."
-            : "Uit: op een prodcluster volstaat het intikken van de clusternaam; tweestapsverificatie is niet nodig."}
+            ? tr("p.instellingen.aan_op_een_prodcluster_kan")
+            : tr("p.instellingen.uit_op_een_prodcluster_volstaat")}
         </p>
         <p className="text-slate-600 dark:text-slate-400">
-          Wie via Authentik inlogt, gebruikt de tweestapsverificatie van Authentik in plaats van deze. Lokaal inloggen blijft wachtwoord plus
-          code.
-        </p>
+          {tr("p.instellingen.wie_via_authentik_inlogt_gebruikt")}</p>
         {on ? (
           <form
             onSubmit={(e) => {
@@ -443,7 +436,7 @@ function Prod2FACard() {
           >
             {!viaOidc && (
             <div className="w-56">
-              <Label htmlFor="prod2fa-secret">{totp ? "Code uit de app" : "Je wachtwoord"}</Label>
+              <Label htmlFor="prod2fa-secret">{totp ? tr("common.code_uit_de_app") : tr("common.je_wachtwoord")}</Label>
               <Input
                 id="prod2fa-secret"
                 type={totp ? "text" : "password"}
@@ -456,13 +449,11 @@ function Prod2FACard() {
             </div>
             )}
             <Button type="submit" variant="secondary" disabled={busy || (!viaOidc && !secret)}>
-              Uitzetten
-            </Button>
+              {tr("common.uitzetten")}</Button>
           </form>
         ) : (
           <Button onClick={() => void save(true)} disabled={busy}>
-            Weer aanzetten
-          </Button>
+            {tr("common.weer_aanzetten")}</Button>
         )}
       </div>
     </Card>
@@ -482,7 +473,7 @@ function PasswordCard() {
     setError(null);
     setDone(false);
     if (next !== repeat) {
-      setError("De nieuwe wachtwoorden komen niet overeen.");
+      setError(tr("p.instellingen.de_nieuwe_wachtwoorden_komen_niet"));
       return;
     }
     setBusy(true);
@@ -500,13 +491,13 @@ function PasswordCard() {
   }
 
   return (
-    <Card title="Wachtwoord wijzigen">
+    <Card title={tr("p.instellingen.wachtwoord_wijzigen")}>
       <form onSubmit={onSubmit} className="space-y-4">
         {error && <Alert>{error}</Alert>}
-        {done && <Alert kind="success">Wachtwoord gewijzigd. Andere sessies zijn uitgelogd.</Alert>}
+        {done && <Alert kind="success">{tr("p.instellingen.wachtwoord_gewijzigd_andere_sessies_zijn")}</Alert>}
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <Label htmlFor="current">Huidig wachtwoord</Label>
+            <Label htmlFor="current">{tr("p.instellingen.huidig_wachtwoord")}</Label>
             <Input
               id="current"
               type="password"
@@ -517,7 +508,7 @@ function PasswordCard() {
             />
           </div>
           <div>
-            <Label htmlFor="new">Nieuw wachtwoord</Label>
+            <Label htmlFor="new">{tr("common.nieuw_wachtwoord")}</Label>
             <Input
               id="new"
               type="password"
@@ -529,7 +520,7 @@ function PasswordCard() {
             />
           </div>
           <div>
-            <Label htmlFor="repeat">Herhaal nieuw wachtwoord</Label>
+            <Label htmlFor="repeat">{tr("p.instellingen.herhaal_nieuw_wachtwoord")}</Label>
             <Input
               id="repeat"
               type="password"
@@ -541,10 +532,9 @@ function PasswordCard() {
             />
           </div>
         </div>
-        <p className="text-xs text-slate-500">Minstens 12 tekens.</p>
+        <p className="text-xs text-slate-500">{tr("p.instellingen.minstens_12_tekens")}</p>
         <Button type="submit" disabled={busy}>
-          Wijzigen
-        </Button>
+          {tr("common.wijzigen")}</Button>
       </form>
     </Card>
   );
