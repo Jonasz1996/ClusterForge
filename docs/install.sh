@@ -18,7 +18,19 @@
 # with Compose v2. Recommended: 2-4 cores, 2 GB RAM, 20 GB SSD (with every
 # optional part: 4 cores, 4 GB, 40 GB).
 # Docs: https://docs.jbogaert.be/clusterforge/install/
-set -euo pipefail
+
+# Started with `| sh` (dash on Debian/Ubuntu): stop with a clear message instead
+# of failing halfway on bash syntax.
+if [ -z "${BASH_VERSION:-}" ]; then
+  echo "Error: run this installer with bash: curl -fsSL https://docs.jbogaert.be/clusterforge/install.sh | bash" >&2
+  exit 1
+fi
+set -Eeuo pipefail
+# Never stop silently: name the line and the command that failed.
+on_error() {
+  printf '\nError: the installer stopped (exit %s) at line %s: %s\nHelp: https://docs.jbogaert.be/clusterforge/install/\n' "$1" "$2" "$3" >&2
+}
+trap 'on_error $? $LINENO "$BASH_COMMAND"' ERR
 
 APP=clusterforge
 GH_REPO=jbogaert-labs/clusterforge
@@ -151,6 +163,9 @@ ensure_docker() {
   elif as_root docker info >/dev/null 2>&1; then
     DOCKER=("${SUDO[@]}" docker)
   else
+    if grep -qa 'container=lxc' /proc/1/environ 2>/dev/null; then
+      die "Docker is installed but does not start inside this LXC container. On the Proxmox host enable the CT options nesting=1 and keyctl=1 (Options > Features), restart the CT and run this line again"
+    fi
     die "Docker is installed but not running (try: sudo systemctl start docker)"
   fi
   ok "Docker $("${DOCKER[@]}" version -f '{{.Server.Version}}' 2>/dev/null || echo '?')"
