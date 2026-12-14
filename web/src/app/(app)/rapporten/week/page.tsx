@@ -15,6 +15,7 @@ import { Badge, Button, Card, PageHeader, Select } from "@/components/ui";
 import { formatWhen } from "@/lib/docs";
 import { call } from "@/lib/replace";
 import { duration } from "@/lib/verify";
+import { tr } from "@/lib/tr";
 
 // Wekelijks rapport (backlog 2): uptime, updates, back-ups en schijven van
 // één week op één afdrukbare pagina. "Deze week" op de startpagina is de
@@ -234,12 +235,12 @@ function WeekReportInner() {
     <div className="space-y-6">
       <div className="print:hidden">
         <PageHeader
-          title="Weekrapport"
-          description="Hoe de week verliep: uptime per cluster, updates, back-ups, schijven, wat vol loopt en de beveiliging. Afdrukken (of bewaren als PDF via de browser) zet elk onderdeel op een eigen A4. Elke maandag om 8 uur kan er een melding met de link komen (Instellingen → Meldingen)."
+          title={tr("p.rapporten.week.weekrapport")}
+          description={tr("p.rapporten.week.hoe_de_week_verliep_uptime")}
           actions={
             <>
               <Select
-                aria-label="Week"
+                aria-label={tr("p.rapporten.week.week")}
                 value={shown}
                 onChange={(e) =>
                   router.replace(`${pathname}?week=${e.target.value}`)
@@ -257,8 +258,7 @@ function WeekReportInner() {
                 onClick={() => window.print()}
                 disabled={!r}
               >
-                Afdrukken
-              </Button>
+                {tr("common.afdrukken")}</Button>
               {r && (
                 <a
                   href={`/api/v1/week-report?format=csv&week=${week}`}
@@ -284,9 +284,8 @@ function PrintHead({ r, part }: { r: WeekReport; part: number }) {
   const to = new Date(new Date(r.to).getTime() - 1);
   return (
     <p className="mb-3 hidden text-xs text-slate-500 print:block">
-      Weekrapport ClusterForge · week van {dayLabel(r.from)} tot{" "}
-      {dayLabel(to.toISOString())} · blad {part} van 6
-    </p>
+      {tr("p.rapporten.week.weekrapport_clusterforge_week_van_tot", { dayLabel: dayLabel(r.from) })}{" "}
+      {tr("p.rapporten.week.blad_van_6", { dayLabel: dayLabel(to.toISOString()), part })}</p>
   );
 }
 
@@ -297,15 +296,12 @@ function Report({ r }: { r: WeekReport }) {
       <section className="space-y-6">
         <header>
           <h2 className="text-xl font-semibold tracking-tight">
-            Week van {dayLabel(r.from)} tot {dayLabel(to.toISOString())}
-          </h2>
+            {tr("p.rapporten.week.week_van_tot", { dayLabel: dayLabel(r.from), dayLabel2: dayLabel(to.toISOString()) })}</h2>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             {r.complete
-              ? "Volledige week."
-              : "De week loopt nog: de cijfers gaan tot nu."}{" "}
-            Berekend op {formatWhen(r.generated_at)}. Openstaande updates, verse
-            back-ups en schijven zijn de stand van nu.
-          </p>
+              ? tr("p.rapporten.week.volledige_week")
+              : tr("p.rapporten.week.de_week_loopt_nog_de")}{" "}
+            {tr("p.rapporten.week.berekend_op_openstaande_updates_verse", { formatWhen: formatWhen(r.generated_at) })}</p>
         </header>
         {r.compare && <CompareCard r={r} c={r.compare} />}
         <UptimeCard r={r} />
@@ -333,10 +329,10 @@ function Report({ r }: { r: WeekReport }) {
         <SecurityCard r={r} />
         {(r.failover_tests ?? []).length > 0 && (
           <div className="mt-6">
-            <Card title="Failovertests">
+            <Card title={tr("p.rapporten.week.failovertests")}>
               <LastTestsTable
                 items={r.failover_tests ?? []}
-                what="Laatste test"
+                what={tr("p.rapporten.week.laatste_test")}
               />
             </Card>
           </div>
@@ -369,14 +365,13 @@ function Report({ r }: { r: WeekReport }) {
         )}
         {(r.db_stuck ?? []).length > 0 && (
           <div className="mt-6">
-            <Card title="Vastgelopen MariaDB">
+            <Card title={tr("p.rapporten.week.vastgelopen_mariadb")}>
               <ul className="space-y-1 text-sm">
                 {(r.db_stuck ?? []).map((d) => (
                   <li key={d.cluster} className={d.alarms > 0 ? "text-red-600 dark:text-red-400" : ""}>
-                    {d.cluster || "zonder cluster"}: {d.detected} keer vastgelopen{" "}
+                    {d.cluster || tr("p.rapporten.week.zonder_cluster")}{tr("p.rapporten.week.keer_vastgelopen", { detected: d.detected })}{" "}
                     <span className="text-slate-500">
-                      ({d.killed} query afgebroken, {d.restarted} herstart, {d.alarms} alarm
-                      {d.upgrades_failed > 0 && `, ${d.upgrades_failed} mariadb-upgrade mislukt`})
+                      {tr("p.rapporten.week.query_afgebroken_herstart_alarm", { killed: d.killed, restarted: d.restarted, alarms: d.alarms })}{d.upgrades_failed > 0 && `, ${d.upgrades_failed} mariadb-upgrade mislukt`})
                     </span>
                   </li>
                 ))}
@@ -386,7 +381,7 @@ function Report({ r }: { r: WeekReport }) {
         )}
         {(r.accounts ?? []).length > 0 && (
           <div className="mt-6">
-            <Card title="Accounts gewijzigd">
+            <Card title={tr("p.rapporten.week.accounts_gewijzigd")}>
               <ul className="space-y-1 text-sm">
                 {(r.accounts ?? []).map((l, i) => (
                   <li key={i}>
@@ -403,7 +398,7 @@ function Report({ r }: { r: WeekReport }) {
         )}
         {(r.break_glass ?? []).length > 0 && (
           <div className="mt-6">
-            <Card title="Break-glass gebruikt">
+            <Card title={tr("p.rapporten.week.break_glass_gebruikt")}>
               <ul className="space-y-1 text-sm">
                 {(r.break_glass ?? []).map((l, i) => (
                   <li key={i}>
@@ -421,35 +416,31 @@ function Report({ r }: { r: WeekReport }) {
                 ))}
               </ul>
               <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-                Was een login niet gepland, schakel het account dan uit bij
-                Instellingen → Accounts en kijk in het logboek.
-              </p>
+                {tr("p.rapporten.week.was_een_login_niet_gepland")}</p>
             </Card>
           </div>
         )}
         {(r.break_glass_untested ?? []).length > 0 && (
           <div className="mt-6">
-            <Card title="Break-glass niet getest">
+            <Card title={tr("p.rapporten.week.break_glass_niet_getest")}>
               <p className="text-sm">
-                Al 90 dagen geen login (de stand nu):{" "}
+                {tr("p.rapporten.week.al_90_dagen_geen_login")}{" "}
                 <span className="font-medium text-amber-700 dark:text-amber-300">
                   {(r.break_glass_untested ?? []).join(", ")}
                 </span>
-                . Meld eens aan in een privévenster om te zien dat wachtwoord en 2FA nog werken.
-              </p>
+                {tr("p.rapporten.week.meld_eens_aan_in_een")}</p>
             </Card>
           </div>
         )}
         {(r.admins_no_2fa ?? []).length > 0 && (
           <div className="mt-6">
-            <Card title="Tweestapsverificatie">
+            <Card title={tr("p.rapporten.week.tweestapsverificatie")}>
               <p className="text-sm">
-                Zonder 2FA (beheerders, de stand nu):{" "}
+                {tr("p.rapporten.week.zonder_2fa_beheerders_de_stand")}{" "}
                 <span className="font-medium text-amber-700 dark:text-amber-300">
                   {(r.admins_no_2fa ?? []).join(", ")}
                 </span>
-                . Zet 2FA aan bij Instellingen → Tweestapsverificatie.
-              </p>
+                {tr("p.rapporten.week.zet_2fa_aan_bij_instellingen")}</p>
             </Card>
           </div>
         )}
@@ -469,19 +460,19 @@ function pctTone(p: number) {
 
 function UptimeCard({ r }: { r: WeekReport }) {
   return (
-    <Card title="Uptime per cluster">
+    <Card title={tr("p.rapporten.week.uptime_per_cluster")}>
       {r.uptime.length === 0 ? (
-        <p className="text-sm text-slate-500">Er waren nog geen clusters.</p>
+        <p className="text-sm text-slate-500">{tr("p.rapporten.week.er_waren_nog_geen_clusters")}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className={tableClass}>
             <thead className="border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th className={thClass}>Cluster</th>
-                <th className={thClass}>Uptime</th>
-                <th className={thClass}>Plat</th>
-                <th className={thClass}>Verminderd</th>
-                <th className={thClass}>Keren plat</th>
+                <th className={thClass}>{tr("common.cluster")}</th>
+                <th className={thClass}>{tr("p.rapporten.week.uptime")}</th>
+                <th className={thClass}>{tr("p.rapporten.week.plat")}</th>
+                <th className={thClass}>{tr("p.rapporten.week.verminderd")}</th>
+                <th className={thClass}>{tr("p.rapporten.week.keren_plat")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -517,9 +508,7 @@ function UptimeCard({ r }: { r: WeekReport }) {
         </div>
       )}
       <p className="mt-2 text-xs text-slate-500">
-        Uptime is de tijd dat het cluster niet plat lag, volgens de
-        statusberekening van ClusterForge. Verminderd telt niet als plat.
-      </p>
+        {tr("p.rapporten.week.uptime_is_de_tijd_dat")}</p>
     </Card>
   );
 }
@@ -531,10 +520,10 @@ function Lines({ items }: { items: Line[] }) {
       {items.map((l, i) => (
         <li key={i}>
           {l.tone === "snoozed" ? (
-            <Badge tone="slate">weggezet</Badge>
+            <Badge tone="slate">{tr("p.rapporten.week.weggezet")}</Badge>
           ) : (
             <Badge tone={l.tone === "red" ? "red" : "amber"}>
-              {l.tone === "red" ? "fout" : "let op"}
+              {l.tone === "red" ? tr("common.fout_2") : tr("p.rapporten.week.let_op")}
             </Badge>
           )}{" "}
           {l.href ? (
@@ -579,23 +568,23 @@ function Stat({
 function UpdatesCard({ r }: { r: WeekReport }) {
   const u = r.updates;
   return (
-    <Card title="Updates">
+    <Card title={tr("p.rapporten.week.updates")}>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Gelukt" value={u.succeeded} />
+        <Stat label={tr("p.rapporten.week.gelukt")} value={u.succeeded} />
         <Stat
-          label="Mislukt"
+          label={tr("p.rapporten.week.mislukt")}
           value={u.failed.length}
           tone={u.failed.length > 0 ? "red" : undefined}
         />
-        <Stat label="Nog klaar (nodes)" value={u.pending_nodes} />
+        <Stat label={tr("p.rapporten.week.nog_klaar_nodes")} value={u.pending_nodes} />
         <Stat
-          label="Beveiliging"
+          label={tr("p.rapporten.week.beveiliging")}
           value={u.pending_security}
           tone={u.pending_security > 0 ? "amber" : undefined}
         />
       </div>
       {u.reboot.length > 0 && (
-        <p className="mt-3 text-sm">Herstart nodig: {u.reboot.join(", ")}.</p>
+        <p className="mt-3 text-sm">{tr("p.rapporten.week.herstart_nodig", { reboot: u.reboot.join(", ") })}</p>
       )}
       {(u.snapshots ?? 0) > 0 && (
         <p className="mt-3 text-sm">
@@ -604,23 +593,20 @@ function UpdatesCard({ r }: { r: WeekReport }) {
             : `${u.snapshots} update-snapshots staan er nog`}
           {(u.snapshots_old ?? 0) > 0 && (
             <span className="text-amber-700 dark:text-amber-300">
-              , {u.snapshots_old} ouder dan twee weken
-            </span>
+              , {u.snapshots_old} {" "}{tr("p.rapporten.week.ouder_dan_twee_weken")}</span>
           )}
           .{" "}
           <Link
             href="/updates/snapshots"
             className={`${linkClass} print:hidden`}
           >
-            Opruimen
-          </Link>
+            {tr("p.rapporten.week.opruimen")}</Link>
         </p>
       )}
       <Lines items={u.failed} />
       <p className="mt-3 text-xs print:hidden">
         <Link href="/updates" className={linkClass}>
-          Naar Updates
-        </Link>
+          {tr("p.rapporten.week.naar_updates")}</Link>
       </p>
     </Card>
   );
@@ -630,25 +616,24 @@ function BackupsCard({ r }: { r: WeekReport }) {
   const b = r.backups;
   const verified = b.verify_pass + b.verify_warning + b.verify_failed;
   return (
-    <Card title="Back-ups">
+    <Card title={tr("common.back_ups")}>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Gemaakt" value={b.made} />
-        <Stat label="Grootte" value={gib(b.made_bytes)} />
+        <Stat label={tr("p.rapporten.week.gemaakt")} value={b.made} />
+        <Stat label={tr("common.grootte")} value={gib(b.made_bytes)} />
         <Stat
-          label="Controles geslaagd"
-          value={verified ? `${b.verify_pass} van ${verified}` : "geen"}
+          label={tr("p.rapporten.week.controles_geslaagd")}
+          value={verified ? tr("p.rapporten.week.van", { verify_pass: b.verify_pass, verified }) : tr("common.geen_2")}
           tone={b.verify_failed > 0 ? "red" : undefined}
         />
-        <Stat label="VM's met verse back-up" value={b.fresh} />
+        <Stat label={tr("p.rapporten.week.vm_s_met_verse_back")} value={b.fresh} />
       </div>
       <Lines items={b.problems} />
       {(b.clusters ?? []).length > 0 && (
-        <LastTestsTable items={b.clusters ?? []} what="Laatste controle" />
+        <LastTestsTable items={b.clusters ?? []} what={tr("common.laatste_controle")} />
       )}
       <p className="mt-3 text-xs print:hidden">
         <Link href="/back-ups" className={linkClass}>
-          Naar Back-ups
-        </Link>
+          {tr("p.rapporten.week.naar_back_ups")}</Link>
       </p>
     </Card>
   );
@@ -662,29 +647,27 @@ const verifyWords = {
 } as const;
 
 const diskKinds: Record<Disk["kind"], string> = {
-  node: "Node",
-  storage: "Proxmox-opslag",
-  ssd: "SSD-slijtage",
+  node: tr("common.node"),
+  storage: tr("p.rapporten.week.proxmox_opslag"),
+  ssd: tr("p.rapporten.week.ssd_slijtage"),
 };
 
 function DisksCard({ r }: { r: WeekReport }) {
   return (
-    <Card title="Schijven">
+    <Card title={tr("p.rapporten.week.schijven")}>
       {r.disks.length === 0 ? (
         <p className="text-sm text-slate-500">
-          Geen schijf boven 75 % en geen SSD met veel slijtage of een
-          SMART-fout.
-        </p>
+          {tr("p.rapporten.week.geen_schijf_boven_75_en")}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className={tableClass}>
             <thead className="border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th className={thClass}>Soort</th>
-                <th className={thClass}>Naam</th>
-                <th className={thClass}>Waar</th>
-                <th className={thClass}>Bezet of versleten</th>
-                <th className={thClass}>Details</th>
+                <th className={thClass}>{tr("common.soort")}</th>
+                <th className={thClass}>{tr("common.naam")}</th>
+                <th className={thClass}>{tr("common.waar")}</th>
+                <th className={thClass}>{tr("p.rapporten.week.bezet_of_versleten")}</th>
+                <th className={thClass}>{tr("p.rapporten.week.details")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -728,38 +711,35 @@ function DisksCard({ r }: { r: WeekReport }) {
 }
 
 const capKinds: Record<string, string> = {
-  node: "Bestandssysteem",
-  storage: "Proxmox-opslag",
-  memory: "Geheugen",
+  node: tr("p.rapporten.week.bestandssysteem"),
+  storage: tr("p.rapporten.week.proxmox_opslag"),
+  memory: tr("p.rapporten.week.geheugen"),
   cpu: "CPU",
-  pbs: "PBS-datastore",
+  pbs: tr("p.rapporten.week.pbs_datastore"),
 };
 
 function CapacityCard({ r }: { r: WeekReport }) {
   const items = r.capacity ?? [];
   const weeks = r.capacity_weeks ?? 4;
   return (
-    <Card title="Capaciteit">
+    <Card title={tr("p.rapporten.week.capaciteit")}>
       {items.length === 0 ? (
         <p className="text-sm text-slate-500">
-          Volgens de trend zit niets binnen {weeks}{" "}
-          {weeks === 1 ? "week" : "weken"} vol (schijven en geheugen van de
-          Proxmox-hosts).
-        </p>
+          {tr("p.rapporten.week.volgens_de_trend_zit_niets", { weeks })}{" "}
+          {weeks === 1 ? "week" : tr("p.rapporten.week.weken")} {" "}{tr("p.rapporten.week.vol_schijven_en_geheugen_van")}</p>
       ) : (
         <div className="overflow-x-auto">
           <p className="mb-2 text-sm text-slate-600 dark:text-slate-400">
-            Volgens de trend vol binnen {weeks} {weeks === 1 ? "week" : "weken"}{" "}
-            (stand van nu).
-          </p>
+            {tr("p.rapporten.week.volgens_de_trend_vol_binnen", { weeks })}{" "}{weeks === 1 ? "week" : tr("p.rapporten.week.weken")}{" "}
+            {tr("p.rapporten.week.stand_van_nu")}</p>
           <table className={tableClass}>
             <thead className="border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th className={thClass}>Soort</th>
-                <th className={thClass}>Naam</th>
-                <th className={thClass}>Waar</th>
-                <th className={thClass}>Bezet</th>
-                <th className={thClass}>Vol over</th>
+                <th className={thClass}>{tr("common.soort")}</th>
+                <th className={thClass}>{tr("common.naam")}</th>
+                <th className={thClass}>{tr("common.waar")}</th>
+                <th className={thClass}>{tr("p.rapporten.week.bezet")}</th>
+                <th className={thClass}>{tr("p.rapporten.week.vol_over")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -778,8 +758,7 @@ function CapacityCard({ r }: { r: WeekReport }) {
                   <td className={tdClass}>{Math.round(c.percent)} %</td>
                   <td className={tdClass}>
                     <Badge tone={c.days_left <= 7 ? "red" : "amber"}>
-                      {Math.max(0, Math.round(c.days_left))} dagen
-                    </Badge>
+                      {tr("p.rapporten.week.dagen", { Math: Math.max(0, Math.round(c.days_left)) })}</Badge>
                   </td>
                 </tr>
               ))}
@@ -789,8 +768,7 @@ function CapacityCard({ r }: { r: WeekReport }) {
       )}
       <p className="mt-3 text-xs print:hidden">
         <Link href="/onderhoud/capaciteit" className={linkClass}>
-          Naar Capaciteit
-        </Link>
+          {tr("p.rapporten.week.naar_capaciteit")}</Link>
       </p>
     </Card>
   );
@@ -806,10 +784,10 @@ function SecurityCard({ r }: { r: WeekReport }) {
     top: [],
   };
   return (
-    <Card title="Beveiliging">
+    <Card title={tr("p.rapporten.week.beveiliging")}>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat
-          label="Nieuwe bevindingen"
+          label={tr("p.rapporten.week.nieuwe_bevindingen")}
           value={sec.new}
           tone={
             sec.critical + sec.high > 0
@@ -820,22 +798,21 @@ function SecurityCard({ r }: { r: WeekReport }) {
           }
         />
         <Stat
-          label="Kritiek of hoog"
+          label={tr("p.rapporten.week.kritiek_of_hoog")}
           value={sec.critical + sec.high}
           tone={sec.critical + sec.high > 0 ? "red" : undefined}
         />
         <Stat
-          label="Opgelost"
+          label={tr("p.rapporten.week.opgelost")}
           value={sec.resolved}
           tone={sec.resolved > 0 ? "green" : undefined}
         />
-        <Stat label="Nu open" value={sec.open} />
+        <Stat label={tr("p.rapporten.week.nu_open")} value={sec.open} />
       </div>
       <Lines items={sec.top} />
       <p className="mt-3 text-xs print:hidden">
         <Link href="/kwetsbaarheden" className={linkClass}>
-          Naar Kwetsbaarheden
-        </Link>
+          {tr("p.rapporten.week.naar_kwetsbaarheden")}</Link>
       </p>
     </Card>
   );
@@ -846,28 +823,22 @@ function SecurityCard({ r }: { r: WeekReport }) {
 function AttentionWeekCard({ r }: { r: WeekReport }) {
   const a = r.attention ?? { snoozed: 0, reminded: 0, lines: [] };
   return (
-    <Card title="Wat moet ik doen">
+    <Card title={tr("p.rapporten.week.wat_moet_ik_doen")}>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Weggezet" value={a.snoozed} />
+        <Stat label={tr("p.rapporten.week.weggezet_2")} value={a.snoozed} />
         <Stat
-          label="Herinneringen"
+          label={tr("p.rapporten.week.herinneringen")}
           value={a.reminded}
           tone={a.reminded > 0 ? "amber" : undefined}
         />
       </div>
       <Lines items={a.lines} />
       <p className="mt-3 text-xs text-slate-500">
-        Een herinnering gaat naar de meldingen als een rode regel te lang
-        openstaat. Wordt dezelfde regel vaak weggezet, kijk dan of hij echt iets
-        zegt.
-      </p>
+        {tr("p.rapporten.week.een_herinnering_gaat_naar_de")}</p>
       {r.chain?.head && (
         <p className="mt-2 text-xs break-all text-slate-500">
-          Kop van de logboekketen na zegel {r.chain.seq}:{" "}
-          <code className="font-mono">{r.chain.head}</code>. Bewaar het
-          afgedrukte rapport of de weekmelding: zo valt een herrekend logboek
-          later op.
-        </p>
+          {tr("p.rapporten.week.kop_van_de_logboekketen_na", { seq: r.chain.seq })}{" "}
+          <code className="font-mono">{r.chain.head}</code>{tr("p.rapporten.week.bewaar_het_afgedrukte_rapport_of")}</p>
       )}
     </Card>
   );
@@ -877,33 +848,33 @@ function AttentionWeekCard({ r }: { r: WeekReport }) {
 // snapshots vooraf (backlog 298).
 function RolloutsWeekCard({ ro }: { ro: NonNullable<WeekReport["rollouts"]> }) {
   return (
-    <Card title="Toepassen">
+    <Card title={tr("common.toepassen")}>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Keer" value={ro.total} />
+        <Stat label={tr("p.rapporten.week.keer")} value={ro.total} />
         <Stat
-          label="Mislukt"
+          label={tr("p.rapporten.week.mislukt")}
           value={ro.failed}
           tone={ro.failed > 0 ? "red" : undefined}
         />
-        <Stat label="Snapshots vooraf" value={ro.snapshots} />
+        <Stat label={tr("p.rapporten.week.snapshots_vooraf")} value={ro.snapshots} />
         <Stat
-          label="Snapshots mislukt"
+          label={tr("p.rapporten.week.snapshots_mislukt")}
           value={ro.snapshot_failed}
           tone={ro.snapshot_failed > 0 ? "amber" : undefined}
         />
       </div>
       {(ro.failed_by_cluster ?? []).length > 0 && (
         <p className="mt-3 text-sm">
-          Mislukt per cluster:{" "}
+          {tr("p.rapporten.week.mislukt_per_cluster")}{" "}
           {(ro.failed_by_cluster ?? [])
-            .map((c) => `${c.cluster} ${c.failed} van ${c.total}`)
+            .map((c) => tr("p.rapporten.week.van_2", { cluster: c.cluster, failed: c.failed, total: c.total }))
             .join(", ")}
           .
         </p>
       )}
       {(ro.durations ?? []).length > 0 && (
         <p className="mt-3 text-sm">
-          Duur (gemiddeld, langste):{" "}
+          {tr("p.rapporten.week.duur_gemiddeld_langste")}{" "}
           {(ro.durations ?? [])
             .map((d) => `${d.cluster} ${mins(d.avg_seconds)} / ${mins(d.max_seconds)}`)
             .join(", ")}
@@ -912,10 +883,8 @@ function RolloutsWeekCard({ ro }: { ro: NonNullable<WeekReport["rollouts"]> }) {
       )}
       <Lines items={ro.lines} />
       <p className="mt-3 text-xs text-slate-500">
-        {ro.succeeded} gelukt op {ro.clusters}{" "}
-        {ro.clusters === 1 ? "cluster" : "clusters"}. Snapshots bekijk en zet je
-        terug bij Updates → Snapshots.
-      </p>
+        {tr("p.rapporten.week.gelukt_op", { succeeded: ro.succeeded, clusters: ro.clusters })}{" "}
+        {ro.clusters === 1 ? tr("p.rapporten.week.cluster") : tr("p.rapporten.week.clusters")}{tr("p.rapporten.week.snapshots_bekijk_en_zet_je")}</p>
     </Card>
   );
 }
@@ -929,16 +898,15 @@ function mins(sec: number): string {
 // nieuwe adressen en uren waarin het geremd werd.
 function ApiWeekCard({ items }: { items: NonNullable<WeekReport["api"]> }) {
   return (
-    <Card title="API-tokens en importsleutels">
+    <Card title={tr("p.rapporten.week.api_tokens_en_importsleutels")}>
       <table className="w-full text-left text-sm">
         <thead className="text-xs text-slate-500">
           <tr>
-            <th className="py-1 pr-3 font-medium">Token</th>
-            <th className="py-1 pr-3 text-right font-medium">Aanvragen</th>
+            <th className="py-1 pr-3 font-medium">{tr("common.token")}</th>
+            <th className="py-1 pr-3 text-right font-medium">{tr("p.rapporten.week.aanvragen")}</th>
             <th className="py-1 pr-3 text-right font-medium">
-              Nieuwe adressen
-            </th>
-            <th className="py-1 text-right font-medium">Uren geremd</th>
+              {tr("p.rapporten.week.nieuwe_adressen")}</th>
+            <th className="py-1 text-right font-medium">{tr("p.rapporten.week.uren_geremd")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -952,8 +920,7 @@ function ApiWeekCard({ items }: { items: NonNullable<WeekReport["api"]> }) {
                 )}
                 {a.kind === "import" && (
                   <span className="ml-1 text-xs text-slate-500">
-                    (importsleutel)
-                  </span>
+                    {tr("p.rapporten.week.importsleutel")}</span>
                 )}
               </td>
               <td className="py-1 pr-3 text-right tabular-nums">
@@ -974,10 +941,7 @@ function ApiWeekCard({ items }: { items: NonNullable<WeekReport["api"]> }) {
         </tbody>
       </table>
       <p className="mt-3 text-xs text-slate-500">
-        Een nieuw adres staat ook in het logboek. Een token dat vaak geremd
-        wordt, vraagt te snel; geef het de ruime rem of laat het minder vaak
-        vragen.
-      </p>
+        {tr("p.rapporten.week.een_nieuw_adres_staat_ook")}</p>
     </Card>
   );
 }
@@ -990,14 +954,14 @@ function LoginsWeekCard({
   items: NonNullable<WeekReport["logins"]>;
 }) {
   return (
-    <Card title="Logins">
+    <Card title={tr("p.rapporten.week.logins")}>
       <table className="w-full text-left text-sm">
         <thead className="text-xs text-slate-500">
           <tr>
-            <th className="py-1 pr-3 font-medium">Gebruiker</th>
-            <th className="py-1 pr-3 text-right font-medium">Logins</th>
-            <th className="py-1 pr-3 text-right font-medium">Mislukt</th>
-            <th className="py-1 text-right font-medium">Nieuw adres</th>
+            <th className="py-1 pr-3 font-medium">{tr("common.gebruiker")}</th>
+            <th className="py-1 pr-3 text-right font-medium">{tr("p.rapporten.week.logins")}</th>
+            <th className="py-1 pr-3 text-right font-medium">{tr("p.rapporten.week.mislukt")}</th>
+            <th className="py-1 text-right font-medium">{tr("p.rapporten.week.nieuw_adres")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1026,10 +990,7 @@ function LoginsWeekCard({
         </tbody>
       </table>
       <p className="mt-3 text-xs text-slate-500">
-        Mislukte pogingen op een naam die niet bestaat staan hier niet; die vind
-        je in het logboek. Herken je een nieuw adres niet, wijzig dan je
-        wachtwoord en beëindig de andere sessies.
-      </p>
+        {tr("p.rapporten.week.mislukte_pogingen_op_een_naam")}</p>
     </Card>
   );
 }
@@ -1050,41 +1011,39 @@ function CompareCard({
     fmt?: (v: number) => string;
   }[] = [
     {
-      label: "Gemiddelde uptime",
+      label: tr("p.rapporten.week.gemiddelde_uptime"),
       key: "uptime_avg",
       better: "up",
       fmt: (v) => (v < 0 ? "–" : `${v.toFixed(2).replace(".", ",")} %`),
     },
-    { label: "Keren plat", key: "outages", better: "down" },
+    { label: tr("p.rapporten.week.keren_plat"), key: "outages", better: "down" },
     {
-      label: "Tijd plat",
+      label: tr("p.rapporten.week.tijd_plat"),
       key: "down_seconds",
       better: "down",
       fmt: (v) => (v === 0 ? "0" : duration(v)),
     },
-    { label: "Updates gelukt", key: "updates_ok", better: "up" },
-    { label: "Updates mislukt", key: "updates_failed", better: "down" },
-    { label: "Back-ups gemaakt", key: "backups_made", better: "up" },
-    { label: "Controles mislukt", key: "verify_failed", better: "down" },
-    { label: "Nieuwe bevindingen", key: "security_new", better: "down" },
-    { label: "Opgeloste bevindingen", key: "security_resolved", better: "up" },
+    { label: tr("p.rapporten.week.updates_gelukt"), key: "updates_ok", better: "up" },
+    { label: tr("p.rapporten.week.updates_mislukt"), key: "updates_failed", better: "down" },
+    { label: tr("p.rapporten.week.back_ups_gemaakt"), key: "backups_made", better: "up" },
+    { label: tr("p.rapporten.week.controles_mislukt"), key: "verify_failed", better: "down" },
+    { label: tr("p.rapporten.week.nieuwe_bevindingen"), key: "security_new", better: "down" },
+    { label: tr("p.rapporten.week.opgeloste_bevindingen"), key: "security_resolved", better: "up" },
   ];
   return (
-    <Card title="Vergeleken met de week ervoor">
+    <Card title={tr("p.rapporten.week.vergeleken_met_de_week_ervoor")}>
       {!r.complete && (
         <p className="mb-2 text-xs text-slate-500">
-          De week loopt nog: een halve week naast een volle, dus tellingen
-          liggen vanzelf lager.
-        </p>
+          {tr("p.rapporten.week.de_week_loopt_nog_een")}</p>
       )}
       <div className="overflow-x-auto">
         <table className={tableClass}>
           <thead className="border-b border-slate-200 dark:border-slate-800">
             <tr>
               <th className={thClass} />
-              <th className={thClass}>Deze week</th>
-              <th className={thClass}>Week ervoor</th>
-              <th className={thClass}>Verschil</th>
+              <th className={thClass}>{tr("p.rapporten.week.deze_week")}</th>
+              <th className={thClass}>{tr("p.rapporten.week.week_ervoor")}</th>
+              <th className={thClass}>{tr("p.rapporten.week.verschil")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1102,7 +1061,7 @@ function CompareCard({
                   <td className={tdClass}>{fmt(b)}</td>
                   <td className={tdClass}>
                     {!known || Math.abs(diff) < 1e-9 ? (
-                      <span className="text-slate-400">gelijk</span>
+                      <span className="text-slate-400">{tr("p.rapporten.week.gelijk")}</span>
                     ) : (
                       <Badge tone={good ? "green" : "red"}>
                         {diff > 0 ? "+" : "−"}
@@ -1131,23 +1090,21 @@ function LoginBlocksWeekCard({
   b: NonNullable<WeekReport["login_blocks"]>;
 }) {
   return (
-    <Card title="Loginblokkades">
+    <Card title={tr("p.rapporten.week.loginblokkades")}>
       <p className="text-sm">
-        {b.total} {b.total === 1 ? "blokkade" : "blokkades"}: {b.by_user} op
-        gebruikersnaam, {b.by_ip} op adres.
-      </p>
+        {b.total} {b.total === 1 ? tr("p.rapporten.week.blokkade") : tr("p.rapporten.week.blokkades")}{tr("p.rapporten.week.op_gebruikersnaam_op_adres", { by_user: b.by_user, by_ip: b.by_ip })}</p>
       <table className="mt-2 w-full text-left text-sm">
         <thead className="text-xs text-slate-500">
           <tr>
-            <th className="py-1 pr-3 font-medium">Geblokkeerd</th>
-            <th className="py-1 text-right font-medium">Keer</th>
+            <th className="py-1 pr-3 font-medium">{tr("p.rapporten.week.geblokkeerd")}</th>
+            <th className="py-1 text-right font-medium">{tr("p.rapporten.week.keer")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
           {b.top.map((k) => (
             <tr key={k.kind + k.key}>
               <td className="py-1 pr-3">
-                {k.kind === "ip" ? "adres " : "gebruiker "}
+                {k.kind === "ip" ? tr("p.rapporten.week.adres") : tr("p.rapporten.week.gebruiker")}
                 <span className="font-mono text-xs">{k.key}</span>
               </td>
               <td className="py-1 text-right tabular-nums">{k.count}</td>
@@ -1156,28 +1113,25 @@ function LoginBlocksWeekCard({
         </tbody>
       </table>
       <p className="mt-3 text-xs text-slate-500">
-        Een blokkade volgt op te veel mislukte pogingen. Veel blokkades van
-        verschillende adressen wijzen op een aanval; Instellingen toont de
-        lopende.
-      </p>
+        {tr("p.rapporten.week.een_blokkade_volgt_op_te")}</p>
     </Card>
   );
 }
 
 const zabbixSeverities: [string, string][] = [
-  ["disaster", "Ramp"],
-  ["high", "Hoog"],
-  ["average", "Gemiddeld"],
-  ["warning", "Waarschuwing"],
-  ["info", "Info"],
-  ["not_classified", "Niet ingedeeld"],
+  ["disaster", tr("p.rapporten.week.ramp")],
+  ["high", tr("p.rapporten.week.hoog")],
+  ["average", tr("p.rapporten.week.gemiddeld")],
+  ["warning", tr("p.rapporten.week.waarschuwing")],
+  ["info", tr("p.rapporten.week.info")],
+  ["not_classified", tr("p.rapporten.week.niet_ingedeeld")],
 ];
 
 // ZabbixWeekCard: Zabbix-problemen op nodes van ClusterForge die in de week
 // begonnen, per ernst, en de langste opgeloste (backlog 187).
 function ZabbixWeekCard({ z }: { z: NonNullable<WeekReport["zabbix"]> }) {
   return (
-    <Card title="Zabbix">
+    <Card title={tr("p.rapporten.week.zabbix")}>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {zabbixSeverities
           .filter(([k]) => (z.started[k] ?? 0) > 0)
@@ -1189,20 +1143,17 @@ function ZabbixWeekCard({ z }: { z: NonNullable<WeekReport["zabbix"]> }) {
               tone={k === "disaster" || k === "high" ? "red" : undefined}
             />
           ))}
-        <Stat label="Opgelost" value={z.resolved} />
+        <Stat label={tr("p.rapporten.week.opgelost")} value={z.resolved} />
       </div>
       {z.longest.length > 0 && (
         <>
           <h3 className="mt-4 text-xs font-medium text-slate-500">
-            Duurde het langst
-          </h3>
+            {tr("p.rapporten.week.duurde_het_langst")}</h3>
           <Lines items={z.longest} />
         </>
       )}
       <p className="mt-3 text-xs text-slate-500">
-        Alleen problemen op nodes van ClusterForge, uit het logboek; elk
-        probleem telt één keer, ook op meer nodes.
-      </p>
+        {tr("p.rapporten.week.alleen_problemen_op_nodes_van")}</p>
     </Card>
   );
 }
@@ -1214,9 +1165,9 @@ function LastTestsTable({ items, what }: { items: LastTest[]; what: string }) {
     <table className="mt-3 w-full text-left text-sm">
       <thead className="text-xs text-slate-500">
         <tr>
-          <th className="py-1 pr-3 font-medium">Cluster</th>
+          <th className="py-1 pr-3 font-medium">{tr("common.cluster")}</th>
           <th className="py-1 pr-3 font-medium">{what}</th>
-          <th className="py-1 font-medium">Uitslag</th>
+          <th className="py-1 font-medium">{tr("p.rapporten.week.uitslag")}</th>
         </tr>
       </thead>
       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1225,7 +1176,7 @@ function LastTestsTable({ items, what }: { items: LastTest[]; what: string }) {
             <td className="py-1 pr-3">{c.name}</td>
             <td
               className={`py-1 pr-3 ${c.old ? "text-amber-700 dark:text-amber-300" : ""}`}
-              title={c.old ? "Ouder dan vijf weken" : undefined}
+              title={c.old ? tr("p.rapporten.week.ouder_dan_vijf_weken") : undefined}
             >
               {new Date(c.at).toLocaleDateString("nl-BE")}
               {c.old && " (oud)"}

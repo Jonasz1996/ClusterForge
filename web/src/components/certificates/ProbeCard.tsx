@@ -4,18 +4,19 @@ import { Alert, Badge, Button, Card } from "@/components/ui";
 import { tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { ApiError } from "@/lib/api/client";
 import { useProbeCertificates, type CertificateProbeResult } from "@/lib/certificates";
+import { tr } from "@/lib/tr";
 
 // ProbeCard kijkt live wat een bezoeker echt krijgt: voor elke proxy host
 // maakt de server een TLS-verbinding met NPM en leest het certificaat.
 
 const status: Record<CertificateProbeResult["status"], { label: string; tone: "green" | "amber" | "red" | "slate" }> = {
-  ok: { label: "In orde", tone: "green" },
-  soon: { label: "Binnen 30 dagen", tone: "amber" },
-  urgent: { label: "Binnen 7 dagen", tone: "red" },
-  expired: { label: "Verlopen", tone: "red" },
-  wrong_name: { label: "Verkeerde naam", tone: "red" },
-  untrusted: { label: "Niet vertrouwd", tone: "red" },
-  error: { label: "Geen antwoord", tone: "slate" },
+  ok: { label: tr("c.certificates.probecard.in_orde"), tone: "green" },
+  soon: { label: tr("c.certificates.probecard.binnen_30_dagen"), tone: "amber" },
+  urgent: { label: tr("c.certificates.probecard.binnen_7_dagen"), tone: "red" },
+  expired: { label: tr("c.certificates.probecard.verlopen"), tone: "red" },
+  wrong_name: { label: tr("c.certificates.probecard.verkeerde_naam"), tone: "red" },
+  untrusted: { label: tr("c.certificates.probecard.niet_vertrouwd"), tone: "red" },
+  error: { label: tr("c.certificates.probecard.geen_antwoord"), tone: "slate" },
 };
 
 export function ProbeCard() {
@@ -23,33 +24,31 @@ export function ProbeCard() {
   const res = probe.data?.results ?? [];
   const bad = res.filter((r) => r.status !== "ok");
   return (
-    <Card title="Live nakijken bij NPM">
+    <Card title={tr("c.certificates.probecard.live_nakijken_bij_npm")}>
       <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
-        Wat een bezoeker echt krijgt: ClusterForge maakt voor elke proxy host met certificaat een verbinding met NPM en leest het certificaat dat
-        terugkomt. Zo zie je ook een host die een verkeerd, zelfondertekend of verlopen certificaat toont.
-      </p>
+        {tr("c.certificates.probecard.wat_een_bezoeker_echt_krijgt")}</p>
       <Button variant="secondary" disabled={probe.isPending} onClick={() => probe.mutate()}>
-        {probe.isPending ? "Kijkt na…" : probe.data ? "Opnieuw nakijken" : "Nu nakijken"}
+        {probe.isPending ? tr("c.certificates.probecard.kijkt_na") : probe.data ? tr("c.certificates.probecard.opnieuw_nakijken") : tr("common.nu_nakijken")}
       </Button>
       {probe.isError && (
         <div className="mt-3">
-          <Alert>{probe.error instanceof ApiError ? probe.error.message : "Nakijken mislukt."}</Alert>
+          <Alert>{probe.error instanceof ApiError ? probe.error.message : tr("c.certificates.probecard.nakijken_mislukt")}</Alert>
         </div>
       )}
       {probe.data && (
         <div className="mt-3 space-y-3">
           <Alert kind={bad.length === 0 ? "success" : "error"}>
             {bad.length === 0
-              ? `Alle ${res.length} namen tonen een geldig certificaat (NPM op ${probe.data.address}).`
-              : `${bad.length} van de ${res.length} namen vragen aandacht (NPM op ${probe.data.address}).`}
+              ? tr("c.certificates.probecard.alle_namen_tonen_een_geldig", { count: res.length, address: probe.data.address })
+              : tr("c.certificates.probecard.van_de_namen_vragen_aandacht", { count: bad.length, count2: res.length, address: probe.data.address })}
           </Alert>
           <div className="overflow-x-auto">
             <table className={tableClass}>
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800">
-                  <th className={thClass}>Naam</th>
-                  <th className={thClass}>Status</th>
-                  <th className={thClass}>Wat NPM toont</th>
+                  <th className={thClass}>{tr("common.naam")}</th>
+                  <th className={thClass}>{tr("common.status")}</th>
+                  <th className={thClass}>{tr("c.certificates.probecard.wat_npm_toont")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -62,7 +61,7 @@ export function ProbeCard() {
                     <td className={tdClass}>
                       {r.not_after && (
                         <div>
-                          {r.subject || "?"} van {r.issuer || "?"}, tot{" "}
+                          {tr("c.certificates.probecard.van_tot", { subject: r.subject || "?", issuer: r.issuer || "?" })}{" "}
                           {new Date(r.not_after).toLocaleDateString("nl-BE", { day: "numeric", month: "long", year: "numeric" })}
                         </div>
                       )}

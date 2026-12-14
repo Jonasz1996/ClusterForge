@@ -15,9 +15,10 @@ import {
   type CfRealIP,
   type CfView,
 } from "@/lib/cloudflare";
+import { tr } from "@/lib/tr";
 
 const when = (s?: string) =>
-  s ? new Date(s).toLocaleString("nl-BE") : "nog niet";
+  s ? new Date(s).toLocaleString("nl-BE") : tr("common.nog_niet");
 const errText = (e: unknown, d: string) =>
   e instanceof ApiError ? e.message : d;
 
@@ -25,24 +26,24 @@ const recBadge: Record<
   CfRecord["state"],
   { text: string; tone: "green" | "red" | "amber" | "slate" }
 > = {
-  ok: { text: "proxied", tone: "green" },
-  not_proxied: { text: "zonder oranje wolk", tone: "red" },
-  missing: { text: "geen record", tone: "red" },
-  conflict: { text: "zelf doen", tone: "amber" },
-  error: { text: "fout", tone: "amber" },
-  outside: { text: "buiten de zone", tone: "slate" },
-  tls_low: { text: "TLS te laag", tone: "red" },
+  ok: { text: tr("p.publicatie.cloudflare.proxied"), tone: "green" },
+  not_proxied: { text: tr("p.publicatie.cloudflare.zonder_oranje_wolk"), tone: "red" },
+  missing: { text: tr("p.publicatie.cloudflare.geen_record"), tone: "red" },
+  conflict: { text: tr("p.publicatie.cloudflare.zelf_doen"), tone: "amber" },
+  error: { text: tr("common.fout_2"), tone: "amber" },
+  outside: { text: tr("p.publicatie.cloudflare.buiten_de_zone"), tone: "slate" },
+  tls_low: { text: tr("p.publicatie.cloudflare.tls_te_laag"), tone: "red" },
 };
 
 const ripBadge: Record<
   CfRealIP["state"],
   { text: string; tone: "green" | "red" | "amber" | "slate" }
 > = {
-  ok: { text: "gezet", tone: "green" },
-  skip: { text: "geen NPM", tone: "slate" },
-  error: { text: "fout", tone: "red" },
-  offline: { text: "offline", tone: "amber" },
-  pending: { text: "nog niet", tone: "slate" },
+  ok: { text: tr("p.publicatie.cloudflare.gezet"), tone: "green" },
+  skip: { text: tr("p.publicatie.cloudflare.geen_npm"), tone: "slate" },
+  error: { text: tr("common.fout_2"), tone: "red" },
+  offline: { text: tr("common.offline"), tone: "amber" },
+  pending: { text: tr("common.nog_niet"), tone: "slate" },
 };
 
 export default function CloudflarePage() {
@@ -50,8 +51,8 @@ export default function CloudflarePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Cloudflare"
-        description="Sinds 13/12 laat de firewall WAN 80/443 naar NPM alleen toe vanaf Cloudflare (alias Cloudflare_IPs). Een app gaat dus alleen online via een proxied naam (oranje wolk). Publiceren maakt of controleert dat record eerst; mislukt het, dan verandert er niets in NPM. NPM vertrouwt alleen de reeksen van Cloudflare (elke dag opgehaald) en haalt het echte client-IP uit CF-Connecting-IP: NPM, zijn logs, CrowdSec en de apps zien zo het echte IP. RustDesk, TURN en torrent blijven rechtstreeks."
+        title={tr("p.publicatie.cloudflare.cloudflare")}
+        description={tr("p.publicatie.cloudflare.sinds_13_12_laat_de")}
       />
       {q.isError && <Alert>{(q.error as Error).message}</Alert>}
       {q.data && <Body v={q.data} />}
@@ -76,7 +77,7 @@ function Body({ v }: { v: CfView }) {
           {n}
         </Alert>
       ))}
-      <Card title={`Gepubliceerde namen (${v.records.length})`}>
+      <Card title={tr("p.publicatie.cloudflare.gepubliceerde_namen", { count: v.records.length })}>
         {admin && (
           <div className="mb-3 flex gap-2">
             <Button
@@ -85,12 +86,11 @@ function Body({ v }: { v: CfView }) {
               onClick={() =>
                 refresh.mutate(undefined, {
                   onError: (e) =>
-                    toast(errText(e, "Nakijken mislukte."), "error"),
+                    toast(errText(e, tr("p.publicatie.cloudflare.nakijken_mislukte")), "error"),
                 })
               }
             >
-              Nu nakijken
-            </Button>
+              {tr("common.nu_nakijken")}</Button>
             {bad > 0 && (
               <Button
                 disabled={fix.isPending}
@@ -98,33 +98,30 @@ function Body({ v }: { v: CfView }) {
                   fix.mutate(undefined, {
                     onSuccess: () =>
                       toast(
-                        "Oranje wolk gezet waar hij ontbrak, minimum TLS 1.2.",
+                        tr("p.publicatie.cloudflare.oranje_wolk_gezet_waar_hij"),
                       ),
                     onError: (e) =>
-                      toast(errText(e, "Proxied zetten mislukte."), "error"),
+                      toast(errText(e, tr("p.publicatie.cloudflare.proxied_zetten_mislukte")), "error"),
                   })
                 }
               >
-                {bad} herstellen
-              </Button>
+                {tr("p.publicatie.cloudflare.herstellen", { bad })}</Button>
             )}
           </div>
         )}
         <p className="mb-2 text-xs text-slate-500">
-          Laatst nagekeken: {when(v.records_at)} (elke 6 uur, alleen lezen).
-        </p>
+          {tr("p.publicatie.cloudflare.laatst_nagekeken_elke_6_uur", { when: when(v.records_at) })}</p>
         {v.records.length === 0 ? (
           <p className="text-sm text-slate-500">
-            Nog niets nagekeken (een API-token is nodig).
-          </p>
+            {tr("p.publicatie.cloudflare.nog_niets_nagekeken_een_api")}</p>
         ) : (
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>Naam</th>
-                <th className={thClass}>Stand</th>
-                <th className={thClass}>Record</th>
-                <th className={thClass}>Uitleg</th>
+                <th className={thClass}>{tr("common.naam")}</th>
+                <th className={thClass}>{tr("common.stand")}</th>
+                <th className={thClass}>{tr("p.publicatie.cloudflare.record")}</th>
+                <th className={thClass}>{tr("common.uitleg")}</th>
               </tr>
             </thead>
             <tbody>
@@ -146,21 +143,17 @@ function Body({ v }: { v: CfView }) {
           </table>
         )}
       </Card>
-      <Card title="Echt client-IP in NPM (real_ip)">
+      <Card title={tr("p.publicatie.cloudflare.echt_client_ip_in_npm")}>
         <p className="mb-2 text-sm text-slate-500">
-          In /data/nginx/custom/server_proxy.conf op elke node van NPM, tussen
-          markeringen (de rest van het bestand blijft). Na het schrijven nginx
-          -t in de container; faalt dat, dan staat de vorige inhoud terug. Een
-          CF-Connecting-IP van een ander adres dan Cloudflare telt niet.
-        </p>
+          {tr("p.publicatie.cloudflare.in_data_nginx_custom_server")}</p>
         <table className={tableClass}>
           <thead>
             <tr>
-              <th className={thClass}>Node</th>
-              <th className={thClass}>Stand</th>
-              <th className={thClass}>Actueel</th>
-              <th className={thClass}>Gecontroleerd</th>
-              <th className={thClass}>Uitleg</th>
+              <th className={thClass}>{tr("common.node")}</th>
+              <th className={thClass}>{tr("common.stand")}</th>
+              <th className={thClass}>{tr("p.publicatie.cloudflare.actueel")}</th>
+              <th className={thClass}>{tr("common.gecontroleerd")}</th>
+              <th className={thClass}>{tr("common.uitleg")}</th>
             </tr>
           </thead>
           <tbody>
@@ -172,7 +165,7 @@ function Body({ v }: { v: CfView }) {
                     {ripBadge[r.state]?.text ?? r.state}
                   </Badge>
                 </td>
-                <td className={tdClass}>{r.current ? "ja" : "nee"}</td>
+                <td className={tdClass}>{r.current ? tr("common.ja") : tr("common.nee")}</td>
                 <td className={tdClass}>{when(r.checked_at)}</td>
                 <td className={tdClass}>{r.detail}</td>
               </tr>
@@ -181,10 +174,9 @@ function Body({ v }: { v: CfView }) {
         </table>
         <details className="mt-3 text-sm">
           <summary className="cursor-pointer text-slate-500">
-            Reeksen van Cloudflare: {v.ranges.v4.length} IPv4,{" "}
-            {v.ranges.v6.length} IPv6 (
-            {v.ranges.fallback
-              ? "ingebouwde lijst"
+            {tr("p.publicatie.cloudflare.reeksen_van_cloudflare_ipv4", { count: v.ranges.v4.length })}{" "}
+            {tr("p.publicatie.cloudflare.ipv6", { count: v.ranges.v6.length })}{v.ranges.fallback
+              ? tr("p.publicatie.cloudflare.ingebouwde_lijst")
               : `opgehaald ${when(v.ranges.fetched_at)}`}
             ){v.ranges.error ? `; ${v.ranges.error}` : ""}
           </summary>
@@ -219,16 +211,16 @@ function Settings({ v, admin }: { v: CfView; admin: boolean }) {
           setToken("");
           toast("Bewaard.");
         },
-        onError: (e) => toast(errText(e, "Bewaren mislukte."), "error"),
+        onError: (e) => toast(errText(e, tr("common.bewaren_mislukte_2")), "error"),
       },
     );
   return (
-    <Card title="Instellingen">
+    <Card title={tr("common.instellingen")}>
       <div className="grid gap-3 text-sm md:grid-cols-2">
         <label className="space-y-1">
           <span className="text-slate-500">
-            Zone in Cloudflare (leeg = het domein van de publicatie:{" "}
-            {s.effective_zone || "niet ingevuld"})
+            {tr("p.publicatie.cloudflare.zone_in_cloudflare_leeg_het")}{" "}
+            {s.effective_zone || tr("p.publicatie.cloudflare.niet_ingevuld")})
           </span>
           <Input
             value={zone}
@@ -239,9 +231,7 @@ function Settings({ v, admin }: { v: CfView; admin: boolean }) {
         </label>
         <label className="space-y-1">
           <span className="text-slate-500">
-            Doel van nieuwe records (leeg = CNAME naar de zone zelf; een IP
-            geeft een A-record)
-          </span>
+            {tr("p.publicatie.cloudflare.doel_van_nieuwe_records_leeg")}</span>
           <Input
             value={target}
             disabled={!admin}
@@ -251,12 +241,10 @@ function Settings({ v, admin }: { v: CfView; admin: boolean }) {
         </label>
         <label className="space-y-1">
           <span className="text-slate-500">
-            API-token (
-            {s.has_token
+            {tr("p.publicatie.cloudflare.api_token")}{s.has_token
               ? "ingevuld; leeg laten = ongewijzigd"
-              : "nog niet ingevuld"}
-            ). Rechten: Zone: DNS: Edit en Zone: Zone: Read op de zone.
-          </span>
+              : tr("p.publicatie.cloudflare.nog_niet_ingevuld")}
+            {tr("p.publicatie.cloudflare.rechten_zone_dns_edit_en")}</span>
           <Input
             type="password"
             autoComplete="off"
@@ -272,22 +260,19 @@ function Settings({ v, admin }: { v: CfView; admin: boolean }) {
             disabled={!admin}
             onChange={(e) => setRealip(e.target.checked)}
           />{" "}
-          real_ip van Cloudflare op de NPM-nodes
-        </label>
+          {tr("p.publicatie.cloudflare.real_ip_van_cloudflare_op")}</label>
       </div>
       {admin && (
         <div className="mt-3 flex gap-2">
           <Button disabled={save.isPending} onClick={() => send(false)}>
-            Bewaren
-          </Button>
+            {tr("common.bewaren_2")}</Button>
           {s.has_token && (
             <Button
               variant="secondary"
               disabled={save.isPending}
               onClick={() => send(true)}
             >
-              Token weghalen
-            </Button>
+              {tr("p.publicatie.cloudflare.token_weghalen")}</Button>
           )}
         </div>
       )}

@@ -42,6 +42,7 @@ import {
   type DRSchedule,
 } from "@/lib/disaster";
 import { list, probeText, seconds, type TestRun } from "@/lib/failover";
+import { tr } from "@/lib/tr";
 
 const linkClass = "text-brand-600 hover:underline dark:text-brand-500";
 const fmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short" });
@@ -60,7 +61,7 @@ export function DisasterCard({ clusterId, isAdmin }: { clusterId: string; isAdmi
     <Card
       title={
         <span className="flex flex-wrap items-center justify-between gap-2">
-          <span>Rampoefeningen</span>
+          <span>{tr("c.disaster.disaster.rampoefeningen")}</span>
           {isAdmin && (options.allowed || canCreate) && (
             <Button
               variant="secondary"
@@ -68,8 +69,7 @@ export function DisasterCard({ clusterId, isAdmin }: { clusterId: string; isAdmi
               title={canCreate ? undefined : options.kinds.map((k) => k.reason).find(Boolean)}
               onClick={() => setForm("new")}
             >
-              Rampoefening toevoegen
-            </Button>
+              {tr("c.disaster.disaster.rampoefening_toevoegen")}</Button>
           )}
         </span>
       }
@@ -78,22 +78,15 @@ export function DisasterCard({ clusterId, isAdmin }: { clusterId: string; isAdmi
         <Empty>
           {options.reason}.{" "}
           <Link href="/risico" className={linkClass}>
-            Naar Risico
-          </Link>
+            {tr("c.disaster.disaster.naar_risico")}</Link>
           {canCreate && (
             <span className="mt-2 block">
-              Wel kan een DR-repetitie: die zet het hele cluster terug uit de back-ups in afgesloten sandboxes, meet RTO en RPO
-              tegen de doelen ({targetsText(options.targets)}) en verwijdert daarna alles. Het echte cluster merkt er niets van.
-            </span>
+              {tr("c.disaster.disaster.wel_kan_een_dr_repetitie")}{targetsText(options.targets)}{tr("c.disaster.disaster.en_verwijdert_daarna_alles_het")}</span>
           )}
         </Empty>
       ) : items.length === 0 ? (
         <Empty>
-          Nog geen rampoefeningen. Een rampoefening laat in lab of test echt iets uitvallen: een hele Proxmox-host, een dienst op
-          alle nodes, het VIP of een reeks storingen na elkaar. ClusterForge meet elk geraakt cluster, vergelijkt dat met de
-          voorspelling van Wat als en zet daarna alles weer aan. Een DR-repetitie zet het hele cluster terug uit de back-ups, in
-          afgesloten sandboxes, en meet RTO en RPO.
-        </Empty>
+          {tr("c.disaster.disaster.nog_geen_rampoefeningen_een_rampoefening")}</Empty>
       ) : (
         <ul className="divide-y divide-slate-100 dark:divide-slate-800">
           {items.map((s) => (
@@ -109,7 +102,7 @@ export function DisasterCard({ clusterId, isAdmin }: { clusterId: string; isAdmi
         </ul>
       )}
       {form && (
-        <Modal title={form === "new" ? "Rampoefening toevoegen" : "Rampoefening bewerken"} onClose={() => setForm(null)} wide>
+        <Modal title={form === "new" ? tr("c.disaster.disaster.rampoefening_toevoegen") : tr("c.disaster.disaster.rampoefening_bewerken")} onClose={() => setForm(null)} wide>
           <DisasterForm
             clusterId={clusterId}
             initial={form === "new" ? undefined : form}
@@ -166,22 +159,21 @@ function ScenarioRow({
               <>
                 <RunBadge run={s.last_run} />
                 <Link href={reportHref(s.last_run.id)} className={linkClass}>
-                  {running ? "Rapport volgen" : fmt.format(new Date(s.last_run.finished_at ?? s.last_run.created_at))}
+                  {running ? tr("c.disaster.disaster.rapport_volgen") : fmt.format(new Date(s.last_run.finished_at ?? s.last_run.created_at))}
                 </Link>
                 {s.last_run.result && <span className="text-slate-500">{s.last_run.summary}</span>}
               </>
             ) : (
-              <span className="text-slate-500">Nog nooit geoefend.</span>
+              <span className="text-slate-500">{tr("c.disaster.disaster.nog_nooit_geoefend")}</span>
             )}
           </p>
         </div>
         {isAdmin && (
           <div className="flex flex-wrap items-start gap-2">
             <Button variant="secondary" onClick={onEdit}>
-              Bewerken
-            </Button>
+              {tr("common.bewerken")}</Button>
             <Button disabled={!!running || live} onClick={onStart}>
-              {running ? "Loopt…" : dr ? "Voorcontrole en starten" : "Voorspellen en starten"}
+              {running ? tr("c.disaster.disaster.loopt") : dr ? tr("c.disaster.disaster.voorcontrole_en_starten") : tr("c.disaster.disaster.voorspellen_en_starten")}
             </Button>
           </div>
         )}
@@ -219,10 +211,10 @@ function PredictionTable({ clusters }: { clusters: DisasterClusterPlan[] }) {
       <table className={tableClass}>
         <thead className="border-b border-slate-200 dark:border-slate-800">
           <tr>
-            <th className={thClass}>Cluster</th>
-            <th className={thClass}>Rol</th>
-            <th className={thClass}>Voorspeld</th>
-            <th className={thClass}>Gemeten via</th>
+            <th className={thClass}>{tr("common.cluster")}</th>
+            <th className={thClass}>{tr("common.rol")}</th>
+            <th className={thClass}>{tr("c.disaster.disaster.voorspeld")}</th>
+            <th className={thClass}>{tr("c.disaster.disaster.gemeten_via")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -242,7 +234,7 @@ function PredictionTable({ clusters }: { clusters: DisasterClusterPlan[] }) {
                         <span className="font-mono">{v.address}</span> · {probeText(v.probe)}
                       </span>
                     ))
-                  : "de status van het cluster en zijn diensten"}
+                  : tr("c.disaster.disaster.de_status_van_het_cluster")}
               </td>
             </tr>
           ))}
@@ -264,22 +256,20 @@ function StartDialog({ s, onClose }: { s: DisasterScenario; onClose: () => void 
   const confirmed = !!p && p.confirm.every((slug) => (typed[slug] ?? "").trim() === slug);
   const failed = p?.checks.filter((c) => !c.ok).length ?? 0;
   return (
-    <Modal title={`Rampoefening: ${s.name}`} onClose={onClose} wide>
+    <Modal title={tr("c.disaster.disaster.rampoefening", { name: s.name })} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
-        {preview.isLoading && <p className="text-slate-500">Voorcontrole en voorspelling…</p>}
+        {preview.isLoading && <p className="text-slate-500">{tr("c.disaster.disaster.voorcontrole_en_voorspelling")}</p>}
         {preview.error && <Alert>{preview.error.message}</Alert>}
         {p && (
           <>
             <p>
               {s.kind === "sequence"
-                ? `Een reeks van ${p.steps.length} ${p.steps.length === 1 ? "stap" : "stappen"} op ${list(targetNames(p.targets)) || "niets"}`
+                ? tr("c.disaster.disaster.een_reeks_van_op", { count: p.steps.length, v: p.steps.length === 1 ? "stap" : "stappen", list: list(targetNames(p.targets)) || "niets" })
                 : `${p.description}: ${list(targetNames(p.targets)) || "niets"}`}
-              . De storing duurt {duration(s.fault_seconds)}; daarna zet ClusterForge alles weer aan en verwacht het elk cluster
-              binnen {duration(s.recovery_seconds)} weer gezond.
-            </p>
+              {tr("c.disaster.disaster.de_storing_duurt_daarna_zet", { duration: duration(s.fault_seconds), duration2: duration(s.recovery_seconds) })}</p>
             {p.steps.length > 0 && <StepList steps={p.steps} />}
             <div>
-              <h3 className="mb-2 font-medium">Wat de wat-als voorspelt</h3>
+              <h3 className="mb-2 font-medium">{tr("c.disaster.disaster.wat_de_wat_als_voorspelt")}</h3>
               <PredictionTable clusters={p.clusters} />
             </div>
             {p.notes.length > 0 && (
@@ -293,16 +283,16 @@ function StartDialog({ s, onClose }: { s: DisasterScenario; onClose: () => void 
             )}
             {p.skipped.length > 0 && (
               <p className="text-slate-600 dark:text-slate-400">
-                Blijven aan, want ze staan niet in ClusterForge: {list(p.skipped)}.
+                {tr("c.disaster.disaster.blijven_aan_want_ze_staan")}{" "}{list(p.skipped)}.
               </p>
             )}
             <details open={failed > 0} className="rounded-md border border-slate-200 p-3 dark:border-slate-800">
               <summary className="cursor-pointer font-medium">
-                Voorcontrole{" "}
+                {tr("common.voorcontrole")}{" "}
                 <span className="font-normal text-slate-500">
                   {failed === 0
-                    ? `alle ${p.checks.length} controles in orde`
-                    : `${failed} van ${p.checks.length} controles mislukt`}
+                    ? tr("common.alle_controles_in_orde", { count: p.checks.length })
+                    : tr("common.van_controles_mislukt", { failed, count: p.checks.length })}
                 </span>
               </summary>
               <div className="mt-3">
@@ -312,12 +302,10 @@ function StartDialog({ s, onClose }: { s: DisasterScenario; onClose: () => void 
             {p.ok && p.confirm.length > 0 && (
               <div className="space-y-2">
                 <p>
-                  Tik ter bevestiging de slug in van elk cluster dat uitvalt. Afbreken kan op de rapportpagina; ClusterForge zet
-                  dan meteen alles weer aan.
-                </p>
+                  {tr("c.disaster.disaster.tik_ter_bevestiging_de_slug")}</p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {p.confirm.map((slug) => (
-                    <Field key={slug} label={`Tik ${slug} in`} htmlFor={`dr-confirm-${slug}`}>
+                    <Field key={slug} label={tr("c.disaster.disaster.tik_in", { slug })} htmlFor={`dr-confirm-${slug}`}>
                       <Input
                         id={`dr-confirm-${slug}`}
                         autoComplete="off"
@@ -333,7 +321,7 @@ function StartDialog({ s, onClose }: { s: DisasterScenario; onClose: () => void 
         )}
         {err?.code === "precheck_failed" && err.checks ? (
           <div className="space-y-2">
-            <Alert>De rampoefening start niet, omdat de voorcontrole faalt.</Alert>
+            <Alert>{tr("c.disaster.disaster.de_rampoefening_start_niet_omdat")}</Alert>
             <Checks checks={err.checks} />
           </div>
         ) : (
@@ -341,8 +329,7 @@ function StartDialog({ s, onClose }: { s: DisasterScenario; onClose: () => void 
         )}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button
             variant="danger"
             disabled={!p?.ok || !confirmed || run.isPending}
@@ -351,7 +338,7 @@ function StartDialog({ s, onClose }: { s: DisasterScenario; onClose: () => void 
               if (r) router.push(reportHref(r.id));
             }}
           >
-            {run.isPending ? "Voorcontrole…" : "Storing starten en meten"}
+            {run.isPending ? tr("c.disaster.disaster.voorcontrole") : tr("c.disaster.disaster.storing_starten_en_meten")}
           </Button>
         </div>
       </div>
@@ -404,12 +391,12 @@ function DisasterForm({
   const hostOpt = options.hosts.find((h) => hostKey(h.connection_id, h.host) === host);
 
   const defaultName = () => {
-    if (kind === "host_down") return `${hostOpt?.host ?? "Proxmox-host"} valt uit`;
+    if (kind === "host_down") return tr("c.disaster.disaster.valt_uit", { host: hostOpt?.host ?? "Proxmox-host" });
     if (kind === "service_down") return `${unit} valt weg`;
-    if (kind === "sequence") return `Reeks van ${steps.length} ${steps.length === 1 ? "stap" : "stappen"}`;
+    if (kind === "sequence") return tr("c.disaster.disaster.reeks_van", { count: steps.length, v: steps.length === 1 ? "stap" : "stappen" });
     if (kind === "dr_rehearsal")
-      return schedule === "" ? "DR-repetitie" : `DR-repetitie, ${scheduleLabels[schedule].toLowerCase()}`;
-    return "VIP valt weg";
+      return schedule === "" ? tr("c.disaster.disaster.dr_repetitie") : tr("c.disaster.disaster.dr_repetitie_2", { v: scheduleLabels[schedule].toLowerCase() });
+    return tr("c.disaster.disaster.vip_valt_weg");
   };
   const shownName = nameTouched ? name : defaultName();
 
@@ -452,7 +439,7 @@ function DisasterForm({
       onDone();
     } catch (err) {
       setError({
-        message: err instanceof Error ? err.message : "Opslaan mislukt",
+        message: err instanceof Error ? err.message : tr("common.opslaan_mislukt"),
         field: err instanceof ApiError ? err.field : undefined,
       });
     }
@@ -464,7 +451,7 @@ function DisasterForm({
     <form onSubmit={submit} className="space-y-4">
       {error && !error.field && <Alert>{error.message}</Alert>}
       <fieldset>
-        <legend className="mb-1 text-sm font-medium text-slate-700 dark:text-slate-300">Wat valt uit</legend>
+        <legend className="mb-1 text-sm font-medium text-slate-700 dark:text-slate-300">{tr("c.disaster.disaster.wat_valt_uit")}</legend>
         <div className="space-y-2">
           {options.kinds.map((k) => {
             const disabled = !k.available && k.key !== initial?.kind;
@@ -489,7 +476,7 @@ function DisasterForm({
                 <span>
                   <span className="font-medium">{k.label}</span>
                   <span className="block text-xs text-slate-500">
-                    {k.available ? kindHint[k.key] : `Kan nu niet: ${k.reason}`}
+                    {k.available ? kindHint[k.key] : tr("c.disaster.disaster.kan_nu_niet", { reason: k.reason })}
                   </span>
                 </span>
               </label>
@@ -506,17 +493,17 @@ function DisasterForm({
       {kind === "dr_rehearsal" && (
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
-            label="Afgesloten bridge"
+            label={tr("c.disaster.disaster.afgesloten_bridge")}
             htmlFor="dr-bridge"
-            hint="Een Linux-bridge zonder poorten en zonder adres op de Proxmox-host. Bestaat ze niet, dan geeft de voorcontrole de commando's."
+            hint={tr("c.disaster.disaster.een_linux_bridge_zonder_poorten")}
           >
             <Input id="dr-bridge" required maxLength={15} value={bridge} onChange={(e) => setBridge(e.target.value)} />
             {fieldError("bridge")}
           </Field>
           <Field
-            label="Planning"
+            label={tr("c.disaster.disaster.planning")}
             htmlFor="dr-schedule"
-            hint={`In het testvenster: ${options.window}. Elke maand is het eerste venster van de maand.`}
+            hint={tr("c.disaster.disaster.in_het_testvenster_elke_maand", { window: options.window })}
           >
             <Select id="dr-schedule" value={schedule} onChange={(e) => setSchedule(e.target.value as DRSchedule)}>
               {Object.entries(scheduleLabels).map(([k, label]) => (
@@ -528,7 +515,7 @@ function DisasterForm({
             {fieldError("schedule")}
           </Field>
           <Field
-            label="RTO-doel van het cluster, in minuten"
+            label={tr("c.disaster.disaster.rto_doel_van_het_cluster")}
             htmlFor="dr-rto"
             hint={`Hoe lang herstel uit de back-ups mag duren. Leeg is de standaard (${
               t.default_rto_minutes ? `${t.default_rto_minutes} min` : "geen doel"
@@ -545,7 +532,7 @@ function DisasterForm({
             />
           </Field>
           <Field
-            label="RPO-doel van het cluster, in uren"
+            label={tr("c.disaster.disaster.rpo_doel_van_het_cluster")}
             htmlFor="dr-rpo"
             hint={`Hoe oud de gegevens na herstel mogen zijn. Leeg is de standaard (${
               t.default_rpo_hours ? `${t.default_rpo_hours} u` : "geen doel"
@@ -566,9 +553,9 @@ function DisasterForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         {kind === "host_down" && (
-          <Field label="Proxmox-host" htmlFor="dr-host">
+          <Field label={tr("c.disaster.disaster.proxmox_host")} htmlFor="dr-host">
             <Select id="dr-host" required value={host} onChange={(e) => setHost(e.target.value)}>
-              {options.hosts.length === 0 && <option value="">Geen host met een node van dit cluster</option>}
+              {options.hosts.length === 0 && <option value="">{tr("c.disaster.disaster.geen_host_met_een_node")}</option>}
               {options.hosts.map((h) => (
                 <option key={hostKey(h.connection_id, h.host)} value={hostKey(h.connection_id, h.host)}>
                   {h.host} ({h.connection})
@@ -577,15 +564,15 @@ function DisasterForm({
             </Select>
             {hostOpt && (
               <p className="mt-1 text-xs text-slate-500">
-                Gaat hard uit: {list([...hostOpt.nodes, ...hostOpt.others])}.
-                {hostOpt.others.length > 0 && " Die van andere clusters vallen dus mee uit."}
+                {tr("c.disaster.disaster.gaat_hard_uit")}{" "}{list([...hostOpt.nodes, ...hostOpt.others])}.
+                {hostOpt.others.length > 0 && tr("c.disaster.disaster.die_van_andere_clusters_vallen")}
               </p>
             )}
             {fieldError("host")}
           </Field>
         )}
         {kind === "service_down" && (
-          <Field label="Dienst" htmlFor="dr-unit">
+          <Field label={tr("common.dienst")} htmlFor="dr-unit">
             <Select id="dr-unit" value={unit} onChange={(e) => setUnit(e.target.value)}>
               {(options.units.length ? options.units : [unit]).map((u) => (
                 <option key={u} value={u}>
@@ -599,14 +586,14 @@ function DisasterForm({
         {kind !== "dr_rehearsal" && (
           <>
             <Field
-              label="Duur van de storing in seconden"
+              label={tr("c.disaster.disaster.duur_van_de_storing_in")}
               htmlFor="dr-fault"
               hint={
                 kind === "host_down"
-                  ? `Minstens ${kindOpt?.min_fault_seconds ?? 100} s: na een harde stop is een node pas na 90 s zonder heartbeat down.`
+                  ? tr("c.disaster.disaster.minstens_s_na_een_harde", { min_fault_seconds: kindOpt?.min_fault_seconds ?? 100 })
                   : kind === "sequence"
-                    ? `Tussen ${kindOpt?.min_fault_seconds ?? 20} en 600 s. Elke stap blijft aan tot het einde; dan heft ClusterForge alles op.`
-                    : `Tussen ${kindOpt?.min_fault_seconds ?? 20} en 600 s.`
+                    ? tr("c.disaster.disaster.tussen_en_600_s_elke", { min_fault_seconds: kindOpt?.min_fault_seconds ?? 20 })
+                    : tr("c.disaster.disaster.tussen_en_600_s", { min_fault_seconds: kindOpt?.min_fault_seconds ?? 20 })
               }
             >
               <Input
@@ -624,9 +611,9 @@ function DisasterForm({
               {fieldError("fault_seconds")}
             </Field>
             <Field
-              label="Weer gezond binnen, in seconden"
+              label={tr("c.disaster.disaster.weer_gezond_binnen_in_seconden")}
               htmlFor="dr-recovery"
-              hint="Na het terugzetten. Duurt het langer, dan is de uitslag een waarschuwing."
+              hint={tr("c.disaster.disaster.na_het_terugzetten_duurt_het")}
             >
               <Input
                 id="dr-recovery"
@@ -644,7 +631,7 @@ function DisasterForm({
             </Field>
           </>
         )}
-        <Field label="Naam" htmlFor="dr-name">
+        <Field label={tr("common.naam")} htmlFor="dr-name">
           <Input
             id="dr-name"
             required
@@ -662,11 +649,10 @@ function DisasterForm({
       <div className="flex flex-wrap justify-between gap-2">
         <div className="flex gap-2">
           <Button type="submit" disabled={busy}>
-            {busy ? "Opslaan…" : initial ? "Opslaan" : "Toevoegen"}
+            {busy ? tr("c.disaster.disaster.opslaan") : initial ? tr("common.opslaan") : tr("common.toevoegen")}
           </Button>
           <Button type="button" variant="secondary" onClick={onDone}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
         </div>
         {initial && (
           <Button
@@ -674,18 +660,17 @@ function DisasterForm({
             variant="secondary-danger"
             disabled={busy}
             onClick={async () => {
-              if (!await askConfirm(`Rampoefening ${initial.name} verwijderen? De rapporten van eerdere runs blijven bewaard.`))
+              if (!await askConfirm(tr("c.disaster.disaster.rampoefening_verwijderen_de_rapporten_va", { name: initial.name })))
                 return;
               try {
                 await remove.mutateAsync(initial.id);
                 onDone();
               } catch (err) {
-                setError({ message: err instanceof Error ? err.message : "Verwijderen mislukt" });
+                setError({ message: err instanceof Error ? err.message : tr("c.disaster.disaster.verwijderen_mislukt") });
               }
             }}
           >
-            Verwijderen
-          </Button>
+            {tr("common.verwijderen")}</Button>
         )}
       </div>
     </form>
@@ -694,13 +679,13 @@ function DisasterForm({
 
 const kindHint: Record<DisasterKind, string> = {
   host_down:
-    "Alle gekoppelde VM's op één Proxmox-host gaan tegelijk hard uit, zoals bij een stroomonderbreking. De host zelf blijft aan.",
-  service_down: "Eén dienst stopt op alle nodes van dit cluster tegelijk.",
+    tr("c.disaster.disaster.alle_gekoppelde_vm_s_op"),
+  service_down: tr("c.disaster.disaster.een_dienst_stopt_op_alle"),
   vip_loss: "keepalived stopt op alle nodes, zodat geen node het VIP heeft.",
   sequence:
-    "Tot vijf storingen na elkaar op gekozen nodes: VRRP blokkeren, een interface down, een poort dicht, vertraging, een volle schijf of een dienst stoppen. Valt ClusterForge weg, dan heft de agent ze zelf op.",
+    tr("c.disaster.disaster.tot_vijf_storingen_na_elkaar"),
   dr_rehearsal:
-    "Elke node komt terug uit zijn nieuwste back-up, als sandbox aan een afgesloten bridge. ClusterForge controleert of het cluster werkt, meet RTO en RPO en verwijdert daarna alles. Het echte cluster merkt er niets van, dus dit kan ook op prod.",
+    tr("c.disaster.disaster.elke_node_komt_terug_uit"),
 };
 
 const maxSteps = 5;
@@ -792,11 +777,9 @@ function StepsEditor({
   };
   return (
     <fieldset>
-      <legend className="mb-1 text-sm font-medium text-slate-700 dark:text-slate-300">Stappen</legend>
+      <legend className="mb-1 text-sm font-medium text-slate-700 dark:text-slate-300">{tr("c.disaster.disaster.stappen")}</legend>
       <p className="mb-2 text-xs text-slate-500">
-        Elke stap begint zoveel seconden na de start van de storing en blijft aan tot het einde. De VIP-houder is de node die bij
-        de start het VIP heeft.
-      </p>
+        {tr("c.disaster.disaster.elke_stap_begint_zoveel_seconden")}</p>
       <ol className="space-y-3">
         {steps.map((st, i) => {
           const id = `dr-step-${i}`;
@@ -810,18 +793,17 @@ function StepsEditor({
           return (
             <li key={i} className="rounded-md border border-slate-200 p-3 dark:border-slate-800">
               <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="text-sm font-medium">Stap {i + 1}</span>
+                <span className="text-sm font-medium">{tr("c.disaster.disaster.stap", { v: i + 1 })}</span>
                 <Button
                   type="button"
                   variant="ghost"
                   disabled={steps.length === 1}
                   onClick={() => setSteps(steps.filter((_, j) => j !== i))}
                 >
-                  Weghalen
-                </Button>
+                  {tr("common.weghalen")}</Button>
               </div>
               <div className="grid gap-3 sm:grid-cols-[7rem_1fr_1fr]">
-                <Field label="Na seconden" htmlFor={`${id}-at`}>
+                <Field label={tr("c.disaster.disaster.na_seconden")} htmlFor={`${id}-at`}>
                   <Input
                     id={`${id}-at`}
                     type="number"
@@ -832,7 +814,7 @@ function StepsEditor({
                     onChange={(e) => change(i, { at_seconds: Number(e.target.value) })}
                   />
                 </Field>
-                <Field label="Wat" htmlFor={`${id}-action`}>
+                <Field label={tr("common.wat")} htmlFor={`${id}-action`}>
                   <Select
                     id={`${id}-action`}
                     value={st.action}
@@ -845,7 +827,7 @@ function StepsEditor({
                     ))}
                   </Select>
                 </Field>
-                <Field label="Op" htmlFor={`${id}-on`}>
+                <Field label={tr("c.disaster.disaster.op")} htmlFor={`${id}-on`}>
                   <Select
                     id={`${id}-on`}
                     value={st.on}
@@ -864,7 +846,7 @@ function StepsEditor({
                       return (
                         <option key={on} value={on} disabled={off && on !== st.on}>
                           {onLabels[on]}
-                          {off ? " (geen node heeft nu het VIP)" : ""}
+                          {off ? tr("c.disaster.disaster.geen_node_heeft_nu_het") : ""}
                         </option>
                       );
                     })}
@@ -874,7 +856,7 @@ function StepsEditor({
               {(st.on === "node" || st.action !== "vrrp_block") && (
                 <div className="mt-3 grid gap-3 sm:grid-cols-3">
                   {st.on === "node" && (
-                    <Field label="Node" htmlFor={`${id}-node`}>
+                    <Field label={tr("common.node")} htmlFor={`${id}-node`}>
                       <Select
                         id={`${id}-node`}
                         value={st.node_id ?? ""}
@@ -890,7 +872,7 @@ function StepsEditor({
                     </Field>
                   )}
                   {(st.action === "link_down" || st.action === "netem") && (
-                    <Field label="Interface" htmlFor={`${id}-iface`}>
+                    <Field label={tr("c.disaster.disaster.interface")} htmlFor={`${id}-iface`}>
                       <Select
                         id={`${id}-iface`}
                         value={st.interface ?? ""}
@@ -899,16 +881,16 @@ function StepsEditor({
                         {(ifaces.includes(st.interface ?? "") || !st.interface ? ifaces : [st.interface!, ...ifaces]).map((x) => (
                           <option key={x} value={x}>
                             {x}
-                            {targets.some((n) => n.primary === x) ? " (naar ClusterForge)" : ""}
+                            {targets.some((n) => n.primary === x) ? tr("c.disaster.disaster.naar_clusterforge") : ""}
                           </option>
                         ))}
-                        {ifaces.length === 0 && !st.interface && <option value="">Geen interface bekend</option>}
+                        {ifaces.length === 0 && !st.interface && <option value="">{tr("c.disaster.disaster.geen_interface_bekend")}</option>}
                       </Select>
                     </Field>
                   )}
                   {st.action === "netem" && (
                     <>
-                      <Field label="Vertraging in ms" htmlFor={`${id}-delay`}>
+                      <Field label={tr("c.disaster.disaster.vertraging_in_ms")} htmlFor={`${id}-delay`}>
                         <Input
                           id={`${id}-delay`}
                           type="number"
@@ -918,7 +900,7 @@ function StepsEditor({
                           onChange={(e) => change(i, { delay_ms: Number(e.target.value) })}
                         />
                       </Field>
-                      <Field label="Pakketverlies in %" htmlFor={`${id}-loss`}>
+                      <Field label={tr("c.disaster.disaster.pakketverlies_in")} htmlFor={`${id}-loss`}>
                         <Input
                           id={`${id}-loss`}
                           type="number"
@@ -931,7 +913,7 @@ function StepsEditor({
                     </>
                   )}
                   {st.action === "port_block" && (
-                    <Field label="TCP-poort" htmlFor={`${id}-port`}>
+                    <Field label={tr("c.disaster.disaster.tcp_poort")} htmlFor={`${id}-port`}>
                       <Input
                         id={`${id}-port`}
                         type="number"
@@ -943,7 +925,7 @@ function StepsEditor({
                     </Field>
                   )}
                   {st.action === "disk_fill" && (
-                    <Field label="Schijf vullen tot %" htmlFor={`${id}-fill`}>
+                    <Field label={tr("c.disaster.disaster.schijf_vullen_tot")} htmlFor={`${id}-fill`}>
                       <Input
                         id={`${id}-fill`}
                         type="number"
@@ -955,29 +937,26 @@ function StepsEditor({
                     </Field>
                   )}
                   {st.action === "service_stop" && (
-                    <Field label="Dienst" htmlFor={`${id}-unit`}>
+                    <Field label={tr("common.dienst")} htmlFor={`${id}-unit`}>
                       <Select id={`${id}-unit`} value={st.unit ?? ""} onChange={(e) => change(i, { unit: e.target.value })}>
                         {(units.includes(st.unit ?? "") || !st.unit ? units : [st.unit!, ...units]).map((u) => (
                           <option key={u} value={u}>
                             {u}
                           </option>
                         ))}
-                        {units.length === 0 && !st.unit && <option value="">Geen dienst om te stoppen</option>}
+                        {units.length === 0 && !st.unit && <option value="">{tr("c.disaster.disaster.geen_dienst_om_te_stoppen")}</option>}
                       </Select>
                     </Field>
                   )}
                 </div>
               )}
               <p className="mt-2 text-xs text-slate-500">
-                {targets.length ? `Raakt ${list(targets.map((n) => n.hostname))}.` : "Raakt nu geen enkele node."}
+                {targets.length ? tr("c.disaster.disaster.raakt", { list: list(targets.map((n) => n.hostname)) }) : tr("c.disaster.disaster.raakt_nu_geen_enkele_node")}
               </p>
               {cut.length > 0 && (
                 <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
-                  Via {st.interface} praat de agent op {list(cut)} met ClusterForge (of dat is niet bekend). ClusterForge kan deze
-                  storing daar niet verlengen of opheffen: de agent zet {st.interface} zelf weer aan, hoogstens {cutOffMaxSeconds}{" "}
-                  s na de stap en ook na een herstart. Daarom moet de stap in de laatste {cutOffMaxSeconds} s van de storing
-                  vallen en volgt er op die node geen stap meer.
-                </p>
+                  {tr("c.disaster.disaster.via")}{" "}{st.interface} {" "}{tr("c.disaster.disaster.praat_de_agent_op")}{" "}{list(cut)} {" "}{tr("c.disaster.disaster.met_clusterforge_of_dat_is")}{" "}{st.interface} {" "}{tr("c.disaster.disaster.zelf_weer_aan_hoogstens", { cutOffMaxSeconds })}{" "}
+                  {tr("c.disaster.disaster.s_na_de_stap_en", { cutOffMaxSeconds })}</p>
               )}
             </li>
           );
@@ -988,14 +967,13 @@ function StepsEditor({
           type="button"
           variant="secondary"
           disabled={steps.length >= maxSteps}
-          title={steps.length >= maxSteps ? `Een reeks heeft hoogstens ${maxSteps} stappen` : undefined}
+          title={steps.length >= maxSteps ? tr("c.disaster.disaster.een_reeks_heeft_hoogstens_stappen", { maxSteps }) : undefined}
           onClick={() => {
             const last = steps.reduce((m, s) => Math.max(m, s.at_seconds), -10);
             setSteps([...steps, newStep(options, Math.min(Math.max(0, fault - 1), last + 10))]);
           }}
         >
-          Stap toevoegen
-        </Button>
+          {tr("c.disaster.disaster.stap_toevoegen")}</Button>
       </div>
       {error}
     </fieldset>
@@ -1013,14 +991,12 @@ function StepList({ steps, report = false }: { steps: DisasterPlannedStep[]; rep
           <span>
             {st.text}
             <span className="block text-xs text-slate-500">
-              {st.nodes.length ? list(st.nodes.map((n) => n.hostname)) : "geen node"}
-              {report && (st.ran_ms !== null ? ` · liep na ${seconds(st.ran_ms)}` : " · liep niet")}
+              {st.nodes.length ? list(st.nodes.map((n) => n.hostname)) : tr("c.disaster.disaster.geen_node")}
+              {report && (st.ran_ms !== null ? ` · liep na ${seconds(st.ran_ms)}` : tr("c.disaster.disaster.liep_niet"))}
             </span>
             {st.nodes.some((n) => n.cut_off) && (
               <span className="block text-xs text-amber-700 dark:text-amber-400">
-                Interface naar ClusterForge op {list(st.nodes.filter((n) => n.cut_off).map((n) => n.hostname))}: de agent zet hem
-                na hoogstens {cutOffMaxSeconds} s zelf weer aan.
-              </span>
+                {tr("c.disaster.disaster.interface_naar_clusterforge_op")}{" "}{list(st.nodes.filter((n) => n.cut_off).map((n) => n.hostname))}{tr("c.disaster.disaster.de_agent_zet_hem_na", { cutOffMaxSeconds })}</span>
             )}
             {st.results
               .filter((r) => r.error)
@@ -1043,38 +1019,37 @@ export function DisasterReportView({ run, d }: { run: TestRun; d: DisasterReport
     <>
       <Card>
         <dl className="grid gap-x-4 gap-y-2.5 text-sm sm:grid-cols-[9rem_1fr]">
-          <dt className="text-slate-500">Storing</dt>
+          <dt className="text-slate-500">{tr("c.disaster.disaster.storing")}</dt>
           <dd>
             {d.kind === "sequence" ? (
               <StepList steps={d.steps} report />
             ) : (
               `${d.description}: ${list(targetNames(d.targets)) || "niets"}`
             )}
-            {d.skipped.length > 0 && <span className="block text-xs text-slate-500">Bleven aan: {list(d.skipped)}</span>}
+            {d.skipped.length > 0 && <span className="block text-xs text-slate-500">{tr("c.disaster.disaster.bleven_aan")}{" "}{list(d.skipped)}</span>}
           </dd>
-          <dt className="text-slate-500">Verwacht</dt>
+          <dt className="text-slate-500">{tr("common.verwacht")}</dt>
           <dd>
             {expectText({
               fault_seconds: Math.round(d.fault_ms / 1000),
               recovery_seconds: Math.round(d.expect_recovery_ms / 1000),
             })}
           </dd>
-          <dt className="text-slate-500">Resultaat</dt>
+          <dt className="text-slate-500">{tr("c.disaster.disaster.resultaat")}</dt>
           <dd className={cx(run.result === "fail" || run.result === "error" ? "text-red-700 dark:text-red-300" : "")}>
-            {run.summary || (run.job_status === "queued" ? "De rampoefening wacht op haar beurt." : "De rampoefening loopt…")}
+            {run.summary || (run.job_status === "queued" ? tr("c.disaster.disaster.de_rampoefening_wacht_op_haar") : tr("c.disaster.disaster.de_rampoefening_loopt"))}
           </dd>
           {d.recovery_ms !== null && (
             <>
-              <dt className="text-slate-500">Weer gezond na</dt>
+              <dt className="text-slate-500">{tr("c.disaster.disaster.weer_gezond_na")}</dt>
               <dd className="tabular-nums">
-                {offset(d.recovery_ms)} na het terugzetten
-                {d.total_ms !== null && <span className="text-slate-500"> ({offset(d.total_ms)} na de storing)</span>}
+                {offset(d.recovery_ms)} {" "}{tr("c.disaster.disaster.na_het_terugzetten")}{d.total_ms !== null && <span className="text-slate-500"> ({offset(d.total_ms)} {" "}{tr("c.disaster.disaster.na_de_storing")}</span>}
               </dd>
             </>
           )}
           {d.target_results.some((t) => t.error) && (
             <>
-              <dt className="text-slate-500">Niet gelukt</dt>
+              <dt className="text-slate-500">{tr("c.disaster.disaster.niet_gelukt")}</dt>
               <dd className="text-red-700 dark:text-red-300">
                 {d.target_results
                   .filter((t) => t.error)
@@ -1085,13 +1060,13 @@ export function DisasterReportView({ run, d }: { run: TestRun; d: DisasterReport
           )}
           {run.finished_at && (
             <>
-              <dt className="text-slate-500">Klaar</dt>
+              <dt className="text-slate-500">{tr("common.klaar")}</dt>
               <dd>{fmt.format(new Date(run.finished_at))}</dd>
             </>
           )}
         </dl>
       </Card>
-      <Card title="Voorspeld tegen gemeten">
+      <Card title={tr("c.disaster.disaster.voorspeld_tegen_gemeten")}>
         <ComparisonTable d={d} />
         {d.notes.length > 0 && (
           <ul className="mt-4 list-disc space-y-1 pl-5 text-xs text-slate-500">
@@ -1109,7 +1084,7 @@ export function DisasterReportView({ run, d }: { run: TestRun; d: DisasterReport
 // recoveredText zegt wanneer een cluster weer gezond was.
 function recoveredText(c: DisasterReport["clusters"][number]) {
   if (c.recovered_ms !== null) return `na ${offset(c.recovered_ms)}`;
-  return c.match === "not_recovered" ? "niet" : "—";
+  return c.match === "not_recovered" ? tr("c.disaster.disaster.niet") : "—";
 }
 
 // ComparisonList is de vergelijking op een smal scherm, een blok per cluster.
@@ -1133,21 +1108,21 @@ function ComparisonList({ d }: { d: DisasterReport }) {
               <Badge tone={m.tone}>{m.label}</Badge>
             </div>
             <p>
-              <span className="text-slate-500">Voorspeld </span>
+              <span className="text-slate-500">{tr("c.disaster.disaster.voorspeld")}{" "}</span>
               <Prediction p={c.predicted} />
             </p>
             <p>
-              <span className="text-slate-500">Gemeten </span>
+              <span className="text-slate-500">{tr("c.disaster.disaster.gemeten")}{" "}</span>
               {c.match === "unknown" && c.measured.status === "unknown" ? (
-                <span className="text-slate-400">nog niet gemeten</span>
+                <span className="text-slate-400">{tr("c.disaster.disaster.nog_niet_gemeten")}</span>
               ) : (
                 <Prediction p={c.measured} />
               )}
             </p>
             <p className={cx("tabular-nums", c.slow && "text-amber-700 dark:text-amber-400")}>
-              <span className="text-slate-500">Weer gezond </span>
+              <span className="text-slate-500">{tr("c.disaster.disaster.weer_gezond")}{" "}</span>
               {recoveredText(c)}
-              {c.slow && " (trager dan verwacht)"}
+              {c.slow && tr("c.disaster.disaster.trager_dan_verwacht")}
             </p>
           </li>
         );
@@ -1164,12 +1139,12 @@ function ComparisonTable({ d }: { d: DisasterReport }) {
         <table className={tableClass}>
           <thead className="border-b border-slate-200 dark:border-slate-800">
             <tr>
-              <th className={thClass}>Cluster</th>
-              <th className={thClass}>Rol</th>
-              <th className={thClass}>Voorspeld</th>
-              <th className={thClass}>Gemeten</th>
-              <th className={thClass}>Uitkomst</th>
-              <th className={thClass}>Weer gezond</th>
+              <th className={thClass}>{tr("common.cluster")}</th>
+              <th className={thClass}>{tr("common.rol")}</th>
+              <th className={thClass}>{tr("c.disaster.disaster.voorspeld")}</th>
+              <th className={thClass}>{tr("c.disaster.disaster.gemeten")}</th>
+              <th className={thClass}>{tr("common.uitkomst")}</th>
+              <th className={thClass}>{tr("c.disaster.disaster.weer_gezond")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1186,7 +1161,7 @@ function ComparisonTable({ d }: { d: DisasterReport }) {
                   </td>
                   <td className={tdClass}>
                     {c.match === "unknown" && c.measured.status === "unknown" ? (
-                      <span className="text-slate-400">nog niet gemeten</span>
+                      <span className="text-slate-400">{tr("c.disaster.disaster.nog_niet_gemeten")}</span>
                     ) : (
                       <Prediction p={c.measured} />
                     )}
@@ -1196,7 +1171,7 @@ function ComparisonTable({ d }: { d: DisasterReport }) {
                   </td>
                   <td className={cx(tdClass, "whitespace-nowrap tabular-nums", c.slow && "text-amber-700 dark:text-amber-400")}>
                     {recoveredText(c)}
-                    {c.slow && <span className="block text-xs">trager dan verwacht</span>}
+                    {c.slow && <span className="block text-xs">{tr("c.disaster.disaster.trager_dan_verwacht_2")}</span>}
                   </td>
                 </tr>
               );
@@ -1217,10 +1192,10 @@ function offset(ms: number) {
 }
 
 const markers: Partial<Record<TestRun["timeline"][number]["kind"], { color: string; label: string }>> = {
-  fault: { color: "bg-red-600", label: "Storing" },
-  clear: { color: "bg-slate-500", label: "Terugzetten" },
-  ready: { color: "bg-slate-400", label: "Nodes klaar" },
-  return: { color: "bg-violet-600", label: "Cluster weer gezond" },
+  fault: { color: "bg-red-600", label: tr("c.disaster.disaster.storing") },
+  clear: { color: "bg-slate-500", label: tr("common.terugzetten") },
+  ready: { color: "bg-slate-400", label: tr("c.disaster.disaster.nodes_klaar") },
+  return: { color: "bg-violet-600", label: tr("c.disaster.disaster.cluster_weer_gezond") },
 };
 
 // DisasterTimeline toont per VIP een balk, groen of rood, met de storing,
@@ -1233,7 +1208,7 @@ function DisasterTimeline({ run, d }: { run: TestRun; d: DisasterReport }) {
   const names = Object.fromEntries(d.clusters.map((c) => [c.id, c.name]));
   const lines = events.filter((e) => markers[e.kind]);
   return (
-    <Card title="Tijdlijn">
+    <Card title={tr("common.tijdlijn")}>
       <div className="space-y-4">
         {d.vips.map((v) => (
           <div key={`${v.cluster_id}-${v.address}`}>
@@ -1243,14 +1218,14 @@ function DisasterTimeline({ run, d }: { run: TestRun; d: DisasterReport }) {
             <div className="relative">
               <div
                 className="relative h-5 overflow-hidden rounded bg-slate-100 dark:bg-slate-800"
-                aria-label={`Probe op ${v.address}`}
+                aria-label={tr("c.disaster.disaster.probe_op", { address: v.address })}
               >
                 {v.segments.map((s, i) => (
                   <div
                     key={i}
                     className={cx("absolute inset-y-0", s.ok ? "bg-emerald-500" : "bg-red-500")}
                     style={{ left: pct(s.from_ms), width: `calc(${pct(s.to_ms - s.from_ms)} + 1px)` }}
-                    title={`${s.ok ? "Bereikbaar" : "Onbereikbaar"} van ${seconds(s.from_ms)} tot ${seconds(s.to_ms)}`}
+                    title={tr("c.disaster.disaster.van_tot", { v: s.ok ? "Bereikbaar" : "Onbereikbaar", seconds: seconds(s.from_ms), seconds2: seconds(s.to_ms) })}
                   />
                 ))}
               </div>
@@ -1274,8 +1249,8 @@ function DisasterTimeline({ run, d }: { run: TestRun; d: DisasterReport }) {
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
           {d.vips.length > 0 && (
             <>
-              <Legend color="bg-emerald-500" label="VIP bereikbaar" />
-              <Legend color="bg-red-500" label="VIP onbereikbaar" />
+              <Legend color="bg-emerald-500" label={tr("c.disaster.disaster.vip_bereikbaar")} />
+              <Legend color="bg-red-500" label={tr("c.disaster.disaster.vip_onbereikbaar")} />
             </>
           )}
           {Object.values(markers)

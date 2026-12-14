@@ -5,6 +5,7 @@ import { Modal } from "@/components/Modal";
 import { ActionModal } from "@/components/publish/ActionModal";
 import { Alert, Button, Field, Input, Select } from "@/components/ui";
 import { useSetHostCss, type PublishAction, type PublishHost, type PublishOverview } from "@/lib/publish";
+import { tr } from "@/lib/tr";
 
 // HostEditor: een proxy host toevoegen of volledig bewerken (fase 42): namen,
 // doel, certificaat, SSL-opties en de eigen Advanced. Het blok van
@@ -111,7 +112,7 @@ export function HostEditor({ host, ov, onClose }: { host: PublishHost | null; ov
 
   const fields = (
     <div className="space-y-3">
-      <Field label={host ? "Namen (één per regel)" : "Naam of subdomein"} htmlFor="he-names">
+      <Field label={host ? tr("c.publish.hosteditor.namen_een_per_regel") : tr("c.publish.hosteditor.naam_of_subdomein")} htmlFor="he-names">
         {host ? (
           <textarea
             id="he-names"
@@ -121,25 +122,25 @@ export function HostEditor({ host, ov, onClose }: { host: PublishHost | null; ov
             onChange={(e) => set("names", e.target.value)}
           />
         ) : (
-          <Input id="he-names" value={f.names} placeholder={`app of app.${ov.settings.domain}`} onChange={(e) => set("names", e.target.value)} />
+          <Input id="he-names" value={f.names} placeholder={tr("c.publish.hosteditor.app_of_app", { domain: ov.settings.domain })} onChange={(e) => set("names", e.target.value)} />
         )}
       </Field>
       {host?.typo_domains && (
         <Button variant="secondary" onClick={() => set("names", host.typo_domains!.join("\n"))}>
-          Tikfout rechtzetten: {host.typo}
+          {tr("c.publish.hosteditor.tikfout_rechtzetten")}{" "}{host.typo}
         </Button>
       )}
       <div className="grid gap-3 sm:grid-cols-[7rem_1fr_7rem]">
-        <Field label="Schema" htmlFor="he-scheme">
+        <Field label={tr("c.publish.hosteditor.schema")} htmlFor="he-scheme">
           <Select id="he-scheme" value={f.scheme} onChange={(e) => set("scheme", e.target.value)}>
-            <option value="http">http</option>
-            <option value="https">https</option>
+            <option value="http">{tr("c.publish.hosteditor.http")}</option>
+            <option value="https">{tr("c.publish.hosteditor.https")}</option>
           </Select>
         </Field>
-        <Field label="Doel (IP of naam)" htmlFor="he-host">
+        <Field label={tr("c.publish.hosteditor.doel_ip_of_naam")} htmlFor="he-host">
           <Input id="he-host" value={f.host} onChange={(e) => set("host", e.target.value)} />
         </Field>
-        <Field label="Poort" htmlFor="he-port">
+        <Field label={tr("common.poort")} htmlFor="he-port">
           <Input id="he-port" inputMode="numeric" value={f.port} onChange={(e) => set("port", e.target.value)} />
         </Field>
       </div>
@@ -155,17 +156,16 @@ export function HostEditor({ host, ov, onClose }: { host: PublishHost | null; ov
             }))
           }
         >
-          Voorstel invullen: {host.suggest.forward_scheme}://{host.suggest.forward_host}:{host.suggest.forward_port}
-        </Button>
+          {tr("c.publish.hosteditor.voorstel_invullen", { forward_scheme: host.suggest.forward_scheme, forward_host: host.suggest.forward_host, forward_port: host.suggest.forward_port })}</Button>
       )}
-      <Field label="Certificaat" htmlFor="he-ssl">
+      <Field label={tr("c.publish.hosteditor.certificaat")} htmlFor="he-ssl">
         <Select id="he-ssl" value={f.ssl} onChange={(e) => set("ssl", e.target.value)}>
           {host && (
-            <option value="">ongewijzigd{host.certificate_name ? ` (${host.certificate_name})` : host.certificate_id ? "" : " (geen)"}</option>
+            <option value="">{tr("c.publish.hosteditor.ongewijzigd")}{host.certificate_name ? ` (${host.certificate_name})` : host.certificate_id ? "" : tr("c.publish.hosteditor.geen")}</option>
           )}
-          <option value="auto">automatisch: passend certificaat, anders Let&apos;s Encrypt</option>
-          <option value="new">nieuw aanvragen bij Let&apos;s Encrypt</option>
-          <option value="none">geen (alleen http)</option>
+          <option value="auto">{tr("c.publish.hosteditor.automatisch_passend_certificaat_anders_l")}</option>
+          <option value="new">{tr("c.publish.hosteditor.nieuw_aanvragen_bij_let_s")}</option>
+          <option value="none">{tr("c.publish.hosteditor.geen_alleen_http")}</option>
           {certs.map((c) => (
             <option key={c.id} value={String(c.id)}>
               {c.name}
@@ -196,7 +196,7 @@ export function HostEditor({ host, ov, onClose }: { host: PublishHost | null; ov
           </label>
         ))}
       </div>
-      <Field label="Eigen Advanced (nginx)" htmlFor="he-adv">
+      <Field label={tr("c.publish.hosteditor.eigen_advanced_nginx")} htmlFor="he-adv">
         <textarea
           id="he-adv"
           rows={5}
@@ -207,14 +207,14 @@ export function HostEditor({ host, ov, onClose }: { host: PublishHost | null; ov
         />
       </Field>
       {host?.authentik === "beschermd" && (
-        <p className="text-xs text-slate-500">De forward auth van Authentik blijft staan; die gaat aan of uit met de knop in de lijst.</p>
+        <p className="text-xs text-slate-500">{tr("c.publish.hosteditor.de_forward_auth_van_authentik")}</p>
       )}
       {host && <HostCss host={host} />}
-      <Button onClick={() => setShown(draft)}>{shown ? "Voorbeeld bijwerken" : "Voorbeeld"}</Button>
+      <Button onClick={() => setShown(draft)}>{shown ? tr("c.publish.hosteditor.voorbeeld_bijwerken") : tr("c.publish.hosteditor.voorbeeld")}</Button>
     </div>
   );
 
-  const title = host ? `${host.domains[0]} bewerken` : "Proxy host toevoegen";
+  const title = host ? `${host.domains[0]} bewerken` : tr("c.publish.hosteditor.proxy_host_toevoegen");
   if (!shown) {
     return (
       <Modal title={title} onClose={onClose} wide>
@@ -238,31 +238,29 @@ function HostCss({ host }: { host: PublishHost }) {
   const dirty = css.trim() !== (host.css_set ?? "");
   if (apply) {
     return (
-      <ActionModal title={`Sjabloon op ${host.domains[0]}`} action={{ action: "theme_many", hosts: [host.id] }} onClose={() => setApply(false)} />
+      <ActionModal title={tr("c.publish.hosteditor.sjabloon_op", { v: host.domains[0] })} action={{ action: "theme_many", hosts: [host.id] }} onClose={() => setApply(false)} />
     );
   }
   return (
     <div className="space-y-2 rounded border border-slate-200 p-3 dark:border-slate-800">
-      <Field label="Css-bestand voor het sjabloon" htmlFor="he-css">
+      <Field label={tr("c.publish.hosteditor.css_bestand_voor_het_sjabloon")} htmlFor="he-css">
         <Input
           id="he-css"
           value={css}
-          placeholder={host.css_set ? "" : host.css ? `standaard: ${host.css}` : "geen standaard-css; vul een adres in"}
+          placeholder={host.css_set ? "" : host.css ? `standaard: ${host.css}` : tr("c.publish.hosteditor.geen_standaard_css_vul_een")}
           onChange={(e) => setCss(e.target.value)}
         />
       </Field>
       <p className="text-xs text-slate-500">
-        Leeg is de standaard, een streepje (-) is geen thema op deze host.{" "}
-        {host.themed ? "Het sjabloon staat nu op deze host." : "Het sjabloon staat nog niet op deze host."}
+        {tr("c.publish.hosteditor.leeg_is_de_standaard_een")}{" "}
+        {host.themed ? tr("c.publish.hosteditor.het_sjabloon_staat_nu_op") : tr("c.publish.hosteditor.het_sjabloon_staat_nog_niet")}
       </p>
       {save.isError && <Alert>{(save.error as Error).message}</Alert>}
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" disabled={!dirty || save.isPending} onClick={() => save.mutate({ hostId: host.id, css: css.trim() })}>
-          Css bewaren
-        </Button>
+          {tr("c.publish.hosteditor.css_bewaren")}</Button>
         <Button variant="secondary" disabled={dirty} onClick={() => setApply(true)}>
-          Sjabloon op deze host zetten
-        </Button>
+          {tr("c.publish.hosteditor.sjabloon_op_deze_host_zetten")}</Button>
       </div>
     </div>
   );

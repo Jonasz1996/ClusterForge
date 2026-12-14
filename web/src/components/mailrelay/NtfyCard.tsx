@@ -9,6 +9,7 @@ import { ApiError, api, unwrap } from "@/lib/api/client";
 import { useOidcSession } from "@/lib/auth";
 import { copyText } from "@/lib/clipboard";
 import { usePlugins } from "@/lib/plugins";
+import { tr } from "@/lib/tr";
 
 type EnvResult = { cluster: string; app: string; hostname: string; state: string; error?: string };
 
@@ -38,18 +39,16 @@ function AppToken({ clusterId, app = "", read = false, admin = false }: { cluste
       <span className="flex flex-wrap items-center gap-2">
         <code className="break-all text-xs">{value}</code>
         <Button variant="ghost" onClick={() => void copyText(value)}>
-          Kopiëren
-        </Button>
+          {tr("common.kopieren")}</Button>
         <Button variant="ghost" onClick={() => setValue(null)}>
-          Verbergen
-        </Button>
+          {tr("c.mailrelay.ntfycard.verbergen")}</Button>
       </span>
     );
   }
   if (!asking) {
     return (
       <Button variant="ghost" onClick={() => setAsking(true)}>
-        {admin ? "Wachtwoord tonen…" : "Token tonen…"}
+        {admin ? tr("c.mailrelay.ntfycard.wachtwoord_tonen") : tr("c.mailrelay.ntfycard.token_tonen")}
       </Button>
     );
   }
@@ -67,18 +66,16 @@ function AppToken({ clusterId, app = "", read = false, admin = false }: { cluste
             type="password"
             autoComplete="off"
             className="w-40"
-            placeholder="Code of wachtwoord"
+            placeholder={tr("common.code_of_wachtwoord")}
             value={code}
             onChange={(e) => setCode(e.target.value)}
             autoFocus
           />
         )}
         <Button type="submit" disabled={reveal.isPending || (!viaOidc && code === "")}>
-          Tonen
-        </Button>
+          {tr("common.tonen")}</Button>
         <Button variant="ghost" type="button" onClick={() => setAsking(false)}>
-          Annuleren
-        </Button>
+          {tr("common.annuleren")}</Button>
       </form>
       {reveal.error && <Alert>{reveal.error instanceof ApiError ? reveal.error.message : "Mislukt."}</Alert>}
     </span>
@@ -108,7 +105,7 @@ export function NtfyCard({ clusterId, isAdmin }: { clusterId: string; isAdmin: b
       unwrap(await api.POST("/ntfy/{clusterId}/use", { params: { path: { clusterId } }, body: { replace } })).results,
     onSuccess: (r) => {
       setResults(r);
-      toast(Object.values(r).every((v) => !v) ? "Meldingen gaan nu naar ntfy; testmelding verstuurd." : "Gezet, maar de testmelding lukte niet.");
+      toast(Object.values(r).every((v) => !v) ? tr("c.mailrelay.ntfycard.meldingen_gaan_nu_naar_ntfy") : tr("c.mailrelay.ntfycard.gezet_maar_de_testmelding_lukte"));
     },
     onError: (e) => toast(e instanceof ApiError ? e.message : "Mislukt.", "error"),
   });
@@ -116,38 +113,33 @@ export function NtfyCard({ clusterId, isAdmin }: { clusterId: string; isAdmin: b
   const d = q.data;
   return (
     <Card title="ntfy">
-      {q.isError && <Alert>{q.error instanceof ApiError ? q.error.message : "Laden mislukte."}</Alert>}
+      {q.isError && <Alert>{q.error instanceof ApiError ? q.error.message : tr("common.laden_mislukte")}</Alert>}
       {d && !d.available && (
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          Deze relay draait een oudere versie van de template zonder ntfy. Kies bij de parameters versie 1.1.0, zet <b>ntfy-server erbij</b> aan en
-          kies Toepassen.
-        </p>
+          {tr("c.mailrelay.ntfycard.deze_relay_draait_een_oudere")}{" "}<b>{tr("c.mailrelay.ntfycard.ntfy_server_erbij")}</b> {" "}{tr("c.mailrelay.ntfycard.aan_en_kies_toepassen")}</p>
       )}
       {d && d.available && !d.on && (
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          ntfy staat uit. Zet bij de parameters <b>ntfy-server erbij</b> aan en kies Toepassen.
-        </p>
+          {tr("c.mailrelay.ntfycard.ntfy_staat_uit_zet_bij")}{" "}<b>{tr("c.mailrelay.ntfycard.ntfy_server_erbij")}</b> {" "}{tr("c.mailrelay.ntfycard.aan_en_kies_toepassen")}</p>
       )}
       {d && d.available && d.on && (
         <>
           <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-sm">
-            <dt className="text-slate-500">Server in de app</dt>
+            <dt className="text-slate-500">{tr("c.mailrelay.ntfycard.server_in_de_app")}</dt>
             <dd className="font-mono">{d.url}</dd>
-            <dt className="text-slate-500">Gebruiker</dt>
+            <dt className="text-slate-500">{tr("common.gebruiker")}</dt>
             <dd className="font-mono">{d.user}</dd>
-            <dt className="text-slate-500">Wachtwoord</dt>
-            <dd>{isAdmin ? <AppToken clusterId={clusterId} admin /> : "alleen voor beheerders"}</dd>
-            <dt className="text-slate-500">Topic</dt>
+            <dt className="text-slate-500">{tr("common.wachtwoord")}</dt>
+            <dd>{isAdmin ? <AppToken clusterId={clusterId} admin /> : tr("c.mailrelay.ntfycard.alleen_voor_beheerders")}</dd>
+            <dt className="text-slate-500">{tr("c.mailrelay.ntfycard.topic")}</dt>
             <dd className="font-mono">{d.topic}</dd>
           </dl>
           {isAdmin && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Button onClick={() => use.mutate(true)} disabled={use.isPending}>
-                Meldingen van ClusterForge hierheen
-              </Button>
+                {tr("c.mailrelay.ntfycard.meldingen_van_clusterforge_hierheen")}</Button>
               <Button variant="secondary" onClick={() => use.mutate(false)} disabled={use.isPending}>
-                Als extra kanaal erbij
-              </Button>
+                {tr("c.mailrelay.ntfycard.als_extra_kanaal_erbij")}</Button>
             </div>
           )}
           {results && (
@@ -155,37 +147,33 @@ export function NtfyCard({ clusterId, isAdmin }: { clusterId: string; isAdmin: b
               {Object.entries(results).map(([name, err]) => (
                 <li key={name} className="flex flex-wrap items-center gap-2">
                   <span className="font-medium">{name}</span>
-                  {err ? <Badge tone="red">{err}</Badge> : <Badge tone="green">testmelding verstuurd</Badge>}
+                  {err ? <Badge tone="red">{err}</Badge> : <Badge tone="green">{tr("c.mailrelay.ntfycard.testmelding_verstuurd")}</Badge>}
                 </li>
               ))}
             </ul>
           )}
           {d.apps.length > 0 && (
             <div className="mt-4">
-              <h4 className="text-sm font-medium">Apps met een eigen ntfy-gebruiker</h4>
+              <h4 className="text-sm font-medium">{tr("c.mailrelay.ntfycard.apps_met_een_eigen_ntfy")}</h4>
               <p className="text-xs text-slate-500">
-                Gebruiker app-&lt;naam&gt;, mag alleen sturen op de topics &lt;naam&gt; en &lt;naam&gt;-*. Apps van ClusterForge krijgen NTFY_URL,
-                NTFY_TOKEN en NTFY_TOPIC vanzelf in /etc/clusterforge/ntfy.env (om het kwartier; de app leest het bij haar volgende start).
-              </p>
+                {tr("c.mailrelay.ntfycard.gebruiker_app_naam_mag_alleen")}</p>
               <ul className="mt-1 space-y-1 text-sm">
                 {d.apps.map((a) => (
                   <li key={a} className="flex flex-wrap items-center gap-2">
-                    <span className="w-28 font-mono">app-{a}</span>
+                    <span className="w-28 font-mono">{tr("c.mailrelay.ntfycard.app", { a })}</span>
                     {isAdmin && <AppToken clusterId={clusterId} app={a} />}
                   </li>
                 ))}
               </ul>
               {(d.readers ?? []).length > 0 && (
                 <>
-                  <h4 className="mt-3 text-sm font-medium">Lezers van alle app-topics</h4>
+                  <h4 className="mt-3 text-sm font-medium">{tr("c.mailrelay.ntfycard.lezers_van_alle_app_topics")}</h4>
                   <p className="text-xs text-slate-500">
-                    Gebruiker read-&lt;naam&gt;, mag alle topics hierboven alleen lezen; op elke node hetzelfde token. Apps van ClusterForge
-                    krijgen het vanzelf als NTFY_READ_TOKEN (media: het Meldingscentrum).
-                  </p>
+                    {tr("c.mailrelay.ntfycard.gebruiker_read_naam_mag_alle")}</p>
                   <ul className="mt-1 space-y-1 text-sm">
                     {(d.readers ?? []).map((a) => (
                       <li key={a} className="flex flex-wrap items-center gap-2">
-                        <span className="w-28 font-mono">read-{a}</span>
+                        <span className="w-28 font-mono">{tr("c.mailrelay.ntfycard.read", { a })}</span>
                         {isAdmin && <AppToken clusterId={clusterId} app={a} read />}
                       </li>
                     ))}
@@ -194,19 +182,19 @@ export function NtfyCard({ clusterId, isAdmin }: { clusterId: string; isAdmin: b
               )}
               {isAdmin && (
                 <Button variant="secondary" className="mt-2" onClick={() => env.mutate()} disabled={env.isPending}>
-                  {env.isPending ? "Bezig…" : "Nu naar de apps van ClusterForge sturen"}
+                  {env.isPending ? tr("common.bezig_3") : tr("c.mailrelay.ntfycard.nu_naar_de_apps_van")}
                 </Button>
               )}
               {envResults && (
                 <ul className="mt-2 space-y-1 text-sm">
-                  {envResults.length === 0 && <li className="text-slate-500">Geen apps van ClusterForge uit deze lijst gevonden.</li>}
+                  {envResults.length === 0 && <li className="text-slate-500">{tr("c.mailrelay.ntfycard.geen_apps_van_clusterforge_uit")}</li>}
                   {envResults.map((r) => (
                     <li key={r.cluster + r.hostname} className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">
                         {r.cluster} / {r.hostname}
                       </span>
                       <Badge tone={r.state === "fout" ? "red" : r.state === "nieuw" ? "blue" : "green"}>
-                        {r.state === "nieuw" ? "gezet" : r.state === "gelijk" ? "al goed" : r.error || "fout"}
+                        {r.state === "nieuw" ? tr("c.mailrelay.ntfycard.gezet") : r.state === "gelijk" ? tr("c.mailrelay.ntfycard.al_goed") : r.error || "fout"}
                       </Badge>
                     </li>
                   ))}
@@ -215,13 +203,10 @@ export function NtfyCard({ clusterId, isAdmin }: { clusterId: string; isAdmin: b
             </div>
           )}
           <p className="mt-2 text-xs text-slate-500">
-            &quot;Hierheen&quot; zet elk bestaand ntfy-kanaal van{" "}
+            {tr("c.mailrelay.ntfycard.hierheen_zet_elk_bestaand_ntfy")}{" "}
             <Link href="/instellingen#meldingen" className="text-brand-700 hover:underline dark:text-sky-300">
-              Meldingen
-            </Link>{" "}
-            op deze server (via het VIP, met een eigen token dat alleen mag sturen); zonder ntfy-kanaal komt er een bij. Abonneer je in de app op het
-            topic.
-          </p>
+              {tr("c.mailrelay.ntfycard.meldingen")}</Link>{" "}
+            {tr("c.mailrelay.ntfycard.op_deze_server_via_het")}</p>
         </>
       )}
     </Card>

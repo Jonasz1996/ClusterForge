@@ -5,6 +5,7 @@ import { AKBadge, Empty, StatusBar } from "@/components/publish/bits";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { useMe } from "@/lib/auth";
 import { usePublishOverview } from "@/lib/publish";
+import { tr } from "@/lib/tr";
 
 export default function PublishAuthentikPage() {
   const me = useMe();
@@ -15,8 +16,8 @@ export default function PublishAuthentikPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Authentik"
-        description="De applicaties met een proxy provider (forward auth) in Authentik, met de proxy host in NPM die erbij hoort. Een host is pas echt beschermd als de applicatie, de provider in de embedded outpost en de forward-auth-config in NPM alle drie kloppen; ClusterForge controleert dat na elke wijziging met een echte aanvraag."
+        title={tr("common.authentik")}
+        description={tr("p.publicatie.authentik.de_applicaties_met_een_proxy")}
       />
       {q.isError && <Alert>{(q.error as Error).message}</Alert>}
       {ov && (
@@ -24,23 +25,22 @@ export default function PublishAuthentikPage() {
           <StatusBar ov={ov} admin={admin} />
           {!ov.authentik.linked && (
             <Alert kind="info">
-              Authentik is nog niet gekoppeld. Geef de Authentik-node en een API-token in Instellingen → Domeinen en publicatie.
-            </Alert>
+              {tr("p.publicatie.authentik.authentik_is_nog_niet_gekoppeld")}</Alert>
           )}
-          <Card title={`Applicaties · ${ov.apps.length}`}>
+          <Card title={tr("p.publicatie.authentik.applicaties", { count: ov.apps.length })}>
             {ov.apps.length === 0 ? (
-              <Empty>Geen applicaties met een proxy provider.</Empty>
+              <Empty>{tr("p.publicatie.authentik.geen_applicaties_met_een_proxy")}</Empty>
             ) : (
               <div className="overflow-x-auto">
                 <table className={tableClass}>
                   <thead>
                     <tr>
-                      <th className={thClass}>Applicatie</th>
-                      <th className={thClass}>Provider</th>
-                      <th className={thClass}>Adres</th>
-                      <th className={thClass}>Outpost</th>
+                      <th className={thClass}>{tr("p.publicatie.authentik.applicatie")}</th>
+                      <th className={thClass}>{tr("p.publicatie.authentik.provider")}</th>
+                      <th className={thClass}>{tr("common.adres")}</th>
+                      <th className={thClass}>{tr("p.publicatie.authentik.outpost")}</th>
                       <th className={thClass}>NPM</th>
-                      <th className={thClass}>Stand</th>
+                      <th className={thClass}>{tr("common.stand")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -55,16 +55,16 @@ export default function PublishAuthentikPage() {
                           {a.mode && <div className="text-xs text-slate-500">{a.mode}</div>}
                         </td>
                         <td className={tdClass}>{a.external_host}</td>
-                        <td className={tdClass}>{a.in_outpost ? <Badge tone="green">ja</Badge> : <Badge tone="amber">nee</Badge>}</td>
+                        <td className={tdClass}>{a.in_outpost ? <Badge tone="green">{tr("common.ja")}</Badge> : <Badge tone="amber">{tr("common.nee")}</Badge>}</td>
                         <td className={tdClass}>
                           {a.host_id ? (
                             a.snippet ? (
-                              <Badge tone="green">forward auth</Badge>
+                              <Badge tone="green">{tr("p.publicatie.authentik.forward_auth")}</Badge>
                             ) : (
-                              <Badge tone="amber">zonder forward auth</Badge>
+                              <Badge tone="amber">{tr("p.publicatie.authentik.zonder_forward_auth")}</Badge>
                             )
                           ) : (
-                            <span className="text-slate-400">geen host</span>
+                            <span className="text-slate-400">{tr("p.publicatie.authentik.geen_host")}</span>
                           )}
                         </td>
                         <td className={tdClass}>
@@ -79,47 +79,46 @@ export default function PublishAuthentikPage() {
             )}
           </Card>
           {ov.ak_health && (
-            <Card title="Gezondheid">
+            <Card title={tr("p.publicatie.authentik.gezondheid")}>
               {ov.ak_health.error && <Alert>{ov.ak_health.error}</Alert>}
               <p className="mb-2 text-xs text-slate-500">
-                Elke vijf minuten gelezen. Een outpost die zich 10 minuten niet meldt, of een certificaat dat binnen 14 dagen verloopt, komt in Wat moet ik doen.
-              </p>
+                {tr("p.publicatie.authentik.elke_vijf_minuten_gelezen_een")}</p>
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
-                  <h3 className="mb-1 text-sm font-medium">Outposts</h3>
+                  <h3 className="mb-1 text-sm font-medium">{tr("p.publicatie.authentik.outposts")}</h3>
                   {ov.ak_health.outposts.length === 0 ? (
-                    <Empty>Geen outposts met providers.</Empty>
+                    <Empty>{tr("p.publicatie.authentik.geen_outposts_met_providers")}</Empty>
                   ) : (
                     <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
                       {ov.ak_health.outposts.map((o) => (
                         <li key={o.name} className="flex flex-wrap items-center gap-2 py-1.5">
-                          <Badge tone={o.alive ? "green" : "red"}>{o.alive ? "meldt zich" : "stil"}</Badge>
+                          <Badge tone={o.alive ? "green" : "red"}>{o.alive ? tr("p.publicatie.authentik.meldt_zich") : tr("p.publicatie.authentik.stil")}</Badge>
                           {o.name}
                           <span className="text-xs text-slate-500">
-                            {o.instances} {o.instances === 1 ? "instantie" : "instanties"}
+                            {o.instances} {o.instances === 1 ? tr("p.publicatie.authentik.instantie") : tr("p.publicatie.authentik.instanties")}
                             {o.version && ` · ${o.version}`}
                             {o.last_seen && ` · laatst ${new Date(o.last_seen).toLocaleString("nl-BE")}`}
                           </span>
-                          {o.outdated && <Badge tone="amber">andere versie dan de server</Badge>}
+                          {o.outdated && <Badge tone="amber">{tr("p.publicatie.authentik.andere_versie_dan_de_server")}</Badge>}
                         </li>
                       ))}
                     </ul>
                   )}
                 </div>
                 <div>
-                  <h3 className="mb-1 text-sm font-medium">Certificaten</h3>
+                  <h3 className="mb-1 text-sm font-medium">{tr("p.publicatie.authentik.certificaten")}</h3>
                   {ov.ak_health.certs.length === 0 ? (
-                    <Empty>Geen certificaten.</Empty>
+                    <Empty>{tr("p.publicatie.authentik.geen_certificaten")}</Empty>
                   ) : (
                     <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
                       {ov.ak_health.certs.map((c) => (
                         <li key={c.name} className="flex flex-wrap items-center gap-2 py-1.5">
                           <Badge tone={c.state === "verlopen" ? "red" : c.state === "binnenkort" ? "amber" : "slate"}>
-                            {c.state === "ok" ? "geldig" : c.state}
+                            {c.state === "ok" ? tr("p.publicatie.authentik.geldig") : c.state}
                           </Badge>
                           {c.name}
                           <span className="text-xs text-slate-500">
-                            tot {new Date(c.expiry).toLocaleDateString("nl-BE")}
+                            {tr("p.publicatie.authentik.tot")}{" "}{new Date(c.expiry).toLocaleDateString("nl-BE")}
                             {c.managed && " · vernieuwt Authentik zelf"}
                           </span>
                         </li>
@@ -130,15 +129,13 @@ export default function PublishAuthentikPage() {
               </div>
             </Card>
           )}
-          <Card title={`Open proxy hosts · ${open.length}`}>
+          <Card title={tr("p.publicatie.authentik.open_proxy_hosts", { count: open.length })}>
             {open.length === 0 ? (
-              <Empty>Elke actieve proxy host zit achter Authentik of heeft een eigen login.</Empty>
+              <Empty>{tr("p.publicatie.authentik.elke_actieve_proxy_host_zit")}</Empty>
             ) : (
               <>
                 <p className="mb-2 text-sm text-slate-600 dark:text-slate-300">
-                  Deze hosts zijn zonder Authentik bereikbaar. Zet ze erachter op de pagina Proxy hosts (eerst overnemen als ze nog niet beheerd
-                  zijn).
-                </p>
+                  {tr("p.publicatie.authentik.deze_hosts_zijn_zonder_authentik")}</p>
                 <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
                   {open.map((h) => (
                     <li key={h.id} className="py-1.5">

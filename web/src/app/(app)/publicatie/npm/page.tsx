@@ -19,6 +19,7 @@ import {
   type PublishAction,
   type PublishHost,
 } from "@/lib/publish";
+import { tr } from "@/lib/tr";
 
 type Open = { title: string; action: PublishAction };
 
@@ -55,7 +56,7 @@ export default function PublishNPMPage() {
   const doAdopt = async (ids: number[]) => {
     try {
       const r = await adopt.mutateAsync(ids);
-      toast(`${r.adopted} proxy hosts overgenomen; er is niets aan veranderd`);
+      toast(tr("p.publicatie.npm.proxy_hosts_overgenomen_er_is", { adopted: r.adopted }));
       setPicked([]);
     } catch (e) {
       toast((e as Error).message, "error");
@@ -65,8 +66,8 @@ export default function PublishNPMPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Proxy hosts"
-        description="Alle proxy hosts in Nginx Proxy Manager. Overnemen verandert niets in NPM: ClusterForge onthoudt alleen hoe de host nu is, en meldt het als iemand hem daarna buiten ClusterForge wijzigt. Elke wijziging gaat via de API van NPM, met een kopie vooraf en terugdraaien als een controle faalt."
+        title={tr("p.publicatie.npm.proxy_hosts")}
+        description={tr("p.publicatie.npm.alle_proxy_hosts_in_nginx")}
       />
       {q.isError && <Alert>{(q.error as Error).message}</Alert>}
       {ov && (
@@ -75,64 +76,52 @@ export default function PublishNPMPage() {
           {admin && ov.npm.linked && (
             <>
               <div className="flex flex-wrap gap-2">
-                <Button onClick={() => setEdit("new")}>Proxy host toevoegen</Button>
+                <Button onClick={() => setEdit("new")}>{tr("p.publicatie.npm.proxy_host_toevoegen")}</Button>
                 <Button variant="secondary" onClick={() => setTheme(true)}>
-                  Sjabloon (Advanced en css)
-                </Button>
+                  {tr("p.publicatie.npm.sjabloon_advanced_en_css")}</Button>
                 {suggested.length > 0 && (
                   <Button
                     variant="secondary"
-                    onClick={() => setOpen({ title: `Nieuw doel voor ${suggested.length} proxy hosts`, action: { action: "retarget_many" } })}
+                    onClick={() => setOpen({ title: tr("p.publicatie.npm.nieuw_doel_voor_proxy_hosts", { count: suggested.length }), action: { action: "retarget_many" } })}
                   >
-                    Alle voorstellen toepassen ({suggested.length})
-                  </Button>
+                    {tr("p.publicatie.npm.alle_voorstellen_toepassen", { count: suggested.length })}</Button>
                 )}
                 {akHalf.length > 0 && (
                   <Button
                     variant="secondary"
-                    onClick={() => setOpen({ title: `Authentik aanvullen voor ${akHalf.length} proxy hosts`, action: { action: "ak_repair" } })}
+                    onClick={() => setOpen({ title: tr("p.publicatie.npm.authentik_aanvullen_voor_proxy_hosts", { count: akHalf.length }), action: { action: "ak_repair" } })}
                   >
-                    Authentik aanvullen ({akHalf.length})
-                  </Button>
+                    {tr("p.publicatie.npm.authentik_aanvullen", { count: akHalf.length })}</Button>
                 )}
                 {typos.length > 0 && (
                   <span className="text-sm text-amber-700 dark:text-amber-300">
-                    {typos.length} {typos.length === 1 ? "host" : "hosts"} met een tikfout in de naam: gebruik naam rechtzetten per host
-                  </span>
+                    {typos.length} {typos.length === 1 ? tr("p.publicatie.npm.host") : tr("p.publicatie.npm.hosts")} {" "}{tr("p.publicatie.npm.met_een_tikfout_in_de")}</span>
                 )}
               </div>
               <p className="text-xs text-slate-500">
-                Volgorde als er veel tegelijk moet: 1. tikfouten in de naam rechtzetten{typos.length ? ` (${typos.length})` : ""}, 2. nieuwe doelen
-                {suggested.length ? ` (${suggested.length})` : ""}, 3. sjabloon, 4. Authentik aanvullen{akHalf.length ? ` (${akHalf.length})` : ""}.
-                Er loopt altijd maar één taak tegelijk op NPM; hosts met een tikfout slaat Authentik aanvullen over.
-              </p>
+                {tr("p.publicatie.npm.volgorde_als_er_veel_tegelijk", { v: typos.length ? ` (${typos.length})` : "", v2: suggested.length ? ` (${suggested.length})` : "", v3: akHalf.length ? ` (${akHalf.length})` : "" })}</p>
             </>
           )}
           {admin && (deadNets.length > 0 || dead.length > 0) && (
-            <Card title="Opruimen? Doelen die niet meer antwoorden">
+            <Card title={tr("p.publicatie.npm.opruimen_doelen_die_niet_meer")}>
               <p className="mb-2 text-sm text-slate-600 dark:text-slate-300">
-                ClusterForge vroeg deze adressen zelf op vanaf de NPM-node: er antwoordt niets en geen enkele dienst heeft dezelfde naam. Er wordt
-                niets gegokt. Opruimen maakt per host eerst een kopie; terugzetten kan per host hieronder bij &quot;Wat ClusterForge veranderde&quot;.
-              </p>
+                {tr("p.publicatie.npm.clusterforge_vroeg_deze_adressen_zelf")}</p>
               <ul className="space-y-2 text-sm">
                 {deadNets.map((d) => (
                   <li key={d.prefix} className="flex flex-wrap items-center gap-2">
                     <span>
-                      Net <b>{d.prefix}</b> bestaat niet meer: {d.hosts.length} proxy hosts ({d.names.slice(0, 6).join(", ")}
-                      {d.names.length > 6 ? ", …" : ""})
-                    </span>
+                      {tr("p.publicatie.npm.net")}{" "}<b>{d.prefix}</b> {" "}{tr("p.publicatie.npm.bestaat_niet_meer_proxy_hosts", { count: d.hosts.length, v: d.names.slice(0, 6).join(", "), v2: d.names.length > 6 ? ", …" : "" })}</span>
                     <Button
                       variant="secondary"
                       onClick={() => setOpen({ title: `${d.hosts.length} proxy hosts in ${d.prefix} opruimen`, action: { action: "delete_dead", net: d.prefix } })}
                     >
-                      Alles in {d.prefix} opruimen
-                    </Button>
+                      {tr("p.publicatie.npm.alles_in_opruimen", { prefix: d.prefix })}</Button>
                   </li>
                 ))}
                 {dead.length > 0 && (
                   <li className="flex flex-wrap items-center gap-2">
                     <span>
-                      {dead.length} losse {dead.length === 1 ? "host" : "hosts"}: {dead.map((h) => h.domains[0]).join(", ")}
+                      {tr("p.publicatie.npm.losse", { count: dead.length })}{" "}{dead.length === 1 ? tr("p.publicatie.npm.host") : tr("p.publicatie.npm.hosts")}: {dead.map((h) => h.domains[0]).join(", ")}
                     </span>
                   </li>
                 )}
@@ -140,9 +129,9 @@ export default function PublishNPMPage() {
             </Card>
           )}
           <ChangesCard admin={admin} onOpen={setOpen} />
-          <Card title={`Proxy hosts · ${hosts.length}`}>
+          <Card title={tr("p.publicatie.npm.proxy_hosts_2", { count: hosts.length })}>
             <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
-              <Input placeholder="Zoeken" value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-xs" />
+              <Input placeholder={tr("common.zoeken")} value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-xs" />
               {(
                 [
                   ["", "Alle"],
@@ -159,33 +148,31 @@ export default function PublishNPMPage() {
                 <span className="ml-auto flex gap-2">
                   {picked.length > 0 && (
                     <Button variant="secondary" disabled={adopt.isPending} onClick={() => void doAdopt(picked)}>
-                      {picked.length} overnemen
-                    </Button>
+                      {tr("p.publicatie.npm.overnemen", { count: picked.length })}</Button>
                   )}
                   <Button
                     variant="secondary"
                     disabled={adopt.isPending}
                     onClick={async () => {
-                      if (await askConfirm(`${unmanaged.length} proxy hosts overnemen? Er verandert niets in NPM.`)) void doAdopt(unmanaged);
+                      if (await askConfirm(tr("p.publicatie.npm.proxy_hosts_overnemen_er_verandert", { count: unmanaged.length }))) void doAdopt(unmanaged);
                     }}
                   >
-                    Alle niet-beheerde overnemen
-                  </Button>
+                    {tr("p.publicatie.npm.alle_niet_beheerde_overnemen")}</Button>
                 </span>
               )}
             </div>
             {hosts.length === 0 ? (
-              <Empty>{ov.npm.linked ? "Geen proxy hosts die hierbij passen." : "Koppel eerst NPM."}</Empty>
+              <Empty>{ov.npm.linked ? tr("p.publicatie.npm.geen_proxy_hosts_die_hierbij") : tr("p.publicatie.npm.koppel_eerst_npm")}</Empty>
             ) : (
               <div className="overflow-x-auto">
                 <table className={tableClass}>
                   <thead>
                     <tr>
                       {admin && <th className={thClass} />}
-                      <th className={thClass}>Naam</th>
-                      <th className={thClass}>Doel</th>
-                      <th className={thClass}>Authentik</th>
-                      <th className={thClass}>Stand</th>
+                      <th className={thClass}>{tr("common.naam")}</th>
+                      <th className={thClass}>{tr("p.publicatie.npm.doel")}</th>
+                      <th className={thClass}>{tr("common.authentik")}</th>
+                      <th className={thClass}>{tr("common.stand")}</th>
                       {admin && <th className={thClass} />}
                     </tr>
                   </thead>
@@ -201,14 +188,14 @@ export default function PublishNPMPage() {
                         onOpen={setOpen}
                         onEdit={() => setEdit(h)}
                         onAccept={async () => {
-                          if (await askConfirm(`De wijziging in NPM aan ${h.domains[0]} aanvaarden als de nieuwe gewenste stand?`)) {
+                          if (await askConfirm(tr("p.publicatie.npm.de_wijziging_in_npm_aan", { v: h.domains[0] }))) {
                             accept.mutate(h.id, {
                               onError: (e) => toast((e as Error).message, "error"),
                             });
                           }
                         }}
                         onRelease={async () => {
-                          if (await askConfirm(`${h.domains[0]} niet langer beheren? De host blijft in NPM staan zoals hij is.`)) {
+                          if (await askConfirm(tr("p.publicatie.npm.niet_langer_beheren_de_host", { v: h.domains[0] }))) {
                             release.mutate(h.id, {
                               onError: (e) => toast((e as Error).message, "error"),
                             });
@@ -237,15 +224,15 @@ function ChangesCard({ admin, onOpen }: { admin: boolean; onOpen: (o: Open) => v
   const list = q.data ?? [];
   if (list.length === 0) return null;
   return (
-    <Card title={`Laatste 24 uur door ClusterForge veranderd · ${list.length}`}>
+    <Card title={tr("p.publicatie.npm.laatste_24_uur_door_clusterforge", { count: list.length })}>
       <div className="overflow-x-auto">
         <table className={tableClass}>
           <thead>
             <tr>
-              <th className={thClass}>Wanneer</th>
-              <th className={thClass}>Host</th>
-              <th className={thClass}>Wat</th>
-              <th className={thClass}>Pagina</th>
+              <th className={thClass}>{tr("common.wanneer")}</th>
+              <th className={thClass}>{tr("common.host")}</th>
+              <th className={thClass}>{tr("common.wat")}</th>
+              <th className={thClass}>{tr("p.publicatie.npm.pagina")}</th>
               {admin && <th className={thClass} />}
             </tr>
           </thead>
@@ -271,21 +258,20 @@ function ChangesCard({ admin, onOpen }: { admin: boolean; onOpen: (o: Open) => v
                       {c.title_before || "?"} → {c.title_after || "?"}
                     </>
                   ) : (
-                    <span className="text-slate-500">geen titel</span>
+                    <span className="text-slate-500">{tr("p.publicatie.npm.geen_titel")}</span>
                   )}
                 </td>
                 {admin && (
                   <td className={`${tdClass} text-xs whitespace-nowrap`}>
                     {c.reverted_at ? (
-                      <Badge tone="slate">teruggedraaid</Badge>
+                      <Badge tone="slate">{tr("p.publicatie.npm.teruggedraaid")}</Badge>
                     ) : (
                       <button
                         type="button"
                         className="underline"
-                        onClick={() => onOpen({ title: `Terugdraaien: ${c.domain}`, action: { action: "revert", change_id: c.id } })}
+                        onClick={() => onOpen({ title: tr("p.publicatie.npm.terugdraaien", { domain: c.domain }), action: { action: "revert", change_id: c.id } })}
                       >
-                        terugdraaien
-                      </button>
+                        {tr("p.publicatie.npm.terugdraaien_2")}</button>
                     )}
                   </td>
                 )}
@@ -346,22 +332,20 @@ function HostRow({
       </td>
       <td className={`${tdClass} whitespace-nowrap`}>
         {h.forward_scheme}://{h.forward_host}:{h.forward_port}
-        {h.suggest_vip && <div className="text-xs text-amber-700 dark:text-amber-300">wijst naar één node; VIP {h.suggest_vip}</div>}
+        {h.suggest_vip && <div className="text-xs text-amber-700 dark:text-amber-300">{tr("p.publicatie.npm.wijst_naar_een_node_vip", { suggest_vip: h.suggest_vip })}</div>}
         {h.suggest && (
           <div className="text-xs text-sky-700 dark:text-sky-300" title={h.suggest.why}>
-            voorstel: {h.suggest.forward_scheme}://{h.suggest.forward_host}:{h.suggest.forward_port} ({h.suggest.service_name}
-            {h.suggest.sure ? "" : ", gok"})
+            {tr("p.publicatie.npm.voorstel", { forward_scheme: h.suggest.forward_scheme, forward_host: h.suggest.forward_host, forward_port: h.suggest.forward_port, service_name: h.suggest.service_name })}{h.suggest.sure ? "" : ", gok"})
           </div>
         )}
         {h.advanced_fix?.map((f) => (
           <div key={f.old} className="text-xs text-sky-700 dark:text-sky-300" title={f.why}>
-            Advanced: {f.old} → {f.new}
-          </div>
+            {tr("p.publicatie.npm.advanced", { old: f.old, new: f.new })}</div>
         ))}
         <div className="text-xs text-slate-500">
           {h.certificate_id
             ? `SSL ${h.certificate_name ?? ""}${h.certificate_expires ? ` tot ${new Date(h.certificate_expires).toLocaleDateString("nl-BE")}` : ""}`
-            : "geen SSL"}
+            : tr("p.publicatie.npm.geen_ssl")}
         </div>
       </td>
       <td className={tdClass}>
@@ -370,9 +354,9 @@ function HostRow({
       </td>
       <td className={tdClass}>
         <div className="flex flex-wrap gap-1">
-          {h.managed ? <Badge tone="blue">beheerd</Badge> : <Badge tone="slate">niet beheerd</Badge>}
-          {!h.enabled && <Badge tone="slate">uit</Badge>}
-          {drift.length > 0 && <Badge tone="amber">gewijzigd buiten ClusterForge</Badge>}
+          {h.managed ? <Badge tone="blue">{tr("p.publicatie.npm.beheerd")}</Badge> : <Badge tone="slate">{tr("p.publicatie.npm.niet_beheerd")}</Badge>}
+          {!h.enabled && <Badge tone="slate">{tr("common.uit")}</Badge>}
+          {drift.length > 0 && <Badge tone="amber">{tr("p.publicatie.npm.gewijzigd_buiten_clusterforge")}</Badge>}
         </div>
         {drift.length > 0 && <div className="mt-1 text-xs text-amber-700 dark:text-amber-300">{drift.join(", ")}</div>}
         {h.problems.map((p) => (
@@ -388,16 +372,14 @@ function HostRow({
         <td className={`${tdClass} text-xs whitespace-nowrap`}>
           <div className="mb-1 flex flex-col items-start gap-1">
             <button type="button" className={btn} onClick={onEdit}>
-              bewerken
-            </button>
+              {tr("p.publicatie.npm.bewerken")}</button>
             {(h.suggest || (h.advanced_fix?.length ?? 0) > 0) && (
               <button
                 type="button"
                 className={btn}
-                onClick={() => onOpen({ title: `Nieuw doel voor ${name}`, action: { action: "retarget_many", hosts: [h.id] } })}
+                onClick={() => onOpen({ title: tr("p.publicatie.npm.nieuw_doel_voor", { name }), action: { action: "retarget_many", hosts: [h.id] } })}
               >
-                voorstel toepassen
-              </button>
+                {tr("p.publicatie.npm.voorstel_toepassen")}</button>
             )}
             {h.other_app && h.revert_change && (
               <button
@@ -405,8 +387,7 @@ function HostRow({
                 className="text-red-700 underline dark:text-red-400"
                 onClick={() => onOpen({ title: `${name}: vorig doel terugzetten`, action: { action: "revert", change_id: h.revert_change } })}
               >
-                vorig doel terugzetten
-              </button>
+                {tr("p.publicatie.npm.vorig_doel_terugzetten")}</button>
             )}
             {h.cleanup && (
               <button
@@ -414,17 +395,15 @@ function HostRow({
                 className="text-red-700 underline dark:text-red-400"
                 onClick={() => onOpen({ title: `${name} opruimen`, action: { action: "delete_dead", hosts: [h.id] } })}
               >
-                opruimen
-              </button>
+                {tr("p.publicatie.npm.opruimen")}</button>
             )}
             {h.typo_domains && (
               <button
                 type="button"
                 className={btn}
-                onClick={() => onOpen({ title: `Naam rechtzetten: ${h.typo}`, action: { action: "update", host_id: h.id, domains: h.typo_domains } })}
+                onClick={() => onOpen({ title: tr("p.publicatie.npm.naam_rechtzetten", { typo: h.typo }), action: { action: "update", host_id: h.id, domains: h.typo_domains } })}
               >
-                naam rechtzetten
-              </button>
+                {tr("p.publicatie.npm.naam_rechtzetten_2")}</button>
             )}
           </div>
           {h.managed && (
@@ -441,11 +420,9 @@ function HostRow({
                       })
                     }
                   >
-                    herstellen
-                  </button>
+                    {tr("p.publicatie.npm.herstellen")}</button>
                   <button type="button" className={btn} onClick={onAccept}>
-                    wijziging aanvaarden
-                  </button>
+                    {tr("p.publicatie.npm.wijziging_aanvaarden")}</button>
                 </>
               )}
               {h.suggest_vip && (
@@ -454,22 +431,20 @@ function HostRow({
                   className={btn}
                   onClick={() =>
                     onOpen({
-                      title: `${name} naar het VIP`,
+                      title: tr("p.publicatie.npm.naar_het_vip", { name }),
                       action: { action: "retarget", host_id: h.id, forward_host: h.suggest_vip },
                     })
                   }
                 >
-                  naar VIP
-                </button>
+                  {tr("p.publicatie.npm.naar_vip")}</button>
               )}
               {akLinked && h.authentik === "half" && !h.typo && (
                 <button
                   type="button"
                   className={btn}
-                  onClick={() => onOpen({ title: `Authentik afwerken voor ${name}`, action: { action: "ak_repair", hosts: [h.id] } })}
+                  onClick={() => onOpen({ title: tr("p.publicatie.npm.authentik_afwerken_voor", { name }), action: { action: "ak_repair", hosts: [h.id] } })}
                 >
-                  Authentik afwerken
-                </button>
+                  {tr("p.publicatie.npm.authentik_afwerken")}</button>
               )}
               {akLinked &&
                 (h.authentik === "beschermd" || h.authentik === "half" ? (
@@ -479,13 +454,12 @@ function HostRow({
                       className={btn}
                       onClick={() =>
                         onOpen({
-                          title: `Authentik weghalen bij ${name}`,
+                          title: tr("p.publicatie.npm.authentik_weghalen_bij", { name }),
                           action: { action: "unprotect", host_id: h.id },
                         })
                       }
                     >
-                      Authentik uit
-                    </button>
+                      {tr("p.publicatie.npm.authentik_uit")}</button>
                   ) : null
                 ) : (
                   <button
@@ -498,12 +472,10 @@ function HostRow({
                       })
                     }
                   >
-                    achter Authentik
-                  </button>
+                    {tr("p.publicatie.npm.achter_authentik")}</button>
                 ))}
               <button type="button" className={btn} onClick={onRelease}>
-                loslaten
-              </button>
+                {tr("p.publicatie.npm.loslaten")}</button>
               <button
                 type="button"
                 className="text-red-700 underline dark:text-red-400"
@@ -514,8 +486,7 @@ function HostRow({
                   })
                 }
               >
-                verwijderen
-              </button>
+                {tr("p.publicatie.npm.verwijderen")}</button>
             </div>
           )}
         </td>
