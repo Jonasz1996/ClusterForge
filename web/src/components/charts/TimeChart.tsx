@@ -7,6 +7,7 @@ import { formatBytes } from "@/components/inventory/bits";
 import type { MetricPanel } from "@/lib/inventory";
 import { formatCPU } from "@/lib/kube";
 import { isDarkNow } from "@/lib/theme";
+import { tr } from "@/lib/tr";
 
 type Unit = MetricPanel["unit"];
 type Series = MetricPanel["series"][number];
@@ -113,7 +114,7 @@ export function TimeChart({
         y: unit === "percent" ? { range: [0, 100] } : { range: (_u, _min, max) => [0, max > 0 ? max * 1.1 : 1] },
       },
       series: [
-        { label: "Tijd", value: (_u, v) => (v == null ? "" : fullFmt.format(new Date(v * 1000))) },
+        { label: tr("c.charts.timechart.tijd"), value: (_u, v) => (v == null ? "" : fullFmt.format(new Date(v * 1000))) },
         ...labels.map((label, i) => ({
           label,
           stroke: palette[i % palette.length],

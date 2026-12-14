@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Empty, QueryState, tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { Alert, Badge, Button, Card, Input, PageHeader } from "@/components/ui";
 import type { components } from "@/lib/api/schema";
-import { useLocale, useT } from "@/lib/i18n";
+import { useLocale, useT, tr } from "@/lib/i18n";
 import { call } from "@/lib/replace";
 
 // ModLab op één host (plugin modlab, Jonas 13/12): per ModLab-cluster de
@@ -48,7 +48,7 @@ function HostCard({ h, onMsg }: { h: Host; onMsg: (m: { ok: boolean; text: strin
   const t = useT();
   const locale = useLocale();
   const qc = useQueryClient();
-  const fmt = new Intl.DateTimeFormat(locale === "nl" ? "nl-BE" : "en-GB", { dateStyle: "short", timeStyle: "short" });
+  const fmt = new Intl.DateTimeFormat(locale === "nl" ? "nl-BE" : tr("p.apps.modlab.en_gb"), { dateStyle: "short", timeStyle: "short" });
   const [name, setName] = useState("");
   const [value, setValue] = useState("");
   const done = (text: string) => {

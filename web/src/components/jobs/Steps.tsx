@@ -4,11 +4,12 @@ import { useEffect, useRef } from "react";
 import { jobDuration, JobStatusBadge } from "@/components/jobs/JobList";
 import { Alert, Card } from "@/components/ui";
 import type { JobDetail } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 // Steps toont de stappen van een taak met hun uitvoer.
 export function Steps({ job }: { job: JobDetail }) {
   if (job.steps.length === 0) {
-    return <p className="text-sm text-slate-500">{job.status === "queued" ? "De taak wacht op zijn beurt." : "Geen stappen."}</p>;
+    return <p className="text-sm text-slate-500">{job.status === "queued" ? tr("c.jobs.steps.de_taak_wacht_op_zijn") : tr("c.jobs.steps.geen_stappen")}</p>;
   }
   return (
     <div className="space-y-4">
@@ -41,7 +42,7 @@ function Log({ lines, follow }: { lines: string[]; follow: boolean }) {
   useEffect(() => {
     if (follow && ref.current) ref.current.scrollTop = ref.current.scrollHeight;
   }, [lines, follow]);
-  if (lines.length === 0) return <p className="text-sm text-slate-500">Nog geen uitvoer.</p>;
+  if (lines.length === 0) return <p className="text-sm text-slate-500">{tr("c.jobs.steps.nog_geen_uitvoer")}</p>;
   return (
     <pre ref={ref} className="max-h-96 overflow-auto rounded bg-slate-900 p-3 font-mono text-xs leading-relaxed text-slate-100">
       {lines.join("\n")}

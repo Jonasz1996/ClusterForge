@@ -14,6 +14,7 @@ import {
   type ServiceKind,
 } from "@/lib/deps";
 import { useClusters, useNodes } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 // Scope is waar een nieuwe dienst komt: een cluster, een losse node of extern.
 export type Scope = { cluster_id?: string; node_id?: string; external?: boolean };
@@ -100,16 +101,15 @@ export function ServiceDialog({
   };
 
   return (
-    <Modal title={editing ? `${service.name} bewerken` : "Dienst toevoegen"} onClose={onClose}>
+    <Modal title={editing ? `${service.name} bewerken` : tr("common.dienst_toevoegen")} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         {err && <Alert>{err.message}</Alert>}
         {!editing && !scope && (
-          <Field label="Waar" htmlFor="svc-where" hint="Een losse node is een node zonder cluster.">
+          <Field label={tr("common.waar")} htmlFor="svc-where" hint={tr("c.deps.dialogs.een_losse_node_is_een")}>
             <Select id="svc-where" value={where} onChange={(e) => setWhere(e.target.value)} required>
               <option value="" disabled>
-                Kies…
-              </option>
-              <optgroup label="Clusters">
+                {tr("c.deps.dialogs.kies")}</option>
+              <optgroup label={tr("common.clusters")}>
                 {(clusters.data ?? []).map((c) => (
                   <option key={c.id} value={`cluster:${c.id}`}>
                     {c.name}
@@ -117,7 +117,7 @@ export function ServiceDialog({
                 ))}
               </optgroup>
               {loose.length > 0 && (
-                <optgroup label="Losse nodes">
+                <optgroup label={tr("c.deps.dialogs.losse_nodes")}>
                   {loose.map((n) => (
                     <option key={n.id} value={`node:${n.id}`}>
                       {n.hostname}
@@ -125,15 +125,15 @@ export function ServiceDialog({
                   ))}
                 </optgroup>
               )}
-              <option value="external">Extern, buiten ClusterForge</option>
+              <option value="external">{tr("c.deps.dialogs.extern_buiten_clusterforge")}</option>
             </Select>
           </Field>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Naam" htmlFor="svc-name" hint="Letters, cijfers en @ . _ : / -">
+          <Field label={tr("common.naam")} htmlFor="svc-name" hint={tr("c.deps.dialogs.letters_cijfers_en")}>
             <Input id="svc-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={63} autoFocus />
           </Field>
-          <Field label="Soort" htmlFor="svc-kind">
+          <Field label={tr("common.soort")} htmlFor="svc-kind">
             <Select id="svc-kind" value={kind} onChange={(e) => setKind(e.target.value as ServiceKind)}>
               {kinds.map((k) => (
                 <option key={k.value} value={k.value}>
@@ -145,36 +145,35 @@ export function ServiceDialog({
         </div>
         {external ? (
           <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
-            <Field label="Adres" htmlFor="svc-address" hint="IP-adres of hostname">
+            <Field label={tr("common.adres")} htmlFor="svc-address" hint={tr("c.deps.dialogs.ip_adres_of_hostname")}>
               <Input id="svc-address" value={address} onChange={(e) => setAddress(e.target.value)} required />
             </Field>
-            <Field label="Poort" htmlFor="svc-port">
+            <Field label={tr("common.poort")} htmlFor="svc-port">
               <Input id="svc-port" type="number" min={1} max={65535} value={port} onChange={(e) => setPort(e.target.value)} required />
             </Field>
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
             <Field
-              label="Systemd-unit"
+              label={tr("c.deps.dialogs.systemd_unit")}
               htmlFor="svc-unit"
-              hint="Zonder .service, zoals nginx. Met een unit volgt ClusterForge de status op elke node; leeg blijft de status onbekend."
+              hint={tr("c.deps.dialogs.zonder_service_zoals_nginx_met")}
             >
               <Input id="svc-unit" value={unit} onChange={(e) => setUnit(e.target.value)} />
             </Field>
-            <Field label="Poort" htmlFor="svc-port">
+            <Field label={tr("common.poort")} htmlFor="svc-port">
               <Input id="svc-port" type="number" min={1} max={65535} value={port} onChange={(e) => setPort(e.target.value)} />
             </Field>
           </div>
         )}
-        <Field label="Beschrijving" htmlFor="svc-desc">
+        <Field label={tr("c.deps.dialogs.beschrijving")} htmlFor="svc-desc">
           <Textarea id="svc-desc" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} />
         </Field>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button type="submit" disabled={create.isPending || update.isPending || (!editing && where === "")}>
-            {editing ? "Opslaan" : "Toevoegen"}
+            {editing ? tr("common.opslaan") : tr("common.toevoegen")}
           </Button>
         </div>
       </form>
@@ -231,17 +230,16 @@ export function DependencyDialog({
     }
   };
 
-  const title = to ? `Wie gebruikt ${to.name}?` : from ? `Waar hangt ${from.name} van af?` : "Afhankelijkheid toevoegen";
+  const title = to ? tr("c.deps.dialogs.wie_gebruikt", { name: to.name }) : from ? tr("c.deps.dialogs.waar_hangt_van_af", { name: from.name }) : tr("c.deps.dialogs.afhankelijkheid_toevoegen");
   return (
     <Modal title={title} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         {err && <Alert>{err.message}</Alert>}
         {picking && (
-          <Field label="Afnemer" htmlFor="dep-from" hint="De dienst die van een andere afhangt.">
+          <Field label={tr("c.deps.dialogs.afnemer")} htmlFor="dep-from" hint={tr("c.deps.dialogs.de_dienst_die_van_een")}>
             <Select id="dep-from" value={consumer} onChange={(e) => setConsumer(e.target.value)} required>
               <option value="" disabled>
-                Kies…
-              </option>
+                {tr("c.deps.dialogs.kies")}</option>
               {(choices ?? []).map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -250,11 +248,10 @@ export function DependencyDialog({
             </Select>
           </Field>
         )}
-        <Field label={to ? "Afnemer" : "Leverancier"} htmlFor="dep-other" hint="Per cluster gegroepeerd. Voorstellen staan erbij.">
+        <Field label={to ? tr("c.deps.dialogs.afnemer") : tr("c.deps.dialogs.leverancier")} htmlFor="dep-other" hint={tr("c.deps.dialogs.per_cluster_gegroepeerd_voorstellen_staa")}>
           <Select id="dep-other" value={other} onChange={(e) => setOther(e.target.value)} required>
             <option value="" disabled>
-              Kies een dienst…
-            </option>
+              {tr("c.deps.dialogs.kies_een_dienst")}</option>
             {groups.map((g) => {
               const items = services.filter((s) => s.group_id === g.id);
               if (items.length === 0) return null;
@@ -269,15 +266,15 @@ export function DependencyDialog({
                 </optgroup>
               );
             })}
-            {!to && <option value="new-external">Nieuwe externe dienst…</option>}
+            {!to && <option value="new-external">{tr("c.deps.dialogs.nieuwe_externe_dienst")}</option>}
           </Select>
         </Field>
         {newExternal && (
           <div className="grid gap-3 rounded-md border border-slate-200 p-3 sm:grid-cols-2 dark:border-slate-800">
-            <Field label="Naam" htmlFor="ext-name">
+            <Field label={tr("common.naam")} htmlFor="ext-name">
               <Input id="ext-name" value={ext.name} onChange={(e) => setExt({ ...ext, name: e.target.value })} required maxLength={63} />
             </Field>
-            <Field label="Soort" htmlFor="ext-kind">
+            <Field label={tr("common.soort")} htmlFor="ext-kind">
               <Select id="ext-kind" value={ext.kind} onChange={(e) => setExt({ ...ext, kind: e.target.value as ServiceKind })}>
                 {kinds.map((k) => (
                   <option key={k.value} value={k.value}>
@@ -286,41 +283,37 @@ export function DependencyDialog({
                 ))}
               </Select>
             </Field>
-            <Field label="Adres" htmlFor="ext-address">
+            <Field label={tr("common.adres")} htmlFor="ext-address">
               <Input id="ext-address" value={ext.address} onChange={(e) => setExt({ ...ext, address: e.target.value })} required />
             </Field>
-            <Field label="Poort" htmlFor="ext-port">
+            <Field label={tr("common.poort")} htmlFor="ext-port">
               <Input id="ext-port" type="number" min={1} max={65535} value={ext.port} onChange={(e) => setExt({ ...ext, port: e.target.value })} required />
             </Field>
           </div>
         )}
         <fieldset>
-          <legend className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Sterkte</legend>
+          <legend className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{tr("c.deps.dialogs.sterkte")}</legend>
           <div className="space-y-1.5 text-sm">
             <label className="flex items-start gap-2">
               <input type="radio" name="strength" checked={strength === "hard"} onChange={() => setStrength("hard")} className="mt-1" />
               <span>
-                <span className="font-medium">Hard</span>: valt de leverancier uit, dan werkt de afnemer niet.
-              </span>
+                <span className="font-medium">{tr("c.deps.dialogs.hard")}</span>{tr("c.deps.dialogs.valt_de_leverancier_uit_dan")}</span>
             </label>
             <label className="flex items-start gap-2">
               <input type="radio" name="strength" checked={strength === "soft"} onChange={() => setStrength("soft")} className="mt-1" />
               <span>
-                <span className="font-medium">Zacht</span>: de afnemer werkt verminderd, bijvoorbeeld zonder cache.
-              </span>
+                <span className="font-medium">{tr("c.deps.dialogs.zacht")}</span>{tr("c.deps.dialogs.de_afnemer_werkt_verminderd_bijvoorbeeld")}</span>
             </label>
           </div>
         </fieldset>
-        <Field label="Notitie" htmlFor="dep-note">
-          <Input id="dep-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Waarom, bijvoorbeeld de database van de webshop" />
+        <Field label={tr("c.deps.dialogs.notitie")} htmlFor="dep-note">
+          <Input id="dep-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder={tr("c.deps.dialogs.waarom_bijvoorbeeld_de_database_van")} />
         </Field>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button type="submit" disabled={createDep.isPending || createSvc.isPending}>
-            Toevoegen
-          </Button>
+            {tr("common.toevoegen")}</Button>
         </div>
       </form>
     </Modal>

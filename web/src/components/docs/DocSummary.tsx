@@ -8,6 +8,7 @@ import { Modal } from "@/components/Modal";
 import { Alert, Button } from "@/components/ui";
 import { summarizeDocs, useAssistantSettings, useDeleteDocSummary } from "@/lib/assistant";
 import type { DocSummaryMeta } from "@/lib/docs";
+import { tr } from "@/lib/tr";
 
 // DocSummaryButtons laat de assistent de samenvatting 'In het kort' van een
 // cluster schrijven, of haalt ze weg. Ze staat bovenaan het hoofdstuk
@@ -24,7 +25,7 @@ export function DocSummaryButtons({ cluster, name, summary }: { cluster: string;
   const write = () => {
     setOpen(true);
     void stream
-      .run((onEvent, signal) => summarizeDocs(cluster, onEvent, signal), "De samenvatting kon niet beginnen.")
+      .run((onEvent, signal) => summarizeDocs(cluster, onEvent, signal), tr("c.docs.docsummary.de_samenvatting_kon_niet_beginnen"))
       .then(
         (res) =>
           res && Promise.all([qc.invalidateQueries({ queryKey: ["docs"] }), qc.invalidateQueries({ queryKey: ["assistant"] })]),
@@ -36,7 +37,7 @@ export function DocSummaryButtons({ cluster, name, summary }: { cluster: string;
     <>
       {canUse && (
         <Button variant="secondary" onClick={write} disabled={stream.busy}>
-          {stream.busy ? "Schrijft…" : summary ? "In het kort opnieuw" : "In het kort laten schrijven"}
+          {stream.busy ? tr("c.docs.docsummary.schrijft") : summary ? tr("c.docs.docsummary.in_het_kort_opnieuw") : tr("c.docs.docsummary.in_het_kort_laten_schrijven")}
         </Button>
       )}
       {summary && (
@@ -44,35 +45,31 @@ export function DocSummaryButtons({ cluster, name, summary }: { cluster: string;
           variant="ghost"
           disabled={remove.isPending || stream.busy}
           onClick={async () => {
-            if (await askConfirm(`De samenvatting 'In het kort' van ${name} weghalen?`)) remove.mutate(cluster);
+            if (await askConfirm(tr("c.docs.docsummary.de_samenvatting_in_het_kort", { name }))) remove.mutate(cluster);
           }}
         >
-          Weghalen
-        </Button>
+          {tr("common.weghalen")}</Button>
       )}
       {open && (
-        <Modal title={`In het kort: ${name}`} onClose={() => setOpen(false)} wide>
+        <Modal title={tr("c.docs.docsummary.in_het_kort", { name })} onClose={() => setOpen(false)} wide>
           <div className="space-y-3">
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              De assistent leest de vijf hoofdstukken en schrijft een samenvatting van een paar alinea&apos;s. Ze komt bovenaan
-              het hoofdstuk Architectuur, met het model en de datum, en gaat mee naar GitHub.
-            </p>
+              {tr("c.docs.docsummary.de_assistent_leest_de_vijf")}</p>
             {stream.live && (
               <Answer>
                 <LiveAnswer live={stream.live} catalog={settings.data?.models} />
               </Answer>
             )}
             {stream.error && <Alert>{stream.error}</Alert>}
-            {saved && <Alert kind="success">Bewaard; ze staat nu bovenaan het hoofdstuk Architectuur.</Alert>}
+            {saved && <Alert kind="success">{tr("c.docs.docsummary.bewaard_ze_staat_nu_bovenaan")}</Alert>}
             <div className="flex justify-end">
               <Button variant="secondary" onClick={() => setOpen(false)}>
-                Sluiten
-              </Button>
+                {tr("common.sluiten")}</Button>
             </div>
           </div>
         </Modal>
       )}
-      {remove.isError && <span className="self-center text-xs text-red-600">Weghalen mislukt: {remove.error.message}</span>}
+      {remove.isError && <span className="self-center text-xs text-red-600">{tr("c.docs.docsummary.weghalen_mislukt", { message: remove.error.message })}</span>}
     </>
   );
 }

@@ -5,19 +5,20 @@ import type { ReactNode } from "react";
 import { EnvBadge } from "@/components/inventory/bits";
 import { Badge } from "@/components/ui";
 import { useImpact, type Impact, type ImpactItem, type ServiceImpact } from "@/lib/deps";
+import { tr } from "@/lib/tr";
 
 // ImpactList is het antwoord op Wat raakt uitval?, per groep met prod
 // bovenaan.
 export function ImpactList({ impact, title }: { impact: Impact; title?: ReactNode }) {
   const byGroup = impact.groups.map((g) => ({ g, items: impact.items.filter((i) => i.group_id === g.group_id) }));
   return (
-    <section className="rounded-md border border-slate-200 p-3 text-sm dark:border-slate-800" aria-label="Wat raakt uitval">
+    <section className="rounded-md border border-slate-200 p-3 text-sm dark:border-slate-800" aria-label={tr("c.deps.impactlist.wat_raakt_uitval")}>
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-medium">{title ?? `Wat raakt uitval van ${impact.target.name}?`}</h3>
-        <span className="text-xs text-slate-500">bekende afhankelijkheden</span>
+        <h3 className="font-medium">{title ?? tr("c.deps.impactlist.wat_raakt_uitval_van", { name: impact.target.name })}</h3>
+        <span className="text-xs text-slate-500">{tr("c.deps.impactlist.bekende_afhankelijkheden")}</span>
       </div>
       {impact.items.length === 0 ? (
-        <p className="text-slate-500">Er hangt geen bekende dienst van af.</p>
+        <p className="text-slate-500">{tr("c.deps.impactlist.er_hangt_geen_bekende_dienst")}</p>
       ) : (
         <div className="space-y-3">
           {byGroup.map(({ g, items }) => (
@@ -42,7 +43,7 @@ export function ImpactList({ impact, title }: { impact: Impact; title?: ReactNod
 function ImpactRow({ it }: { it: ImpactItem }) {
   return (
     <li className="grid grid-cols-[auto_1fr] items-baseline gap-x-2">
-      <Badge tone={it.impact === "down" ? "red" : "amber"}>{it.impact === "down" ? "down" : "verminderd"}</Badge>
+      <Badge tone={it.impact === "down" ? "red" : "amber"}>{it.impact === "down" ? "down" : tr("c.deps.impactlist.verminderd")}</Badge>
       <span>
         <span className="font-medium">{it.name}</span>
         <span className="text-slate-500"> · {it.reason}</span>
@@ -57,15 +58,14 @@ function ImpactRow({ it }: { it: ImpactItem }) {
 // ClusterForge geen afhankelijkheid kent.
 export function NodeImpact({ nodeId, title }: { nodeId: string; title: string }) {
   const impact = useImpact({ node_id: nodeId });
-  if (impact.isLoading) return <p className="text-xs text-slate-500">Bekende afhankelijkheden laden…</p>;
-  if (!impact.data) return <p className="text-xs text-slate-500">De afhankelijkheden konden niet geladen worden.</p>;
+  if (impact.isLoading) return <p className="text-xs text-slate-500">{tr("c.deps.impactlist.bekende_afhankelijkheden_laden")}</p>;
+  if (!impact.data) return <p className="text-xs text-slate-500">{tr("c.deps.impactlist.de_afhankelijkheden_konden_niet_geladen")}</p>;
   if (impact.data.items.length === 0) {
     return (
       <p className="text-xs text-slate-500">
-        ClusterForge kent geen dienst die hierdoor down of verminderd raakt.{" "}
+        {tr("c.deps.impactlist.clusterforge_kent_geen_dienst_die")}{" "}
         <Link href="/afhankelijkheden" className="underline">
-          Bekende afhankelijkheden
-        </Link>
+          {tr("c.deps.impactlist.bekende_afhankelijkheden_2")}</Link>
       </p>
     );
   }
@@ -85,11 +85,11 @@ export function ImpactLine({ nodeId, prefix }: { nodeId: string; prefix: string 
         <span key={it.service_id}>
           {i > 0 && ", "}
           <span className={it.impact === "down" ? "font-medium text-red-700 dark:text-red-300" : "text-amber-700 dark:text-amber-300"}>
-            {it.name} in {it.group_name} {it.impact === "down" ? "down" : "verminderd"}
+            {tr("c.deps.impactlist.in", { name: it.name, group_name: it.group_name })}{" "}{it.impact === "down" ? "down" : tr("c.deps.impactlist.verminderd")}
           </span>
         </span>
       ))}{" "}
-      <span className="text-slate-500">(bekende afhankelijkheden)</span>
+      <span className="text-slate-500">{tr("c.deps.impactlist.bekende_afhankelijkheden_3")}</span>
     </p>
   );
 }
@@ -104,14 +104,11 @@ export function UsedBy({ clusterId, nodeId, what }: { clusterId?: string; nodeId
   return (
     <div className="space-y-1.5 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
       <p>
-        Gebruikt door {groups.length === 1 ? groups[0] : `${groups.slice(0, -1).join(", ")} en ${groups[groups.length - 1]}`}. Die
-        afhankelijkheden verdwijnen met {what}:
-      </p>
+        {tr("common.gebruikt_door")}{" "}{groups.length === 1 ? groups[0] : tr("c.deps.impactlist.en", { groups: groups.slice(0, -1).join(", "), v: groups[groups.length - 1] })}{tr("c.deps.impactlist.die_afhankelijkheden_verdwijnen_met", { what })}</p>
       <ul className="list-disc space-y-0.5 pl-5">
         {outside.map((it) => (
           <li key={it.service_id}>
-            {it.name} in {it.group_name}: {it.reason}
-          </li>
+            {tr("c.deps.impactlist.in_2", { name: it.name, group_name: it.group_name, reason: it.reason })}</li>
         ))}
       </ul>
     </div>
@@ -123,11 +120,11 @@ export function UsedBy({ clusterId, nodeId, what }: { clusterId?: string; nodeId
 // status van het cluster zelf verandert daar niet door.
 export function ImpactBadge({ impact, by }: { impact: ServiceImpact; by: string[] }) {
   if (impact === "none" || by.length === 0) return null;
-  const who = by.length === 1 ? by[0] : `${by.slice(0, -1).join(", ")} en ${by[by.length - 1]}`;
-  const how = impact === "down" ? "Down" : "Verminderd";
+  const who = by.length === 1 ? by[0] : tr("c.deps.impactlist.en_2", { by: by.slice(0, -1).join(", "), v: by[by.length - 1] });
+  const how = impact === "down" ? tr("c.deps.impactlist.down") : tr("c.deps.impactlist.verminderd_2");
   return (
-    <span title={`${how} door een afhankelijkheid van ${who} (bekende afhankelijkheden)`}>
-      <Badge tone={impact === "down" ? "red" : "amber"}>geraakt door {who}</Badge>
+    <span title={tr("c.deps.impactlist.door_een_afhankelijkheid_van_bekende", { how, who })}>
+      <Badge tone={impact === "down" ? "red" : "amber"}>{tr("c.deps.impactlist.geraakt_door", { who })}</Badge>
     </span>
   );
 }

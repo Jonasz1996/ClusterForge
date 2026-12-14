@@ -20,6 +20,7 @@ import { cx } from "@/components/ui";
 import { envInfo } from "@/lib/inventory";
 import { kindLabel, serviceStatuses, timesSeen, topology, visibleEdges, type DepGraph, type DepGroup, type DepService } from "@/lib/deps";
 import { useTheme } from "@/lib/theme";
+import { tr } from "@/lib/tr";
 
 // De graaf: clusters zijn vakken, diensten kaartjes, en een pijl loopt van
 // afnemer naar leverancier, van links naar rechts. De layout wordt alleen
@@ -87,7 +88,10 @@ function GroupBox({ data }: NodeProps<GroupNode>) {
         g.kind === "external" && "border-dashed",
         dim && "opacity-30",
       )}
-      title={[g.status_reason, g.impacted_by.length ? `geraakt door ${g.impacted_by.join(", ")}` : ""].filter(Boolean).join("\n") || undefined}
+      title={
+        [g.status_reason, g.impacted_by.length ? tr("c.deps.graph.geraakt_door", { impacted_by: g.impacted_by.join(", ") }) : ""].filter(Boolean).join("\n") ||
+        undefined
+      }
     >
       {collapsed && <Handle type="target" position={Position.Left} className="!size-1.5 !border-0 !bg-slate-400" />}
       <div className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold">
@@ -107,7 +111,9 @@ function GroupBox({ data }: NodeProps<GroupNode>) {
         )}
       </div>
       {collapsed && g.impacted_by.length > 0 && (
-        <div className="truncate px-2.5 text-[11px] text-red-700 dark:text-red-300">geraakt door {g.impacted_by.join(", ")}</div>
+        <div className="truncate px-2.5 text-[11px] text-red-700 dark:text-red-300">
+          {tr("c.deps.graph.geraakt_door", { impacted_by: g.impacted_by.join(", ") })}
+        </div>
       )}
       {collapsed && <Handle type="source" position={Position.Right} className="!size-1.5 !border-0 !bg-slate-400" />}
     </div>

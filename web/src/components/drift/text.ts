@@ -1,4 +1,5 @@
 import type { DriftFinding } from "@/lib/drift";
+import { tr } from "@/lib/tr";
 
 const timeFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short" });
 
@@ -13,7 +14,7 @@ export function expectedText(f: DriftFinding) {
 }
 
 export function actualText(f: DriftFinding) {
-  const extra = [f.detail, f.mtime && `gewijzigd op de node om ${timeFmt.format(new Date(f.mtime))}`].filter(Boolean);
+  const extra = [f.detail, f.mtime && tr("c.drift.text.gewijzigd_op_de_node_om", { timeFmt: timeFmt.format(new Date(f.mtime)) })].filter(Boolean);
   return (aspectPrefix[f.aspect] ?? "") + f.actual + (extra.length ? ` (${extra.join(", ")})` : "");
 }
 

@@ -10,6 +10,7 @@ import { Alert, Badge, Button, Card } from "@/components/ui";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { timesSeen } from "@/lib/deps";
+import { tr } from "@/lib/tr";
 
 type ConnOut = components["schemas"]["NodeConnOut"];
 type ConnIn = components["schemas"]["NodeConnIn"];
@@ -31,9 +32,9 @@ export function useNodeConnections(nodeId: string) {
 const addrPort = (addr: string, port: number) => `${addr.includes(":") ? `[${addr}]` : addr}:${port}`;
 
 const depStates: Record<string, { label: string; tone: "green" | "blue" | "slate" }> = {
-  confirmed: { label: "afhankelijkheid", tone: "green" },
-  suggested: { label: "voorstel", tone: "blue" },
-  ignored: { label: "genegeerd", tone: "slate" },
+  confirmed: { label: tr("c.deps.nodeconnectionscard.afhankelijkheid"), tone: "green" },
+  suggested: { label: tr("common.voorstel"), tone: "blue" },
+  ignored: { label: tr("c.deps.nodeconnectionscard.genegeerd"), tone: "slate" },
 };
 
 // Dest zegt waar een uitgaande verbinding heen gaat, met een link.
@@ -53,7 +54,7 @@ function Dest({ c }: { c: ConnOut }) {
           <Link href={`/nodes/detail?id=${c.node_id}`} className={linkClass}>
             {c.dest_label}
           </Link>
-          <span className="text-slate-500">, geen dienst op poort {c.port}</span>
+          <span className="text-slate-500">{tr("c.deps.nodeconnectionscard.geen_dienst_op_poort", { port: c.port })}</span>
         </>
       );
       break;
@@ -63,15 +64,15 @@ function Dest({ c }: { c: ConnOut }) {
           <Link href={`/clusters/detail?id=${c.cluster_id}`} className={linkClass}>
             {c.dest_label}
           </Link>
-          <span className="text-slate-500">, geen dienst op poort {c.port}</span>
+          <span className="text-slate-500">{tr("c.deps.nodeconnectionscard.geen_dienst_op_poort", { port: c.port })}</span>
         </>
       );
       break;
     case "clusterforge":
-      what = <span className="text-slate-500">ClusterForge zelf</span>;
+      what = <span className="text-slate-500">{tr("c.deps.nodeconnectionscard.clusterforge_zelf")}</span>;
       break;
     default:
-      what = <span className="text-slate-500">onbekend adres</span>;
+      what = <span className="text-slate-500">{tr("c.deps.nodeconnectionscard.onbekend_adres")}</span>;
   }
   const st = c.dependency_state ? depStates[c.dependency_state] : undefined;
   return (
@@ -86,7 +87,7 @@ function Seen({ count, last }: { count: number; last: string }) {
   return (
     <span className="tabular-nums whitespace-nowrap">
       {timesSeen(count)}
-      <span className="text-xs text-slate-500"> · laatst {timeFmt.format(new Date(last))}</span>
+      <span className="text-xs text-slate-500"> {" "}{tr("c.deps.nodeconnectionscard.laatst")}{" "}{timeFmt.format(new Date(last))}</span>
     </span>
   );
 }
@@ -95,8 +96,7 @@ function More({ total, all, onAll }: { total: number; all: boolean; onAll: () =>
   if (total <= shown || all) return null;
   return (
     <Button variant="ghost" className="mt-2 px-2 py-1 text-xs" onClick={onAll}>
-      Alle {total} tonen
-    </Button>
+      {tr("c.deps.nodeconnectionscard.alle_tonen", { total })}</Button>
   );
 }
 
@@ -111,40 +111,36 @@ export function NodeConnectionsCard({ nodeId }: { nodeId: string }) {
   const outRows = d ? (allOut ? d.out : d.out.slice(0, shown)) : [];
   const inRows = d ? (allIn ? d.in : d.in.slice(0, shown)) : [];
   return (
-    <Card title="Verbindingen">
+    <Card title={tr("c.deps.nodeconnectionscard.verbindingen")}>
       <div className="space-y-4 text-sm">
         <p className="text-slate-600 dark:text-slate-400">
-          De TCP-verbindingen van de afgelopen 24 uur. De agent kijkt elke minuut; een verbinding die een uur openstaat, telt 60
-          keer. Een verbinding van een dienst naar een andere wordt een voorstel op{" "}
+          {tr("c.deps.nodeconnectionscard.de_tcp_verbindingen_van_de")}{" "}
           <Link href="/afhankelijkheden" className={linkClass}>
-            Afhankelijkheden
-          </Link>
+            {tr("c.deps.nodeconnectionscard.afhankelijkheden")}</Link>
           .
         </p>
-        {q.isError && <Alert>{q.error instanceof Error ? q.error.message : "Verbindingen laden mislukt"}</Alert>}
+        {q.isError && <Alert>{q.error instanceof Error ? q.error.message : tr("c.deps.nodeconnectionscard.verbindingen_laden_mislukt")}</Alert>}
         {d && !d.supported && (
           <div className="space-y-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
             <p>
-              <span className="font-medium">Agent te oud voor verbindingen.</span> Werk cf-agent bij met dit commando op de node;
-              de aanmelding blijft staan.
-            </p>
+              <span className="font-medium">{tr("c.deps.nodeconnectionscard.agent_te_oud_voor_verbindingen")}</span> {" "}{tr("c.deps.nodeconnectionscard.werk_cf_agent_bij_met")}</p>
             <CopyBlock text={upgradeCommand()} />
           </div>
         )}
         {d && d.supported && d.out.length === 0 && d.in.length === 0 && (
-          <p className="text-slate-500">De agent zag de afgelopen 24 uur geen gevestigde verbindingen.</p>
+          <p className="text-slate-500">{tr("c.deps.nodeconnectionscard.de_agent_zag_de_afgelopen")}</p>
         )}
         {d && d.out.length > 0 && (
           <section>
-            <h3 className="mb-1 font-medium">Uitgaand</h3>
+            <h3 className="mb-1 font-medium">{tr("c.deps.nodeconnectionscard.uitgaand")}</h3>
             <div className="overflow-x-auto">
               <table className={tableClass}>
                 <thead className="border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th className={thClass}>Unit</th>
-                    <th className={thClass}>Naar</th>
-                    <th className={thClass}>Wat</th>
-                    <th className={thClass}>Gezien</th>
+                    <th className={thClass}>{tr("common.unit")}</th>
+                    <th className={thClass}>{tr("c.deps.nodeconnectionscard.naar")}</th>
+                    <th className={thClass}>{tr("c.deps.nodeconnectionscard.wat")}</th>
+                    <th className={thClass}>{tr("common.gezien")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -170,15 +166,15 @@ export function NodeConnectionsCard({ nodeId }: { nodeId: string }) {
         )}
         {d && d.in.length > 0 && (
           <section>
-            <h3 className="mb-1 font-medium">Inkomend</h3>
+            <h3 className="mb-1 font-medium">{tr("c.deps.nodeconnectionscard.inkomend")}</h3>
             <div className="overflow-x-auto">
               <table className={tableClass}>
                 <thead className="border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th className={thClass}>Poort</th>
-                    <th className={thClass}>Unit</th>
-                    <th className={thClass}>Van</th>
-                    <th className={thClass}>Gezien</th>
+                    <th className={thClass}>{tr("common.poort")}</th>
+                    <th className={thClass}>{tr("common.unit")}</th>
+                    <th className={thClass}>{tr("common.van_2")}</th>
+                    <th className={thClass}>{tr("common.gezien")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -192,7 +188,7 @@ export function NodeConnectionsCard({ nodeId }: { nodeId: string }) {
                             {c.peer_hostname}
                           </Link>
                         ) : (
-                          <span className="text-slate-500">andere adressen, samengeteld</span>
+                          <span className="text-slate-500">{tr("c.deps.nodeconnectionscard.andere_adressen_samengeteld")}</span>
                         )}
                       </td>
                       <td className={tdClass}>

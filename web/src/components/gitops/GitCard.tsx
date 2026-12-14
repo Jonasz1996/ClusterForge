@@ -9,6 +9,7 @@ import type { ClusterDetail } from "@/lib/inventory";
 import { CommitLink, FileStateBadge } from "./bits";
 import { ReapplyDialog } from "./Decide";
 import { LinkButton } from "./LinkButton";
+import { tr } from "@/lib/tr";
 
 // GitCard toont bij een cluster uit een template of het in Git staat, met
 // de toestand van zijn bestand, een wachtend plan, de gewenste en de
@@ -31,15 +32,14 @@ export function GitCard({ c, isAdmin }: { c: ClusterDetail; isAdmin: boolean }) 
     <Card
       title={
         <span className="flex flex-wrap items-center justify-between gap-2">
-          <span>Git</span>
+          <span>{tr("c.gitops.gitcard.git")}</span>
           <span className="flex flex-wrap gap-2">
             <a
               href={exportUrl(c.id)}
               download
               className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             >
-              Exporteren
-            </a>
+              {tr("c.gitops.gitcard.exporteren")}</a>
             {isAdmin && !c.git_managed && file?.state === "unlinked" && <LinkButton clusterId={c.id} path={file.path} />}
             {isAdmin && c.git_managed && (
               <Button
@@ -48,14 +48,13 @@ export function GitCard({ c, isAdmin }: { c: ClusterDetail; isAdmin: boolean }) 
                 onClick={async () => {
                   if (
                     await askConfirm(
-                      `${c.name} van Git ontkoppelen? ClusterForge negeert het bestand daarna en het cluster is weer hier te wijzigen. Een wachtend plan vervalt.`,
+                      tr("c.gitops.gitcard.van_git_ontkoppelen_clusterforge_negeert", { name: c.name }),
                     )
                   )
                     unlink.mutate(c.id);
                 }}
               >
-                Ontkoppelen
-              </Button>
+                {tr("c.gitops.gitcard.ontkoppelen")}</Button>
             )}
           </span>
         </span>
@@ -66,40 +65,38 @@ export function GitCard({ c, isAdmin }: { c: ClusterDetail; isAdmin: boolean }) 
           <p className="flex flex-wrap items-center gap-2">
             {running ? (
               <>
-                <Badge tone="blue">Wordt toegepast</Badge>
+                <Badge tone="blue">{tr("c.gitops.gitcard.wordt_toegepast")}</Badge>
                 <span>
-                  Revisie {running.revision} uit commit <CommitLink sha={running.commit.sha} url={running.commit.url} />
+                  {tr("c.gitops.gitcard.revisie")}{" "}{running.revision} {" "}{tr("c.gitops.gitcard.uit_commit")}{" "}<CommitLink sha={running.commit.sha} url={running.commit.url} />
                   {running.job_id && (
                     <>
                       {" · "}
                       <Link href={`/taken/detail?id=${running.job_id}`} className="text-brand-700 hover:underline dark:text-sky-300">
-                        naar de taak
-                      </Link>
+                        {tr("c.gitops.gitcard.naar_de_taak")}</Link>
                     </>
                   )}
                 </span>
               </>
             ) : behind ? (
               <>
-                <Badge tone="red">Niet toegepast</Badge>
+                <Badge tone="red">{tr("c.gitops.gitcard.niet_toegepast")}</Badge>
                 <span>
-                  Gewenste revisie {c.spec_revision}, toegepast {c.applied_revision > 0 ? `revisie ${c.applied_revision}` : "nog niets"}
+                  {tr("c.gitops.gitcard.gewenste_revisie_toegepast", { spec_revision: c.spec_revision })}{" "}{c.applied_revision > 0 ? `revisie ${c.applied_revision}` : tr("c.gitops.gitcard.nog_niets")}
                 </span>
                 {isAdmin && (
                   <Button variant="secondary" onClick={() => setReapply(true)}>
-                    Opnieuw toepassen…
-                  </Button>
+                    {tr("c.gitops.gitcard.opnieuw_toepassen")}</Button>
                 )}
               </>
             ) : (
-              <span className="text-slate-600 dark:text-slate-400">Revisie {c.spec_revision} staat op alle nodes.</span>
+              <span className="text-slate-600 dark:text-slate-400">{tr("c.gitops.gitcard.revisie_staat_op_alle_nodes", { spec_revision: c.spec_revision })}</span>
             )}
           </p>
         )}
         {c.git_managed ? (
           <>
             <p>
-              Dit cluster komt uit{" "}
+              {tr("c.gitops.gitcard.dit_cluster_komt_uit")}{" "}
               <a
                 href={c.git_repo_url}
                 target="_blank"
@@ -108,14 +105,13 @@ export function GitCard({ c, isAdmin }: { c: ClusterDetail; isAdmin: boolean }) 
               >
                 {file?.path ?? c.git_repo_url}
               </a>
-              . Naam, omgeving, tags, nodes en VIP&apos;s wijzig je daar; node-acties zoals herstarten en onderhoud blijven hier.
-            </p>
+              {tr("c.gitops.gitcard.naam_omgeving_tags_nodes_en")}</p>
             {file && (
               <p className="flex flex-wrap items-center gap-2">
                 {/* Toepassen en niet toegepast staan al bij de revisie hierboven. */}
                 {!shown && <FileStateBadge state={file.state} />}
                 <span className="text-slate-500">
-                  {shown ? "Commit" : "commit"} <CommitLink sha={file.commit} />
+                  {shown ? tr("common.commit") : tr("c.gitops.gitcard.commit")} <CommitLink sha={file.commit} />
                 </span>
               </p>
             )}
@@ -132,8 +128,7 @@ export function GitCard({ c, isAdmin }: { c: ClusterDetail; isAdmin: boolean }) 
             {change && (
               <p>
                 <Link href={`/gitops/wijziging?id=${change.id}`} className="font-medium text-brand-700 hover:underline dark:text-sky-300">
-                  Plan uit commit {change.commit.sha.slice(0, 7)} bekijken
-                </Link>
+                  {tr("c.gitops.gitcard.plan_uit_commit_bekijken", { v: change.commit.sha.slice(0, 7) })}</Link>
                 <span className="text-slate-500"> · {change.summary}</span>
               </p>
             )}
@@ -142,25 +137,22 @@ export function GitCard({ c, isAdmin }: { c: ClusterDetail; isAdmin: boolean }) 
           <p className="text-slate-600 dark:text-slate-400">
             {!hasRepo ? (
               <>
-                Dit cluster staat niet in Git. Koppel eerst een repository bij{" "}
+                {tr("c.gitops.gitcard.dit_cluster_staat_niet_in")}{" "}
                 <Link href="/gitops" className="text-brand-700 hover:underline dark:text-sky-300">
-                  GitOps
-                </Link>
+                  {tr("c.gitops.gitcard.gitops")}</Link>
                 .
               </>
             ) : file ? (
               <>
-                <span className="font-mono text-xs">{file.path}</span> staat in Git maar is niet gekoppeld
-                {file.state === "invalid" ? " en heeft fouten; zie GitOps." : ". Koppelen lukt als het bestand gelijk is aan de export."}
+                <span className="font-mono text-xs">{file.path}</span> {" "}{tr("c.gitops.gitcard.staat_in_git_maar_is")}{file.state === "invalid" ? tr("c.gitops.gitcard.en_heeft_fouten_zie_gitops") : tr("c.gitops.gitcard.koppelen_lukt_als_het_bestand")}
               </>
             ) : (
               <>
-                Dit cluster staat niet in Git. Exporteer het, commit het bestand als{" "}
+                {tr("c.gitops.gitcard.dit_cluster_staat_niet_in_2")}{" "}
                 <code className="font-mono text-xs">
                   {repo.data?.repo?.path}/{c.slug}/cluster.yaml
                 </code>{" "}
-                en koppel het daarna.
-              </>
+                {tr("c.gitops.gitcard.en_koppel_het_daarna")}</>
             )}
           </p>
         )}

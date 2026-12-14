@@ -5,6 +5,7 @@ import { Markdown } from "@/components/Markdown";
 import { Alert, Badge, cx } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
 import { dollars, modelLabel, tokens, type AssistantSettings, type StreamEvent } from "@/lib/assistant";
+import { tr } from "@/lib/tr";
 
 type Models = AssistantSettings["models"];
 
@@ -22,7 +23,7 @@ export function ToolList({ tools, running }: { tools: { label: string; error?: b
           />
           {t.label}
           {running && i === tools.length - 1 && "…"}
-          {t.error && <Badge tone="red">mislukt</Badge>}
+          {t.error && <Badge tone="red">{tr("common.mislukt")}</Badge>}
         </li>
       ))}
     </ul>
@@ -49,7 +50,7 @@ export function Meta({
     <p className="text-xs text-slate-500">
       {models.map((m) => modelLabel(m, catalog)).join(", ")}
       {" · "}
-      {tokens(input + cacheRead)} tokens in{cacheRead > 0 && ` (${tokens(cacheRead)} uit de cache)`}, {tokens(output)} uit ·{" "}
+      {tr("c.assistant.parts.tokens_in", { tokens: tokens(input + cacheRead) })}{cacheRead > 0 && ` (${tokens(cacheRead)} uit de cache)`}{tr("c.assistant.parts.uit", { tokens: tokens(output) })}{" "}
       {dollars(cost)}
     </p>
   );
@@ -82,7 +83,7 @@ export function useStream() {
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
 
-  const run = async (start: Start, failed = "De vraag kon niet verstuurd worden."): Promise<Live | null> => {
+  const run = async (start: Start, failed = tr("c.assistant.parts.de_vraag_kon_niet_verstuurd")): Promise<Live | null> => {
     setError(null);
     const state: Live = { text: "", tools: [], error: "" };
     setLive(state);
@@ -121,7 +122,7 @@ export function LiveAnswer({ live, catalog }: { live: Live; catalog?: Models }) 
       {live.text ? (
         <Markdown text={live.text} />
       ) : (
-        running && <p className="animate-pulse text-sm text-slate-500">{live.tools.length === 0 ? "Denkt na…" : "Leest…"}</p>
+        running && <p className="animate-pulse text-sm text-slate-500">{live.tools.length === 0 ? tr("c.assistant.parts.denkt_na") : tr("c.assistant.parts.leest")}</p>
       )}
       {live.error && <Alert>{live.error}</Alert>}
       {live.done?.note && <Alert kind="info">{live.done.note}</Alert>}

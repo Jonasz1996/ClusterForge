@@ -20,6 +20,7 @@ import {
   type AuditFilter,
 } from "@/lib/audit";
 import { useClusters, useIsAdmin, useNodes } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 export default function LogboekPage() {
   return (
@@ -30,11 +31,11 @@ export default function LogboekPage() {
 }
 
 const periods = [
-  { value: "", label: "Altijd" },
-  { value: "24u", label: "Laatste 24 uur" },
-  { value: "7d", label: "Laatste 7 dagen" },
-  { value: "30d", label: "Laatste 30 dagen" },
-  { value: "eigen", label: "Zelf kiezen" },
+  { value: "", label: tr("p.logboek.altijd") },
+  { value: "24u", label: tr("p.logboek.laatste_24_uur") },
+  { value: "7d", label: tr("p.logboek.laatste_7_dagen") },
+  { value: "30d", label: tr("p.logboek.laatste_30_dagen") },
+  { value: "eigen", label: tr("p.logboek.zelf_kiezen") },
 ];
 
 const periodMs: Record<string, number> = {
@@ -135,8 +136,8 @@ function LogboekInner() {
   if (!isAdmin) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Logboek" />
-        <Alert kind="info">Het logboek is alleen voor beheerders.</Alert>
+        <PageHeader title={tr("p.logboek.logboek")} />
+        <Alert kind="info">{tr("p.logboek.het_logboek_is_alleen_voor")}</Alert>
       </div>
     );
   }
@@ -156,26 +157,24 @@ function LogboekInner() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Logboek"
-        description="Alles wat er in ClusterForge veranderde: wie, wat, wanneer en vanaf waar. Nieuwste eerst."
+        title={tr("p.logboek.logboek")}
+        description={tr("p.logboek.alles_wat_er_in_clusterforge")}
         actions={
           <div className="flex gap-2">
             <ArchiveButton />
             {isAdmin && <IntegrityButton />}
             <a
               href={exportUrl(filter, "csv")}
-              title="Voor Excel of LibreOffice, met dezelfde filters"
+              title={tr("p.logboek.voor_excel_of_libreoffice_met")}
               className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
             >
-              Exporteren (CSV)
-            </a>
+              {tr("p.logboek.exporteren_csv")}</a>
             <a
               href={exportUrl(filter)}
-              title="Eén JSON-regel per gebeurtenis, met alle velden"
+              title={tr("p.logboek.een_json_regel_per_gebeurtenis")}
               className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
             >
-              Exporteren (JSON)
-            </a>
+              {tr("p.logboek.exporteren_json")}</a>
           </div>
         }
       />
@@ -183,7 +182,7 @@ function LogboekInner() {
       <Card>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Select
-            aria-label="Periode"
+            aria-label={tr("common.periode")}
             value={period}
             onChange={(e) => {
               const v = e.target.value;
@@ -204,7 +203,7 @@ function LogboekInner() {
             ))}
           </Select>
           <Select
-            aria-label="Wie"
+            aria-label={tr("p.logboek.wie")}
             value={whoValue}
             onChange={(e) => {
               const [kind, v] = [
@@ -222,19 +221,19 @@ function LogboekInner() {
               });
             }}
           >
-            <option value="">Iedereen</option>
+            <option value="">{tr("p.logboek.iedereen")}</option>
             {(info.data?.users ?? []).map((u) => (
               <option key={u.id} value={`u:${u.id}`}>
                 {u.username}
                 {u.disabled ? " (uitgeschakeld)" : ""}
               </option>
             ))}
-            <option value="t:system">Systeem</option>
-            <option value="t:agent">Agents</option>
-            <option value="a:">Via Authentik</option>
+            <option value="t:system">{tr("p.logboek.systeem")}</option>
+            <option value="t:agent">{tr("p.logboek.agents")}</option>
+            <option value="a:">{tr("p.logboek.via_authentik")}</option>
           </Select>
           <Select
-            aria-label="Soort"
+            aria-label={tr("common.soort")}
             value={filter.preset ? `preset:${filter.preset}` : filter.category}
             onChange={(e) =>
               e.target.value.startsWith("preset:")
@@ -242,8 +241,8 @@ function LogboekInner() {
                 : set({ category: e.target.value, preset: "" })
             }
           >
-            <option value="">Alle soorten</option>
-            <option value="preset:aanmelden">Aanmelden en accounts</option>
+            <option value="">{tr("p.logboek.alle_soorten")}</option>
+            <option value="preset:aanmelden">{tr("p.logboek.aanmelden_en_accounts")}</option>
             {(info.data?.categories ?? []).map((c) => (
               <option key={c.key} value={c.key}>
                 {c.label}
@@ -251,11 +250,11 @@ function LogboekInner() {
             ))}
           </Select>
           <Select
-            aria-label="Cluster"
+            aria-label={tr("common.cluster")}
             value={filter.cluster}
             onChange={(e) => set({ cluster: e.target.value, node: "" })}
           >
-            <option value="">Alle clusters</option>
+            <option value="">{tr("p.logboek.alle_clusters")}</option>
             {clusterOptions.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -263,11 +262,11 @@ function LogboekInner() {
             ))}
           </Select>
           <Select
-            aria-label="Node"
+            aria-label={tr("common.node")}
             value={filter.node}
             onChange={(e) => set({ node: e.target.value })}
           >
-            <option value="">Alle nodes</option>
+            <option value="">{tr("p.logboek.alle_nodes")}</option>
             {nodeOptions.map((n) => (
               <option key={n.id} value={n.id}>
                 {n.name}
@@ -276,8 +275,8 @@ function LogboekInner() {
           </Select>
           <Input
             type="search"
-            aria-label="Zoeken"
-            placeholder="Zoeken op naam, adres of fout"
+            aria-label={tr("p.logboek.zoeken")}
+            placeholder={tr("p.logboek.zoeken_op_naam_adres_of")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -285,14 +284,14 @@ function LogboekInner() {
             <div className="flex items-center gap-2 sm:col-span-2">
               <Input
                 type="date"
-                aria-label="Van"
+                aria-label={tr("common.van_2")}
                 value={toDay(filter.from)}
                 onChange={(e) => set({ from: fromDay(e.target.value) })}
               />
-              <span className="text-sm text-slate-500">tot en met</span>
+              <span className="text-sm text-slate-500">{tr("p.logboek.tot_en_met")}</span>
               <Input
                 type="date"
-                aria-label="Tot en met"
+                aria-label={tr("p.logboek.tot_en_met_2")}
                 value={
                   filter.to
                     ? toDay(
@@ -309,7 +308,7 @@ function LogboekInner() {
         </div>
         {filtered && (
           <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-slate-600 dark:text-slate-400">
-            {filter.job && <span>Alleen regels van één taak.</span>}
+            {filter.job && <span>{tr("p.logboek.alleen_regels_van_een_taak")}</span>}
             <Button
               variant="ghost"
               onClick={() => {
@@ -317,19 +316,18 @@ function LogboekInner() {
                 router.replace(pathname, { scroll: false });
               }}
             >
-              Filters wissen
-            </Button>
+              {tr("p.logboek.filters_wissen")}</Button>
           </div>
         )}
       </Card>
 
       <Card>
-        {audit.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
+        {audit.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
         {audit.isError && (
           <Alert>
             {audit.error instanceof Error
               ? audit.error.message
-              : "Laden mislukt"}
+              : tr("p.logboek.laden_mislukt")}
           </Alert>
         )}
         {audit.data && <AuditList items={items} />}
@@ -340,17 +338,15 @@ function LogboekInner() {
               disabled={audit.isFetchingNextPage}
               onClick={() => void audit.fetchNextPage()}
             >
-              {audit.isFetchingNextPage ? "Laden…" : "Meer laden"}
+              {audit.isFetchingNextPage ? tr("common.laden") : tr("p.logboek.meer_laden")}
             </Button>
           </div>
         )}
         {info.data && (
           <p className="mt-4 text-xs text-slate-500">
-            {info.data.total.toLocaleString("nl-BE")} regels in totaal
-            {info.data.oldest &&
-              `, de oudste van ${new Date(info.data.oldest).toLocaleDateString("nl-BE")}`}
-            . Regels kunnen niet gewijzigd of verwijderd worden.
-          </p>
+            {info.data.total.toLocaleString("nl-BE")} {" "}{tr("p.logboek.regels_in_totaal")}{info.data.oldest &&
+              tr("p.logboek.de_oudste_van", { v: new Date(info.data.oldest).toLocaleDateString("nl-BE") })}
+            {tr("p.logboek.regels_kunnen_niet_gewijzigd_of")}</p>
         )}
       </Card>
     </div>

@@ -8,13 +8,14 @@ import { Alert, Badge, Button, Field, Textarea } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
 import { shortSha, useApproveGitChange, useReapplyCluster, useRejectGitChange, type GitChangeDetail } from "@/lib/gitops";
 import { agentServerURL } from "@/lib/agentEndpoints";
+import { tr } from "@/lib/tr";
 
 // errorText geeft de melding van de server, met een hint als het plan
 // intussen verviel.
 function errorText(err: unknown, fallback: string) {
   if (!err) return null;
   if (!(err instanceof ApiError)) return fallback;
-  if (err.code === "plan_changed" || err.code === "not_pending") return `${err.message}. Ga terug naar GitOps voor het nieuwe plan.`;
+  if (err.code === "plan_changed" || err.code === "not_pending") return tr("c.gitops.decide.ga_terug_naar_gitops_voor", { message: err.message });
   return err.message;
 }
 
@@ -36,20 +37,17 @@ export function ApproveDialog({ c, onClose }: { c: GitChangeDetail; onClose: () 
         else onClose();
       },
     });
-  const err = errorText(approve.error, "Goedkeuren mislukt");
+  const err = errorText(approve.error, tr("c.gitops.decide.goedkeuren_mislukt"));
   const grow = p.nodes.filter((n) => n.new).map((n) => n.hostname);
 
   return (
-    <Modal title={c.kind === "create" ? "Goedkeuren en uitrollen" : "Goedkeuren en toepassen"} onClose={onClose} wide>
+    <Modal title={c.kind === "create" ? tr("c.gitops.decide.goedkeuren_en_uitrollen") : tr("c.gitops.decide.goedkeuren_en_toepassen")} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         {c.kind === "create" ? (
           <>
             <p>
-              ClusterForge maakt het cluster {name} met spec-revisie 1, bron Git en commit{" "}
-              <code className="text-xs">{shortSha(c.commit.sha)}</code>, en koppelt het aan <code className="text-xs">{c.path}</code>.
-              Daarna rolt een taak het uit, zoals bij Uitrollen: de VM&apos;s maken in {p.proxmox || "Proxmox"}, de agents aanmelden, de
-              software van {p.template.name} {p.template.to} installeren en controleren of het cluster werkt.
-            </p>
+              {tr("c.gitops.decide.clusterforge_maakt_het_cluster_met", { name })}{" "}
+              <code className="text-xs">{shortSha(c.commit.sha)}</code>{tr("c.gitops.decide.en_koppelt_het_aan")}{" "}<code className="text-xs">{c.path}</code>{tr("c.gitops.decide.daarna_rolt_een_taak_het")}{" "}{p.proxmox || tr("c.gitops.decide.proxmox")}{tr("c.gitops.decide.de_agents_aanmelden_de_software", { name: p.template.name, to: p.template.to })}</p>
             <ul className="space-y-1">
               {p.new_nodes.map((n) => (
                 <li key={n.hostname} className="rounded-md border border-slate-200 px-3 py-2 dark:border-slate-800">
@@ -59,26 +57,24 @@ export function ApproveDialog({ c, onClose }: { c: GitChangeDetail; onClose: () 
               ))}
             </ul>
             <p className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
-              Mislukt de uitrol, dan open je de taak en kies je Opnieuw proberen; stappen die al lukten, slaat ze over. ClusterForge
-              verwijdert vanuit Git nooit een cluster of VM.
-            </p>
+              {tr("c.gitops.decide.mislukt_de_uitrol_dan_open")}</p>
           </>
         ) : (
           <p>
-            ClusterForge schrijft revisie {p.base_revision + 1} van {name} met bron Git en commit{" "}
+            {tr("c.gitops.decide.clusterforge_schrijft_revisie_van_met", { v: p.base_revision + 1, name })}{" "}
             <code className="text-xs">{shortSha(c.commit.sha)}</code>
-            {p.metadata.length > 0 && <>, en zet {p.metadata.map((f) => `${f.label.toLowerCase()} op ${f.to || "leeg"}`).join(", ")}</>}
-            {grow.length > 0 && <>, en zet {grow.join(" en ")} in provisioning in de inventory</>}.
+            {p.metadata.length > 0 && <>{tr("c.gitops.decide.en_zet")}{" "}{p.metadata.map((f) => tr("c.gitops.decide.op", { label: f.label.toLowerCase(), to: f.to || "leeg" })).join(", ")}</>}
+            {grow.length > 0 && <>{tr("c.gitops.decide.en_zet")}{" "}{grow.join(" en ")} {" "}{tr("c.gitops.decide.in_provisioning_in_de_inventory")}</>}.
           </p>
         )}
         {c.kind === "create" ? null : noJob ? (
-          <p className="text-slate-600 dark:text-slate-400">Op de nodes verandert niets, dus de wijziging is meteen toegepast.</p>
+          <p className="text-slate-600 dark:text-slate-400">{tr("c.gitops.decide.op_de_nodes_verandert_niets")}</p>
         ) : (
           <>
             <p className="text-slate-600 dark:text-slate-400">
               {grow.length > 0
-                ? `Daarna maakt een taak eerst de VM van ${grow.join(" en ")} en meldt de agent aan. Dan past ze de wijziging toe, node voor node in deze volgorde:`
-                : "Daarna past een taak de wijziging toe, node voor node in deze volgorde:"}
+                ? tr("c.gitops.decide.daarna_maakt_een_taak_eerst", { grow: grow.join(" en ") })
+                : tr("c.gitops.decide.daarna_past_een_taak_de")}
             </p>
             <ol className="space-y-2">
               {p.nodes.map((n, i) => (
@@ -86,42 +82,36 @@ export function ApproveDialog({ c, onClose }: { c: GitChangeDetail; onClose: () 
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-slate-500">{i + 1}.</span>
                     <span className="font-medium">{n.hostname}</span>
-                    {n.new && <Badge tone="blue">Nieuwe node</Badge>}
-                    {n.vips.length > 0 && <Badge tone="amber">VIP-eigenaar · {n.vips.join(", ")}</Badge>}
+                    {n.new && <Badge tone="blue">{tr("c.gitops.decide.nieuwe_node")}</Badge>}
+                    {n.vips.length > 0 && <Badge tone="amber">{tr("c.gitops.decide.vip_eigenaar", { vips: n.vips.join(", ") })}</Badge>}
                   </div>
                   <p className="mt-1 pl-5 text-slate-600 dark:text-slate-400">
-                    {n.new ? `Alle ${n.steps.length} stappen van de template` : n.steps.map((s) => s.title).join(", ")}
+                    {n.new ? tr("c.gitops.decide.alle_stappen_van_de_template", { count: n.steps.length }) : n.steps.map((s) => s.title).join(", ")}
                   </p>
                 </li>
               ))}
             </ol>
             {grow.length > 0 && (
               <p className="text-slate-600 dark:text-slate-400">
-                De bestaande nodes komen eerst, zodat ze {grow.join(" en ")} als peer kennen voor die start. Andersom zou de nieuwe node de
-                VIP-eigenaar niet horen en het VIP ook nemen. {grow.join(" en ")}{" "}
-                {grow.length === 1 ? "telt pas mee voor de status als hij gezond is." : "tellen pas mee voor de status als ze gezond zijn."}
+                {tr("c.gitops.decide.de_bestaande_nodes_komen_eerst")}{" "}{grow.join(" en ")} {" "}{tr("c.gitops.decide.als_peer_kennen_voor_die")}{" "}{grow.join(" en ")}{" "}
+                {grow.length === 1 ? tr("c.gitops.decide.telt_pas_mee_voor_de") : tr("c.gitops.decide.tellen_pas_mee_voor_de")}
               </p>
             )}
             {c.full_apply && (
               <Alert kind="info">
-                Een eerdere revisie staat nog niet op alle nodes. Daarom past de taak op elke node alle stappen van de template opnieuw toe, niet
-                alleen wat hierboven verandert. Wat genegeerd wordt, blijft zoals het is.
-              </Alert>
+                {tr("c.gitops.decide.een_eerdere_revisie_staat_nog")}</Alert>
             )}
             <p className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
-              Na elke node wacht de taak tot die node gezond is, elk VIP één houder heeft en de controles van de template slagen. Lukt dat niet,
-              dan stopt ze, en blijven de nodes daarna ongemoeid; de VIP-eigenaar komt als laatste. Terugdraaien doe je met git revert.
-            </p>
+              {tr("c.gitops.decide.na_elke_node_wacht_de")}</p>
           </>
         )}
         {c.needs_confirmation && <ProdConfirm slug={c.slug} value={confirm} onChange={setConfirm} />}
         {err && <Alert>{err}</Alert>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button type="button" disabled={!ok || approve.isPending} onClick={start}>
-            {approve.isPending ? "Goedkeuren…" : c.kind === "create" ? "Goedkeuren en uitrollen" : "Goedkeuren en toepassen"}
+            {approve.isPending ? tr("c.gitops.decide.goedkeuren") : c.kind === "create" ? tr("c.gitops.decide.goedkeuren_en_uitrollen") : tr("c.gitops.decide.goedkeuren_en_toepassen")}
           </Button>
         </div>
       </div>
@@ -134,9 +124,9 @@ export function ApproveDialog({ c, onClose }: { c: GitChangeDetail; onClose: () 
 export function RejectDialog({ c, onClose }: { c: GitChangeDetail; onClose: () => void }) {
   const reject = useRejectGitChange(c.id);
   const [reason, setReason] = useState("");
-  const err = errorText(reject.error, "Afwijzen mislukt");
+  const err = errorText(reject.error, tr("c.gitops.decide.afwijzen_mislukt"));
   return (
-    <Modal title="Wijziging afwijzen" onClose={onClose}>
+    <Modal title={tr("c.gitops.decide.wijziging_afwijzen")} onClose={onClose}>
       <form
         className="space-y-4 text-sm"
         onSubmit={(e) => {
@@ -145,18 +135,16 @@ export function RejectDialog({ c, onClose }: { c: GitChangeDetail; onClose: () =
         }}
       >
         <p className="text-slate-600 dark:text-slate-400">
-          Er verandert niets aan het cluster. Het bestand blijft afgewezen tot een nieuwe commit het wijzigt; draai de commit dus ook in Git terug.
-        </p>
-        <Field label="Reden" htmlFor="reject-reason">
+          {tr("c.gitops.decide.er_verandert_niets_aan_het")}</p>
+        <Field label={tr("common.reden")} htmlFor="reject-reason">
           <Textarea id="reject-reason" rows={3} required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
         {err && <Alert>{err}</Alert>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button type="submit" variant="danger" disabled={reason.trim() === "" || reject.isPending}>
-            {reject.isPending ? "Afwijzen…" : "Afwijzen"}
+            {reject.isPending ? tr("c.gitops.decide.afwijzen") : tr("c.gitops.decide.afwijzen_2")}
           </Button>
         </div>
       </form>
@@ -189,23 +177,21 @@ export function ReapplyDialog({
   const totp = useProdTotp();
   const [confirm, setConfirm] = useState("");
   const ok = !prod || prodConfirmed(slug, confirm, totp);
-  const err = errorText(reapply.error, "Opnieuw toepassen mislukt");
+  const err = errorText(reapply.error, tr("c.gitops.decide.opnieuw_toepassen_mislukt"));
   return (
-    <Modal title="Opnieuw toepassen" onClose={onClose}>
+    <Modal title={tr("c.gitops.decide.opnieuw_toepassen")} onClose={onClose}>
       <div className="space-y-4 text-sm">
         <p>
-          Een taak past revisie {revision} van {name} opnieuw toe: op elke node alle stappen van de template, node voor node,{" "}
+          {tr("c.gitops.decide.een_taak_past_revisie_van", { revision, name })}{" "}
           {kubernetes
-            ? "eerst de servers en dan de workers. Een node die een nieuwe k3s krijgt, gaat eerst leeg."
-            : "met de VIP-eigenaar als laatste."}{" "}
-          Wat genegeerd wordt, blijft zoals het is. Na elke node wacht de taak tot die gezond is; lukt dat niet, dan stopt ze.
-        </p>
+            ? tr("c.gitops.decide.eerst_de_servers_en_dan")
+            : tr("c.gitops.decide.met_de_vip_eigenaar_als")}{" "}
+          {tr("c.gitops.decide.wat_genegeerd_wordt_blijft_zoals")}</p>
         {prod && <ProdConfirm slug={slug} value={confirm} onChange={setConfirm} />}
         {err && <Alert>{err}</Alert>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button
             type="button"
             disabled={!ok || reapply.isPending}
@@ -217,7 +203,7 @@ export function ReapplyDialog({
               )
             }
           >
-            {reapply.isPending ? "Starten…" : "Opnieuw toepassen"}
+            {reapply.isPending ? tr("common.starten_2") : tr("c.gitops.decide.opnieuw_toepassen")}
           </Button>
         </div>
       </div>

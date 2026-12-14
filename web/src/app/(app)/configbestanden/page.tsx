@@ -18,9 +18,10 @@ import {
 } from "@/lib/configbackup";
 import { useIsAdmin } from "@/lib/inventory";
 import type { Job } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
-const msg = (e: unknown) => (e instanceof Error ? e.message : "mislukt");
-const when = (iso?: string) => (iso ? new Date(iso).toLocaleString("nl-BE") : "nooit");
+const msg = (e: unknown) => (e instanceof Error ? e.message : tr("common.mislukt"));
+const when = (iso?: string) => (iso ? new Date(iso).toLocaleString("nl-BE") : tr("p.configbestanden.nooit"));
 
 type Pick = { node: string; path: string };
 
@@ -33,21 +34,20 @@ export default function ConfigFilesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Configbestanden"
-        description="Alle configbestanden van de nodes per cluster, uit de laatste config-back-up. Per bestand zie je welke nodes verschillen, de geschiedenis, en vergelijk je met een andere node. Bewerken en terugzetten lopen als taak: eerst een vastgezette kopie, dan schrijven, controleren (nginx -t, keepalived -t, haproxy -c, sshd -t, ...) en herladen. Faalt de controle of het herladen, dan zet de agent het oude bestand meteen terug. Wachtwoorden blijven gemaskeerd; sleutels en bestanden met geheimen worden niet getoond of bewerkt."
+        title={tr("p.configbestanden.configbestanden")}
+        description={tr("p.configbestanden.alle_configbestanden_van_de_nodes")}
         actions={
           <Link href="/config-backup" className="text-sm text-brand-700 underline dark:text-sky-300">
-            Config-back-up
-          </Link>
+            {tr("p.configbestanden.config_back_up")}</Link>
         }
       />
       <QueryState q={q}>
         {clusters.length === 0 ? (
-          <Empty>Nog geen config-back-ups van nodes. Zet de config-back-up aan en wacht op de eerste ronde.</Empty>
+          <Empty>{tr("p.configbestanden.nog_geen_config_back_ups")}</Empty>
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-3">
-              <Label htmlFor="cf-cluster">Cluster</Label>
+              <Label htmlFor="cf-cluster">{tr("common.cluster")}</Label>
               <Select
                 id="cf-cluster"
                 className="w-72"
@@ -59,8 +59,7 @@ export default function ConfigFilesPage() {
               >
                 {clusters.map((c) => (
                   <option key={c.name} value={c.name}>
-                    {c.name} ({c.nodes.length} nodes)
-                  </option>
+                    {tr("p.configbestanden.nodes", { name: c.name, count: c.nodes.length })}</option>
                 ))}
               </Select>
             </div>
@@ -84,22 +83,21 @@ function ClusterTable({ c, pick, onPick }: { c: CfFilesCluster; pick: Pick | nul
   return (
     <Card title={`${c.name}: ${c.paths.length} bestanden, ${differs} verschillen tussen nodes`}>
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <Input className="w-72" placeholder="Zoek een pad" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <Input className="w-72" placeholder={tr("p.configbestanden.zoek_een_pad")} value={search} onChange={(e) => setSearch(e.target.value)} />
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={onlyDiff} onChange={(e) => setOnlyDiff(e.target.checked)} />
-          Alleen bestanden die verschillen
-        </label>
+          {tr("p.configbestanden.alleen_bestanden_die_verschillen")}</label>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs text-slate-500">
-              <th className="py-1 pr-3">Pad</th>
+              <th className="py-1 pr-3">{tr("p.configbestanden.pad")}</th>
               {c.nodes.map((n) => (
                 <th key={n.id} className="px-2 py-1">
                   <div className="font-medium text-slate-700 dark:text-slate-200">{n.hostname}</div>
                   <div>
-                    {kindLabel[n.kind]} {!n.online && <Badge tone="amber">offline</Badge>}
+                    {kindLabel[n.kind]} {!n.online && <Badge tone="amber">{tr("common.offline")}</Badge>}
                   </div>
                   <div title={when(n.last_at)}>{n.last_at ? ago(n.last_at) : "geen back-up"}</div>
                   {!n.editable && n.why && <div className="text-amber-700 dark:text-amber-300">{n.why}</div>}
@@ -111,7 +109,7 @@ function ClusterTable({ c, pick, onPick }: { c: CfFilesCluster; pick: Pick | nul
             {rows.map((p) => (
               <tr key={p.path} className="border-t border-slate-100 dark:border-slate-800">
                 <td className="py-1 pr-3 font-mono text-xs">
-                  {p.path} {p.differs && <Badge tone="amber">verschilt</Badge>} {p.secret && <Badge>geheim</Badge>}
+                  {p.path} {p.differs && <Badge tone="amber">{tr("p.configbestanden.verschilt")}</Badge>} {p.secret && <Badge>{tr("p.configbestanden.geheim")}</Badge>}
                   {p.validator && <span className="ml-1 text-slate-400">({p.validator})</span>}
                 </td>
                 {c.nodes.map((n) => {
@@ -128,7 +126,7 @@ function ClusterTable({ c, pick, onPick }: { c: CfFilesCluster; pick: Pick | nul
                           {h}
                         </button>
                       ) : (
-                        <span className="text-xs text-slate-400">ontbreekt</span>
+                        <span className="text-xs text-slate-400">{tr("p.configbestanden.ontbreekt")}</span>
                       )}
                     </td>
                   );
@@ -137,7 +135,7 @@ function ClusterTable({ c, pick, onPick }: { c: CfFilesCluster; pick: Pick | nul
             ))}
           </tbody>
         </table>
-        {rows.length === 0 && <Empty>Geen bestanden voor deze filter.</Empty>}
+        {rows.length === 0 && <Empty>{tr("p.configbestanden.geen_bestanden_voor_deze_filter")}</Empty>}
       </div>
     </Card>
   );
@@ -176,11 +174,10 @@ function FilePanel({ c, pick, onPick }: { c: CfFilesCluster; pick: Pick; onPick:
   const node = c.nodes.find((n) => n.id === pick.node);
   const d = q.data;
   return (
-    <Card title={`${pick.path} op ${node?.hostname ?? pick.node}`}>
+    <Card title={tr("p.configbestanden.op", { path: pick.path, hostname: node?.hostname ?? pick.node })}>
       <div className="mb-3 flex justify-end">
         <Button variant="ghost" onClick={() => onPick(null)}>
-          Sluiten
-        </Button>
+          {tr("common.sluiten")}</Button>
       </div>
       <QueryState q={q}>
         {d && (
@@ -190,27 +187,26 @@ function FilePanel({ c, pick, onPick }: { c: CfFilesCluster; pick: Pick; onPick:
               <Editor
                 d={d}
                 onCancel={() => setEditing(false)}
-                onSave={(content) => setSave({ content, label: "Wijziging opslaan" })}
+                onSave={(content) => setSave({ content, label: tr("p.configbestanden.wijziging_opslaan") })}
               />
             ) : d.content !== undefined ? (
               <>
                 <pre className="max-h-[32rem] overflow-auto bg-slate-50 p-3 text-xs dark:bg-slate-950">{d.content}</pre>
                 {admin && d.editable && (
                   <Button variant="secondary" onClick={() => setEditing(true)}>
-                    Bewerken
-                  </Button>
+                    {tr("common.bewerken")}</Button>
                 )}
               </>
             ) : (
               <p className="text-sm text-slate-500">
-                {d.secret ? "Dit bestand bevat geheimen en wordt niet getoond." : admin ? "Inhoud niet beschikbaar." : "Alleen een beheerder ziet de inhoud."}
+                {d.secret ? tr("p.configbestanden.dit_bestand_bevat_geheimen_en") : admin ? tr("p.configbestanden.inhoud_niet_beschikbaar") : tr("p.configbestanden.alleen_een_beheerder_ziet_de")}
               </p>
             )}
 
             <div>
-              <h3 className="mb-2 text-sm font-medium">Vergelijken met een andere node</h3>
+              <h3 className="mb-2 text-sm font-medium">{tr("p.configbestanden.vergelijken_met_een_andere_node")}</h3>
               <Select className="w-72" value={other} onChange={(e) => setOther(e.target.value)}>
-                <option value="">Kies een node</option>
+                <option value="">{tr("p.configbestanden.kies_een_node")}</option>
                 {c.nodes
                   .filter((n) => n.id !== pick.node)
                   .map((n) => (
@@ -224,9 +220,9 @@ function FilePanel({ c, pick, onPick }: { c: CfFilesCluster; pick: Pick; onPick:
             </div>
 
             <div>
-              <h3 className="mb-2 text-sm font-medium">Geschiedenis ({d.history.length} versies waarin dit bestand veranderde)</h3>
+              <h3 className="mb-2 text-sm font-medium">{tr("p.configbestanden.geschiedenis_versies_waarin_dit_bestand", { count: d.history.length })}</h3>
               {d.history.length === 0 ? (
-                <Empty>Nog geen geschiedenis.</Empty>
+                <Empty>{tr("p.configbestanden.nog_geen_geschiedenis")}</Empty>
               ) : (
                 <table className="w-full text-sm">
                   <tbody>
@@ -236,18 +232,16 @@ function FilePanel({ c, pick, onPick }: { c: CfFilesCluster; pick: Pick; onPick:
                           {when(h.taken_at)}
                         </td>
                         <td className="py-1 pr-3 text-xs text-slate-500">{h.reason}</td>
-                        <td className="py-1 pr-3 text-xs">{h.gone ? <Badge tone="amber">weg</Badge> : `${h.size} B`}</td>
+                        <td className="py-1 pr-3 text-xs">{h.gone ? <Badge tone="amber">{tr("p.configbestanden.weg")}</Badge> : `${h.size} B`}</td>
                         <td className="py-1 text-right">
                           <Button variant="ghost" onClick={() => setDiffFrom(diffFrom === h.version_id ? null : h.version_id)}>
-                            Verschil met nu
-                          </Button>
+                            {tr("p.configbestanden.verschil_met_nu")}</Button>
                           {admin && d.editable && !h.gone && !d.secret && (
                             <Button
                               variant="ghost"
-                              onClick={() => setSave({ version_id: h.version_id, label: `Terugzetten naar ${when(h.taken_at)}` })}
+                              onClick={() => setSave({ version_id: h.version_id, label: tr("p.configbestanden.terugzetten_naar", { when: when(h.taken_at) }) })}
                             >
-                              Terugzetten
-                            </Button>
+                              {tr("common.terugzetten")}</Button>
                           )}
                         </td>
                       </tr>
@@ -277,17 +271,17 @@ function FilePanel({ c, pick, onPick }: { c: CfFilesCluster; pick: Pick; onPick:
 function Info({ d }: { d: CfFileDetail }) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      {d.live ? <Badge tone="green">live gelezen</Badge> : <Badge tone="amber">niet live: {d.live_error ?? "agent onbereikbaar"}</Badge>}
-      {d.live && !d.exists && <Badge tone="red">bestaat niet meer</Badge>}
-      {d.changed && <Badge tone="amber">gewijzigd sinds laatste back-up</Badge>}
+      {d.live ? <Badge tone="green">{tr("p.configbestanden.live_gelezen")}</Badge> : <Badge tone="amber">{tr("p.configbestanden.niet_live")}{" "}{d.live_error ?? tr("p.configbestanden.agent_onbereikbaar")}</Badge>}
+      {d.live && !d.exists && <Badge tone="red">{tr("p.configbestanden.bestaat_niet_meer")}</Badge>}
+      {d.changed && <Badge tone="amber">{tr("p.configbestanden.gewijzigd_sinds_laatste_back_up")}</Badge>}
       {d.mode !== undefined && (
         <span className="font-mono text-xs text-slate-500">
           {d.mode.toString(8).padStart(4, "0")} {d.uid}:{d.gid}
         </span>
       )}
-      {d.link && <span className="text-xs text-slate-500">koppeling naar {d.link}</span>}
-      {d.validator ? <Badge tone="blue">controle: {d.validator}</Badge> : <span className="text-xs text-slate-500">geen controle bekend</span>}
-      {d.reload && <span className="text-xs text-slate-500">herladen: {d.reload}</span>}
+      {d.link && <span className="text-xs text-slate-500">{tr("p.configbestanden.koppeling_naar", { link: d.link })}</span>}
+      {d.validator ? <Badge tone="blue">{tr("p.configbestanden.controle", { validator: d.validator })}</Badge> : <span className="text-xs text-slate-500">{tr("p.configbestanden.geen_controle_bekend")}</span>}
+      {d.reload && <span className="text-xs text-slate-500">{tr("p.configbestanden.herladen", { reload: d.reload })}</span>}
       {!d.editable && d.why && <span className="text-xs text-amber-700 dark:text-amber-300">{d.why}</span>}
     </div>
   );
@@ -300,11 +294,9 @@ function Editor({ d, onCancel, onSave }: { d: CfFileDetail; onCancel: () => void
       <Textarea className="h-[28rem] font-mono text-xs" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="flex gap-2">
         <Button disabled={text === d.content} onClick={() => onSave(text)}>
-          Opslaan…
-        </Button>
+          {tr("p.configbestanden.opslaan")}</Button>
         <Button variant="ghost" onClick={onCancel}>
-          Annuleren
-        </Button>
+          {tr("common.annuleren")}</Button>
       </div>
     </div>
   );
@@ -318,8 +310,7 @@ function Compare({ path, a, b, onOpen }: { path: string; a: string; b: string; o
         <DiffBlock d={q.data} />
       </QueryState>
       <Button variant="ghost" onClick={onOpen}>
-        Open op die node
-      </Button>
+        {tr("p.configbestanden.open_op_die_node")}</Button>
     </div>
   );
 }
@@ -354,28 +345,22 @@ function SaveModal({
         {job ? (
           <>
             <Alert kind="success">
-              Taak gestart.{" "}
+              {tr("p.configbestanden.taak_gestart")}{" "}
               <Link href={`/taken/detail?id=${job.id}`} className="underline">
-                Volg de taak
-              </Link>
-              . Eerst een vastgezette kopie, dan schrijven en controleren; bij een fout zet de agent het oude bestand terug.
-            </Alert>
-            <Button onClick={() => onClose(true)}>Sluiten</Button>
+                {tr("p.configbestanden.volg_de_taak")}</Link>
+              {tr("p.configbestanden.eerst_een_vastgezette_kopie_dan")}</Alert>
+            <Button onClick={() => onClose(true)}>{tr("common.sluiten")}</Button>
           </>
         ) : (
           <>
             <p>
-              ClusterForge neemt eerst een vastgezette config-back-up van {d.hostname}, schrijft dan het bestand
-              {d.validator ? ` en controleert het met ${d.validator}` : " (geen controle bekend voor dit bestand)"}. Faalt dat, dan komt het oude
-              bestand meteen terug. Staat het bestand intussen anders op de node, dan stopt de taak.
-            </p>
+              {tr("p.configbestanden.clusterforge_neemt_eerst_een_vastgezette", { hostname: d.hostname })}{d.validator ? ` en controleert het met ${d.validator}` : tr("p.configbestanden.geen_controle_bekend_voor_dit")}{tr("p.configbestanden.faalt_dat_dan_komt_het")}</p>
             {d.reload && (
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={reload} onChange={(e) => setReload(e.target.checked)} />
-                Daarna herladen ({d.reload})
-              </label>
+                {tr("p.configbestanden.daarna_herladen", { reload: d.reload })}</label>
             )}
-            <Input placeholder="Code of wachtwoord van ClusterForge" type="password" value={code} onChange={(e) => setCode(e.target.value)} />
+            <Input placeholder={tr("p.configbestanden.code_of_wachtwoord_van_clusterforge")} type="password" value={code} onChange={(e) => setCode(e.target.value)} />
             {write.error && <Alert>{msg(write.error)}</Alert>}
             <div className="flex gap-2">
               <Button
@@ -397,11 +382,10 @@ function SaveModal({
                   }
                 }}
               >
-                {write.isPending ? "Bezig…" : "Uitvoeren"}
+                {write.isPending ? tr("common.bezig_3") : tr("p.configbestanden.uitvoeren")}
               </Button>
               <Button variant="ghost" onClick={() => onClose(false)}>
-                Annuleren
-              </Button>
+                {tr("common.annuleren")}</Button>
             </div>
           </>
         )}

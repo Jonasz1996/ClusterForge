@@ -7,6 +7,7 @@ import { QueryState } from "@/components/inventory/bits";
 import { Tabs } from "@/components/Tabs";
 import { Card, PageHeader } from "@/components/ui";
 import { useJobs, type JobFilter } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 // De filters van de takenlijst (fase 47). Standaard wat jij startte: de
 // honderden automatische taken (zoals Firewall toepassen) staan onder Alles.
@@ -36,13 +37,13 @@ function Jobs() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Taken"
-        description="Alles wat ClusterForge voor je uitvoert, zoals updates, commando's en VM's starten. Nieuwste eerst."
+        title={tr("p.taken.taken")}
+        description={tr("p.taken.alles_wat_clusterforge_voor_je")}
       />
       <Tabs
         value={key}
         onChange={(k) => router.replace(k === "mij" ? "/taken" : `/taken?filter=${k}`)}
-        label="Welke taken"
+        label={tr("p.taken.welke_taken")}
         tabs={(Object.keys(filters) as Key[]).map((k) => ({ key: k, label: filters[k].label }))}
       />
       <Card>

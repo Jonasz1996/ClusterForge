@@ -21,6 +21,7 @@ import {
   type BackupVerification,
 } from "@/lib/verify";
 import { agentServerURL } from "@/lib/agentEndpoints";
+import { tr } from "@/lib/tr";
 
 const linkClass = "text-brand-600 hover:underline dark:text-brand-500";
 const dateFmt = new Intl.DateTimeFormat("nl-BE", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -50,21 +51,17 @@ export function AgentSteps() {
   return (
     <ol className="list-decimal space-y-3 pl-5 text-sm">
       <li className="space-y-1.5">
-        <p>Werk cf-agent bij op de node zelf. De aanmelding blijft staan.</p>
+        <p>{tr("c.backups.verify.werk_cf_agent_bij_op")}</p>
         <CopyBlock text={upgradeCommand()} />
       </li>
       <li className="space-y-1.5">
         <p>
-          Bouw de golden image opnieuw, zodat nieuwe VM&apos;s de nieuwe agent ook hebben. Draai dit als root op de
-          Proxmox-host met de image, met dezelfde <code>--vmid</code> en <code>--storage</code> als de eerste keer.
-        </p>
+          {tr("c.backups.verify.bouw_de_golden_image_opnieuw")}{" "}<code>--vmid</code> {" "}{tr("c.backups.verify.en")}{" "}<code>--storage</code> {" "}{tr("c.backups.verify.als_de_eerste_keer")}</p>
         <CopyBlock text={`curl -fsSL ${o}/install/golden-image.sh | bash -s -- --server ${o} --storage local-lvm --replace`} />
       </li>
       <li>
         <p>
-          Laat Proxmox een nieuwe back-up maken: wacht op de back-upjob, of kies in Proxmox bij de VM onder Backup voor
-          Backup now. Klik daarna op de pagina Back-ups op Nu verversen en controleer opnieuw.
-        </p>
+          {tr("c.backups.verify.laat_proxmox_een_nieuwe_back")}</p>
       </li>
     </ol>
   );
@@ -76,15 +73,12 @@ export function ExecRights() {
   return (
     <div className="space-y-1.5 text-sm">
       <p>
-        Op Proxmox VE 9 mag het token alleen iets starten via de guest agent met <code>VM.GuestAgent.Unrestricted</code>.
-        Geef dat recht alleen op de sandbox-pool, als root op een van je Proxmox-hosts:
-      </p>
+        {tr("c.backups.verify.op_proxmox_ve_9_mag")}{" "}<code>VM.GuestAgent.Unrestricted</code>{tr("c.backups.verify.geef_dat_recht_alleen_op")}</p>
       <CopyBlock
         text={`pveum role add ClusterForgeSandbox --privs "VM.GuestAgent.Unrestricted"\npveum acl modify /pool/cf-sandbox --users clusterforge@pve --roles ClusterForgeSandbox`}
       />
       <p className="text-slate-600 dark:text-slate-400">
-        Op Proxmox VE 8 valt dit onder <code>VM.Monitor</code> in de rol ClusterForge, zoals in de README.
-      </p>
+        {tr("c.backups.verify.op_proxmox_ve_8_valt")}{" "}<code>VM.Monitor</code> {" "}{tr("c.backups.verify.in_de_rol_clusterforge_zoals")}</p>
     </div>
   );
 }
@@ -98,15 +92,10 @@ export function DeepHelp({ run, compact = false }: { run: TestRun | undefined; c
       <p className="text-sm">
         {problem === "agent_too_old" ? (
           <>
-            <span className="font-medium">Geen diepe controle{compact ? " bij de laatste controle" : ""}.</span> De cf-agent in
-            deze back-up kent <code>verify</code> nog niet, dus alleen terugzetten, opstarten en de guest agent zijn
-            gecontroleerd. Services, poorten en databases controleren lukt vanaf een back-up met de nieuwe agent:
-          </>
+            <span className="font-medium">{tr("c.backups.verify.geen_diepe_controle")}{compact ? tr("c.backups.verify.bij_de_laatste_controle") : ""}.</span> {" "}{tr("c.backups.verify.de_cf_agent_in_deze")}{" "}<code>verify</code> {" "}{tr("c.backups.verify.nog_niet_dus_alleen_terugzetten")}</>
         ) : (
           <>
-            <span className="font-medium">Geen diepe controle{compact ? " bij de laatste controle" : ""}.</span> Het API-token
-            mag in de sandbox niets starten via de guest agent.
-          </>
+            <span className="font-medium">{tr("c.backups.verify.geen_diepe_controle")}{compact ? tr("c.backups.verify.bij_de_laatste_controle") : ""}.</span> {" "}{tr("c.backups.verify.het_api_token_mag_in")}</>
         )}
       </p>
       {problem === "agent_too_old" ? <AgentSteps /> : <ExecRights />}
@@ -144,16 +133,15 @@ export function LastVerification({
       <span className="inline-flex flex-wrap items-center gap-2">
         <RunBadge run={running} />
         <Link href={reportHref(running.id)} className={linkClass}>
-          Rapport volgen
-        </Link>
+          {tr("c.backups.verify.rapport_volgen")}</Link>
       </span>
     );
   } else if (v) {
     body = <VerificationLine v={v} />;
   } else if (it.guest_type === "lxc") {
-    body = <span className="text-xs text-slate-500">Container: alleen versheid</span>;
+    body = <span className="text-xs text-slate-500">{tr("c.backups.verify.container_alleen_versheid")}</span>;
   } else {
-    body = <span className="text-slate-500">Nog niet gecontroleerd</span>;
+    body = <span className="text-slate-500">{tr("c.backups.verify.nog_niet_gecontroleerd")}</span>;
   }
   return (
     <div className="space-y-1">
@@ -161,8 +149,7 @@ export function LastVerification({
       {isAdmin && verifiable(it) && it.latest && !running && (
         <div>
           <Button variant="ghost" className="-ml-2 px-2 py-1 text-xs" onClick={() => setOpen(true)}>
-            Nu controleren
-          </Button>
+            {tr("common.nu_controleren")}</Button>
         </div>
       )}
       {open && it.node && <VerifyDialog nodeId={it.node.id} name={it.node.name} onClose={() => setOpen(false)} />}
@@ -178,10 +165,10 @@ function VerificationLine({ v }: { v: BackupVerification }) {
         <Badge tone={r.tone}>{r.label}</Badge>
       </span>
       <Link href={reportHref(v.run_id)} className={cx("tabular-nums", linkClass)}>
-        {v.finished_at ? dateFmt.format(new Date(v.finished_at)) : "rapport"}
+        {v.finished_at ? dateFmt.format(new Date(v.finished_at)) : tr("c.backups.verify.rapport")}
       </Link>
       {v.recovery_seconds !== null && (
-        <span className="text-xs text-slate-500">hersteltijd {duration(v.recovery_seconds)}</span>
+        <span className="text-xs text-slate-500">{tr("c.backups.verify.hersteltijd", { duration: duration(v.recovery_seconds) })}</span>
       )}
     </span>
   );
@@ -197,20 +184,16 @@ export function VerifyDialog({ nodeId, name, onClose }: { nodeId: string; name: 
   const [volid, setVolid] = useState("");
   const chosen = list.find((b) => b.volid === volid) ?? list[0];
   return (
-    <Modal title={`Back-up controleren: ${name}`} onClose={onClose}>
+    <Modal title={tr("c.backups.verify.back_up_controleren", { name })} onClose={onClose}>
       <div className="space-y-4 text-sm">
         <p>
-          ClusterForge zet de back-up terug als tijdelijke VM in pool cf-sandbox, met elke netwerkkaart losgekoppeld. Het
-          start de VM, controleert via de guest agent en met cf-agent verify of de services, poorten en databases
-          werken, en verwijdert hem daarna altijd. De VM van {name} zelf blijft onaangeroerd.
-        </p>
+          {tr("c.backups.verify.clusterforge_zet_de_back_up", { name })}</p>
         {list.length === 0 ? (
-          <p className="text-slate-500">{backups.isLoading ? "Back-ups laden…" : "Er is geen back-up om te controleren."}</p>
+          <p className="text-slate-500">{backups.isLoading ? tr("c.backups.verify.back_ups_laden") : tr("c.backups.verify.er_is_geen_back_up")}</p>
         ) : (
           <div>
             <label htmlFor="verify-volid" className="mb-1 block font-medium text-slate-700 dark:text-slate-300">
-              Back-up
-            </label>
+              {tr("c.backups.verify.back_up")}</label>
             <Select id="verify-volid" value={chosen?.volid ?? ""} onChange={(e) => setVolid(e.target.value)}>
               {list.map((b, i) => (
                 <option key={b.volid} value={b.volid}>
@@ -225,8 +208,7 @@ export function VerifyDialog({ nodeId, name, onClose }: { nodeId: string; name: 
         {verify.error && <Alert>{verify.error.message}</Alert>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button
             disabled={verify.isPending || !chosen}
             onClick={async () => {
@@ -236,7 +218,7 @@ export function VerifyDialog({ nodeId, name, onClose }: { nodeId: string; name: 
               if (run) router.push(reportHref(run.id));
             }}
           >
-            {verify.isPending ? "Starten…" : "Terugzetten en controleren"}
+            {verify.isPending ? tr("common.starten_2") : tr("c.backups.verify.terugzetten_en_controleren")}
           </Button>
         </div>
       </div>
@@ -249,20 +231,18 @@ export function VerifyDialog({ nodeId, name, onClose }: { nodeId: string; name: 
 export function SandboxesCard({ sandboxes, isAdmin }: { sandboxes: BackupSandbox[]; isAdmin: boolean }) {
   if (sandboxes.length === 0) return null;
   return (
-    <Card title="Sandboxes">
+    <Card title={tr("c.backups.verify.sandboxes")}>
       <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
-        Tijdelijke VM&apos;s van back-upcontroles in pool cf-sandbox. Na elke controle verwijdert ClusterForge de sandbox; een
-        mislukte verwijdering probeert de opruimer elke 5 minuten opnieuw.
-      </p>
+        {tr("c.backups.verify.tijdelijke_vm_s_van_back")}</p>
       <div className="overflow-x-auto">
         <table className={tableClass}>
           <thead className="border-b border-slate-200 dark:border-slate-800">
             <tr>
               <th className={thClass}>VMID</th>
-              <th className={thClass}>Proxmox</th>
-              <th className={thClass}>Back-up van</th>
-              <th className={thClass}>Stand</th>
-              <th className={thClass}>Leeftijd</th>
+              <th className={thClass}>{tr("c.backups.verify.proxmox")}</th>
+              <th className={thClass}>{tr("c.backups.verify.back_up_van")}</th>
+              <th className={thClass}>{tr("common.stand")}</th>
+              <th className={thClass}>{tr("c.backups.verify.leeftijd")}</th>
               <th className={thClass} />
             </tr>
           </thead>
@@ -286,7 +266,7 @@ function SandboxRow({ s, isAdmin }: { s: BackupSandbox; isAdmin: boolean }) {
       <td className={tdClass}>
         {s.connection_name}
         <div className="text-xs text-slate-500">
-          {s.host || "host onbekend"}
+          {s.host || tr("c.backups.verify.host_onbekend")}
           {s.storage && ` · ${s.storage}`}
         </div>
       </td>
@@ -302,7 +282,7 @@ function SandboxRow({ s, isAdmin }: { s: BackupSandbox; isAdmin: boolean }) {
       <td className={tdClass}>
         <span className="inline-flex flex-wrap items-center gap-2">
           <Badge tone={st.tone}>{st.label}</Badge>
-          {s.running && <span className="text-xs text-slate-500">controle loopt</span>}
+          {s.running && <span className="text-xs text-slate-500">{tr("c.backups.verify.controle_loopt")}</span>}
         </span>
         {s.error && <div className="mt-1 max-w-xs text-xs break-words text-red-700 dark:text-red-300">{s.error}</div>}
         {cleanup.error && <div className="mt-1 max-w-xs text-xs text-red-700 dark:text-red-300">{cleanup.error.message}</div>}
@@ -312,12 +292,11 @@ function SandboxRow({ s, isAdmin }: { s: BackupSandbox; isAdmin: boolean }) {
         <span className="inline-flex items-center gap-2">
           {s.run_id && (
             <Link href={reportHref(s.run_id)} className={`text-xs ${linkClass}`}>
-              Rapport
-            </Link>
+              {tr("c.backups.verify.rapport_2")}</Link>
           )}
           {isAdmin && !s.running && (
             <Button variant="secondary" className="px-2 py-1 text-xs" disabled={cleanup.isPending} onClick={() => cleanup.mutate(s.id)}>
-              {cleanup.isPending ? "Opruimen…" : "Opruimen"}
+              {cleanup.isPending ? tr("c.backups.verify.opruimen") : "Opruimen"}
             </Button>
           )}
         </span>
@@ -328,17 +307,17 @@ function SandboxRow({ s, isAdmin }: { s: BackupSandbox; isAdmin: boolean }) {
 
 // VerifyHistory is de geschiedenis van de back-upcontroles.
 export function VerifyHistory({ runs, showNode = true }: { runs: TestRun[]; showNode?: boolean }) {
-  if (runs.length === 0) return <p className="text-sm text-slate-500">Nog geen back-up gecontroleerd.</p>;
+  if (runs.length === 0) return <p className="text-sm text-slate-500">{tr("c.backups.verify.nog_geen_back_up_gecontroleerd")}</p>;
   return (
     <div className="overflow-x-auto">
       <table className={tableClass}>
         <thead className="border-b border-slate-200 dark:border-slate-800">
           <tr>
-            <th className={thClass}>Gestart</th>
-            {showNode && <th className={thClass}>Node</th>}
-            <th className={thClass}>Uitkomst</th>
-            <th className={thClass}>Hersteltijd</th>
-            <th className={thClass}>Samenvatting</th>
+            <th className={thClass}>{tr("common.gestart")}</th>
+            {showNode && <th className={thClass}>{tr("common.node")}</th>}
+            <th className={thClass}>{tr("common.uitkomst")}</th>
+            <th className={thClass}>{tr("c.backups.verify.hersteltijd_2")}</th>
+            <th className={thClass}>{tr("c.backups.verify.samenvatting")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -367,7 +346,7 @@ export function VerifyHistory({ runs, showNode = true }: { runs: TestRun[]; show
                 </td>
                 <td className={`${tdClass} whitespace-nowrap tabular-nums`}>{rec !== null ? duration(rec) : none}</td>
                 <td className={`${tdClass} max-w-md text-slate-600 dark:text-slate-400`}>
-                  {r.summary || (r.job_status === "queued" ? "Wacht op zijn beurt." : "Loopt…")}
+                  {r.summary || (r.job_status === "queued" ? tr("c.backups.verify.wacht_op_zijn_beurt") : tr("c.backups.verify.loopt"))}
                 </td>
               </tr>
             );
@@ -410,7 +389,7 @@ export function BackupReport({ run, isAdmin }: { run: TestRun; isAdmin: boolean 
   const rec = recovery(b);
   const known = phases.filter((p) => m[p.key] !== null);
   const cleanupFailed = run.checks.some((c) => c.name === "Opruimen" && !c.ok);
-  const label = (p: (typeof phases)[number]) => (p.key === "cleanup_seconds" && cleanupFailed ? "Opruimen, niet gelukt" : p.label);
+  const label = (p: (typeof phases)[number]) => (p.key === "cleanup_seconds" && cleanupFailed ? tr("c.backups.verify.opruimen_niet_gelukt") : p.label);
   const total = m.total_seconds ?? known.reduce((n, p) => n + (m[p.key] ?? 0), 0);
   return (
     <>
@@ -423,11 +402,11 @@ export function BackupReport({ run, isAdmin }: { run: TestRun; isAdmin: boolean 
               run.result === "fail" || run.result === "error" ? "text-red-700 dark:text-red-300" : "",
             )}
           >
-            {run.summary || (run.job_status === "queued" ? "De controle wacht op zijn beurt." : "De controle loopt…")}
+            {run.summary || (run.job_status === "queued" ? tr("c.backups.verify.de_controle_wacht_op_zijn") : tr("c.backups.verify.de_controle_loopt"))}
           </p>
         </div>
         <dl className={cx(dlClass, "mt-5")}>
-          <dt className={dtClass}>Node</dt>
+          <dt className={dtClass}>{tr("common.node")}</dt>
           <dd>
             {run.node_id ? (
               <Link href={`/nodes/detail?id=${run.node_id}`} className={linkClass}>
@@ -436,53 +415,49 @@ export function BackupReport({ run, isAdmin }: { run: TestRun; isAdmin: boolean 
             ) : (
               run.hostname
             )}
-            {run.cluster_name && <span className="text-slate-500"> in {run.cluster_name}</span>}
+            {run.cluster_name && <span className="text-slate-500"> {" "}{tr("c.backups.verify.in", { cluster_name: run.cluster_name })}</span>}
           </dd>
-          <dt className={dtClass}>Back-up</dt>
+          <dt className={dtClass}>{tr("c.backups.verify.back_up")}</dt>
           <dd>
             {d.volid ? (
               <>
                 {backupTimeFmt.format(new Date(d.backup_time))} · {d.backup_storage} · {formatBytes(d.size)}
-                <span className="text-slate-500">{d.chosen ? " (gekozen)" : " (de nieuwste)"}</span>
+                <span className="text-slate-500">{d.chosen ? " (gekozen)" : tr("c.backups.verify.de_nieuwste")}</span>
                 <div className="font-mono text-xs break-all text-slate-500">{d.volid}</div>
               </>
             ) : (
-              <span className="text-slate-500">nog niet gekozen</span>
+              <span className="text-slate-500">{tr("c.backups.verify.nog_niet_gekozen")}</span>
             )}
           </dd>
-          <dt className={dtClass}>Proxmox</dt>
+          <dt className={dtClass}>{tr("c.backups.verify.proxmox")}</dt>
           <dd>
             {d.connection_name || "–"}
             {d.source_vmid > 0 && (
               <span className="text-slate-500">
                 {" "}
-                · bron VM {d.source_vmid}
-                {d.guest_name && ` (${d.guest_name})`}
-              </span>
+                {tr("c.backups.verify.bron_vm", { source_vmid: d.source_vmid, v: d.guest_name && ` (${d.guest_name})` })}</span>
             )}
           </dd>
           {rec !== null && (
             <>
-              <dt className={dtClass}>Hersteltijd</dt>
+              <dt className={dtClass}>{tr("c.backups.verify.hersteltijd_2")}</dt>
               <dd className="tabular-nums">
                 {duration(rec)}{" "}
                 <span className="text-slate-500">
-                  (terugzetten {duration(m.restore_seconds)}, opstarten {duration(m.boot_seconds)})
-                </span>
+                  {tr("c.backups.verify.terugzetten_opstarten", { duration: duration(m.restore_seconds), duration2: duration(m.boot_seconds) })}</span>
               </dd>
             </>
           )}
           {m.services_expected > 0 && (
             <>
-              <dt className={dtClass}>Services</dt>
+              <dt className={dtClass}>{tr("c.backups.verify.services")}</dt>
               <dd>
-                {m.services_active} van {m.services_expected} actief
-              </dd>
+                {tr("c.backups.verify.van_actief", { services_active: m.services_active, services_expected: m.services_expected })}</dd>
             </>
           )}
           {m.databases.length > 0 && (
             <>
-              <dt className={dtClass}>Databases</dt>
+              <dt className={dtClass}>{tr("c.backups.verify.databases")}</dt>
               <dd>{m.databases.join(", ")}</dd>
             </>
           )}
@@ -490,24 +465,24 @@ export function BackupReport({ run, isAdmin }: { run: TestRun; isAdmin: boolean 
             <>
               <dt className={dtClass}>cf-agent</dt>
               <dd>
-                {m.agent_version} <span className="text-slate-500">in de back-up</span>
+                {m.agent_version} <span className="text-slate-500">{tr("c.backups.verify.in_de_back_up")}</span>
               </dd>
             </>
           )}
           {run.finished_at && (
             <>
-              <dt className={dtClass}>Klaar</dt>
+              <dt className={dtClass}>{tr("common.klaar")}</dt>
               <dd>{backupTimeFmt.format(new Date(run.finished_at))}</dd>
             </>
           )}
         </dl>
       </Card>
       {(known.length > 0 || run.timeline.length > 0) && (
-        <Card title="Tijdlijn">
+        <Card title={tr("common.tijdlijn")}>
           <div className="space-y-4">
             {known.length > 0 && total > 0 && (
               <>
-                <div className="flex h-6 overflow-hidden rounded bg-slate-100 dark:bg-slate-800" aria-label="Duur per stap">
+                <div className="flex h-6 overflow-hidden rounded bg-slate-100 dark:bg-slate-800" aria-label={tr("c.backups.verify.duur_per_stap")}>
                   {known.map((p) => (
                     <div
                       key={p.key}
@@ -524,7 +499,7 @@ export function BackupReport({ run, isAdmin }: { run: TestRun; isAdmin: boolean 
                       {label(p)} {duration(m[p.key])}
                     </span>
                   ))}
-                  {m.total_seconds !== null && <span className="font-medium">Totaal {duration(m.total_seconds)}</span>}
+                  {m.total_seconds !== null && <span className="font-medium">{tr("c.backups.verify.totaal", { duration: duration(m.total_seconds) })}</span>}
                 </div>
               </>
             )}
@@ -542,7 +517,7 @@ export function BackupReport({ run, isAdmin }: { run: TestRun; isAdmin: boolean 
         </Card>
       )}
       {run.checks.length > 0 && (
-        <Card title="Controles">
+        <Card title={tr("c.backups.verify.controles")}>
           <Checks checks={run.checks} />
           {deepProblem(run) && (
             <div className="mt-4">
@@ -565,8 +540,8 @@ function SandboxDetails({ run, isAdmin }: { run: TestRun; isAdmin: boolean }) {
   if (!s && m.sandbox_vmid === 0) {
     if (!run.result) return null;
     return (
-      <Card title="Sandbox">
-        <p className="text-sm text-slate-500">Er is geen sandbox-VM gemaakt.</p>
+      <Card title={tr("c.backups.verify.sandbox")}>
+        <p className="text-sm text-slate-500">{tr("c.backups.verify.er_is_geen_sandbox_vm")}</p>
       </Card>
     );
   }
@@ -577,10 +552,10 @@ function SandboxDetails({ run, isAdmin }: { run: TestRun; isAdmin: boolean }) {
     <Card
       title={
         <span className="flex flex-wrap items-center justify-between gap-2">
-          <span>Sandbox</span>
+          <span>{tr("c.backups.verify.sandbox")}</span>
           {canClean && (
             <Button variant="secondary" disabled={cleanup.isPending} onClick={() => cleanup.mutate(s.id)}>
-              {cleanup.isPending ? "Opruimen…" : "Nu opruimen"}
+              {cleanup.isPending ? tr("c.backups.verify.opruimen") : tr("c.backups.verify.nu_opruimen")}
             </Button>
           )}
         </span>
@@ -594,23 +569,23 @@ function SandboxDetails({ run, isAdmin }: { run: TestRun; isAdmin: boolean }) {
       <dl className={dlClass}>
         <dt className={dtClass}>VMID</dt>
         <dd className="tabular-nums">{s?.vmid ?? m.sandbox_vmid}</dd>
-        <dt className={dtClass}>Host</dt>
+        <dt className={dtClass}>{tr("c.backups.verify.host")}</dt>
         <dd>{s?.host || m.host || "–"}</dd>
-        <dt className={dtClass}>Storage</dt>
+        <dt className={dtClass}>{tr("c.backups.verify.storage")}</dt>
         <dd>{s?.storage || m.storage || "–"}</dd>
-        <dt className={dtClass}>Isolatie</dt>
-        <dd>{isolation ? isolation.detail : <span className="text-slate-500">nog niet geïsoleerd</span>}</dd>
+        <dt className={dtClass}>{tr("c.backups.verify.isolatie")}</dt>
+        <dd>{isolation ? isolation.detail : <span className="text-slate-500">{tr("c.backups.verify.nog_niet_geisoleerd")}</span>}</dd>
         {st && (
           <>
-            <dt className={dtClass}>Stand</dt>
+            <dt className={dtClass}>{tr("common.stand")}</dt>
             <dd className="flex flex-wrap items-center gap-2">
               <Badge tone={st.tone}>{st.label}</Badge>
               {s?.error && <span className="text-red-700 dark:text-red-300">{s.error}</span>}
             </dd>
           </>
         )}
-        <dt className={dtClass}>Verwijderd om</dt>
-        <dd>{destroyedAt ? timeFmt.format(new Date(destroyedAt)) : <span className="text-slate-500">nog niet</span>}</dd>
+        <dt className={dtClass}>{tr("c.backups.verify.verwijderd_om")}</dt>
+        <dd>{destroyedAt ? timeFmt.format(new Date(destroyedAt)) : <span className="text-slate-500">{tr("common.nog_niet")}</span>}</dd>
       </dl>
     </Card>
   );

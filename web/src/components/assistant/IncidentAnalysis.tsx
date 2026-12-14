@@ -7,6 +7,7 @@ import { Alert, Badge, Button, Card } from "@/components/ui";
 import { analyzeIncident, dollars, modelLabel, useAssistantSettings, type IncidentAI } from "@/lib/assistant";
 import { auditTimeFmt } from "@/lib/audit";
 import { Answer, LiveAnswer, useStream } from "./parts";
+import { tr } from "@/lib/tr";
 
 const linkClass = "text-brand-600 hover:underline dark:text-brand-500";
 
@@ -24,7 +25,7 @@ export function IncidentAnalysisCard({ id, ai }: { id: string; ai: IncidentAI | 
   if (!ai && !canUse && !stream.live) return null;
 
   const analyze = async () => {
-    const res = await stream.run((onEvent, signal) => analyzeIncident(id, onEvent, signal), "De analyse kon niet beginnen.");
+    const res = await stream.run((onEvent, signal) => analyzeIncident(id, onEvent, signal), tr("c.assistant.incidentanalysis.de_analyse_kon_niet_beginnen"));
     if (!res) return;
     await Promise.all([qc.invalidateQueries({ queryKey: ["incidents", id] }), qc.invalidateQueries({ queryKey: ["assistant"] })]);
     // Bewaard: de analyse staat nu hieronder. Anders blijft staan waarom niet.
@@ -35,10 +36,10 @@ export function IncidentAnalysisCard({ id, ai }: { id: string; ai: IncidentAI | 
     <Card
       title={
         <span className="flex flex-wrap items-center justify-between gap-2">
-          <span>Analyse door de assistent</span>
+          <span>{tr("c.assistant.incidentanalysis.analyse_door_de_assistent")}</span>
           {canAnalyze && (
             <Button variant="secondary" onClick={analyze} disabled={stream.busy}>
-              {stream.busy ? "Analyseert…" : ai ? "Opnieuw analyseren" : "Analyseer"}
+              {stream.busy ? tr("c.assistant.incidentanalysis.analyseert") : ai ? tr("c.assistant.incidentanalysis.opnieuw_analyseren") : tr("c.assistant.incidentanalysis.analyseer")}
             </Button>
           )}
         </span>
@@ -54,10 +55,7 @@ export function IncidentAnalysisCard({ id, ai }: { id: string; ai: IncidentAI | 
         {!stream.busy && ai && <Stored ai={ai} catalog={settings.data?.models} />}
         {!stream.live && !ai && (
           <p className="text-sm text-slate-500">
-            De assistent leest het incident, de analyse hierboven, de tijdlijn en de metrics, en kijkt verder waar dat helpt. Hij
-            schrijft wat er gebeurde, de waarschijnlijke oorzaak met het bewijs, wat je nog moet controleren en wat je kunt doen.
-            Hij voert zelf niets uit.
-          </p>
+            {tr("c.assistant.incidentanalysis.de_assistent_leest_het_incident")}</p>
         )}
       </div>
     </Card>
@@ -69,16 +67,14 @@ function Stored({ ai, catalog }: { ai: IncidentAI; catalog?: { id: string; label
   if (ai.hidden || ai.text === null) {
     return (
       <p className="text-sm text-slate-500">
-        Er is een analyse van {when}, gemaakt met de rechten van een beheerder. Die zie je als viewer niet; een vraag over dit
-        incident stel je met Vraag de assistent.
-      </p>
+        {tr("c.assistant.incidentanalysis.er_is_een_analyse_van", { when })}</p>
     );
   }
   return (
     <>
       <Markdown text={ai.text} />
       <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t border-slate-100 pt-2 text-xs text-slate-500 dark:border-slate-800">
-        {ai.automatic && <Badge tone="blue">automatisch</Badge>}
+        {ai.automatic && <Badge tone="blue">{tr("c.assistant.incidentanalysis.automatisch")}</Badge>}
         <span>
           {ai.model
             .split(", ")
@@ -92,8 +88,7 @@ function Stored({ ai, catalog }: { ai: IncidentAI; catalog?: { id: string; label
           <>
             ·{" "}
             <Link href={`/assistent?gesprek=${ai.conversation_id}`} className={linkClass}>
-              Het gesprek met de tools
-            </Link>
+              {tr("c.assistant.incidentanalysis.het_gesprek_met_de_tools")}</Link>
           </>
         )}
       </p>

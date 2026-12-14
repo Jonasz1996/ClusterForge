@@ -25,6 +25,7 @@ import {
 } from "@/lib/assistant";
 import { auditTimeFmt } from "@/lib/audit";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 export default function AssistantPage() {
   return (
@@ -35,10 +36,10 @@ export default function AssistantPage() {
 }
 
 const examples = [
-  "Waarom was er vannacht een incident?",
-  "Welke nodes hebben beveiligingsupdates open?",
-  "Wat gebeurt er als web-01 uitvalt?",
-  "Wat veranderde er de laatste 24 uur in prod?",
+  tr("p.assistent.waarom_was_er_vannacht_een"),
+  tr("p.assistent.welke_nodes_hebben_beveiligingsupdates_o"),
+  tr("p.assistent.wat_gebeurt_er_als_web"),
+  tr("p.assistent.wat_veranderde_er_de_laatste"),
 ];
 
 function AssistantInner() {
@@ -70,13 +71,12 @@ function AssistantInner() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Assistent"
-        description="Stel een vraag over je fleet. De assistent leest dezelfde gegevens als jij, en voert nooit iets uit."
+        title={tr("p.assistent.assistent")}
+        description={tr("p.assistent.stel_een_vraag_over_je")}
         actions={
           canUse && (
             <Button onClick={newConversation} disabled={create.isPending}>
-              Nieuw gesprek
-            </Button>
+              {tr("p.assistent.nieuw_gesprek")}</Button>
           )
         }
       />
@@ -90,8 +90,7 @@ function AssistantInner() {
                   <>
                     {" "}
                     <Link href="/instellingen#assistent" className="font-medium underline">
-                      Naar de instellingen
-                    </Link>
+                      {tr("p.assistent.naar_de_instellingen")}</Link>
                   </>
                 )}
               </Alert>
@@ -101,12 +100,11 @@ function AssistantInner() {
             <div className="grid gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
               <aside className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-semibold">Gesprekken</h2>
+                  <h2 className="text-sm font-semibold">{tr("p.assistent.gesprekken")}</h2>
                   {isAdmin && (
                     <label className="flex items-center gap-1.5 text-xs text-slate-500">
                       <input type="checkbox" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} />
-                      van iedereen
-                    </label>
+                      {tr("p.assistent.van_iedereen")}</label>
                   )}
                 </div>
                 <ConversationList items={list.data ?? []} selected={selected} showUser={everyone && isAdmin} />
@@ -132,8 +130,7 @@ function UsageLine({ usage, isAdmin }: { usage: NonNullable<ReturnType<typeof us
     <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-800 dark:bg-slate-900">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>
-          Deze maand {dollars(usage.spent_usd)} van het budget van {dollars(usage.budget_usd)}
-        </span>
+          {tr("p.assistent.deze_maand_van_het_budget", { dollars: dollars(usage.spent_usd), dollars2: dollars(usage.budget_usd) })}</span>
         {isAdmin && usage.users.length > 0 && (
           <span className="text-xs text-slate-500">
             {usage.users
@@ -156,7 +153,7 @@ function UsageLine({ usage, isAdmin }: { usage: NonNullable<ReturnType<typeof us
 }
 
 function ConversationList({ items, selected, showUser }: { items: Conversation[]; selected: string; showUser: boolean }) {
-  if (items.length === 0) return <p className="text-sm text-slate-500">Nog geen gesprekken.</p>;
+  if (items.length === 0) return <p className="text-sm text-slate-500">{tr("p.assistent.nog_geen_gesprekken")}</p>;
   return (
     <ul className="space-y-1">
       {items.map((c) => (
@@ -170,7 +167,7 @@ function ConversationList({ items, selected, showUser }: { items: Conversation[]
                 : "hover:bg-slate-100 dark:hover:bg-slate-800",
             )}
           >
-            <span className="line-clamp-2 font-medium">{c.title || "Nieuw gesprek"}</span>
+            <span className="line-clamp-2 font-medium">{c.title || tr("p.assistent.nieuw_gesprek")}</span>
             <span className="mt-0.5 block text-xs text-slate-500">
               {showUser && `${c.username || "automatisch"} · `}
               {ago(c.updated_at)}
@@ -186,20 +183,18 @@ function ConversationList({ items, selected, showUser }: { items: Conversation[]
 function Welcome({ canUse, onAsk }: { canUse: boolean; onAsk: () => void }) {
   return (
     <div className="rounded-lg border border-dashed border-slate-300 p-6 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-400">
-      <p className="font-medium text-slate-800 dark:text-slate-200">Wat wil je weten?</p>
-      <p className="mt-1">Bijvoorbeeld:</p>
+      <p className="font-medium text-slate-800 dark:text-slate-200">{tr("p.assistent.wat_wil_je_weten")}</p>
+      <p className="mt-1">{tr("p.assistent.bijvoorbeeld")}</p>
       <ul className="mt-2 list-disc space-y-1 pl-5">
         {examples.map((e) => (
           <li key={e}>{e}</li>
         ))}
       </ul>
       <p className="mt-3">
-        Op de pagina van een cluster, node of incident begint de knop Vraag de assistent een gesprek over dat onderwerp.
-      </p>
+        {tr("p.assistent.op_de_pagina_van_een")}</p>
       {canUse && (
         <Button className="mt-4" onClick={onAsk}>
-          Nieuw gesprek
-        </Button>
+          {tr("p.assistent.nieuw_gesprek")}</Button>
       )}
     </div>
   );
@@ -251,10 +246,10 @@ function Chat({ id, settings }: { id: string; settings: AssistantSettings }) {
             <div className="min-w-0">
               <h2 className="flex items-center gap-2 text-base font-semibold">
                 {kindLabels[conv.kind] && <Badge tone="blue">{kindLabels[conv.kind]}</Badge>}
-                <span className="truncate">{conv.title || "Nieuw gesprek"}</span>
+                <span className="truncate">{conv.title || tr("p.assistent.nieuw_gesprek")}</span>
               </h2>
               <p className="text-xs text-slate-500">
-                {conv.username || "automatisch"} · begonnen {auditTimeFmt.format(new Date(conv.created_at))}
+                {conv.username || tr("p.assistent.automatisch")} {" "}{tr("p.assistent.begonnen")}{" "}{auditTimeFmt.format(new Date(conv.created_at))}
                 {conv.cost_usd > 0 && ` · ${dollars(conv.cost_usd)}`}
               </p>
             </div>
@@ -263,11 +258,10 @@ function Chat({ id, settings }: { id: string; settings: AssistantSettings }) {
               disabled={del.isPending || busy}
               onClick={() => del.mutate(id, { onSuccess: () => router.push("/assistent") })}
             >
-              Wissen
-            </Button>
+              {tr("p.assistent.wissen")}</Button>
           </div>
           {q.data.turns.length === 0 && !live && (
-            <p className="text-sm text-slate-500">Stel je vraag hieronder. Voorbeelden: {examples.slice(0, 2).join(" ")}</p>
+            <p className="text-sm text-slate-500">{tr("p.assistent.stel_je_vraag_hieronder_voorbeelden", { examples: examples.slice(0, 2).join(" ") })}</p>
           )}
           {q.data.turns.map((t, i) => (
             <TurnView key={i} turn={t} settings={settings} />
@@ -284,8 +278,8 @@ function Chat({ id, settings }: { id: string; settings: AssistantSettings }) {
           {!conv.can_ask ? (
             <p className="text-sm text-slate-500">
               {conv.username
-                ? `Dit gesprek is van ${conv.username}; alleen die kan er verder in vragen.`
-                : "Dit gesprek begon ClusterForge zelf; je kunt er niet verder in vragen."}
+                ? tr("p.assistent.dit_gesprek_is_van_alleen", { username: conv.username })
+                : tr("p.assistent.dit_gesprek_begon_clusterforge_zelf")}
             </p>
           ) : settings.can_use ? (
             <form onSubmit={send} className="space-y-2">
@@ -295,13 +289,13 @@ function Chat({ id, settings }: { id: string; settings: AssistantSettings }) {
                 onChange={(e) => setQuestion(e.target.value)}
                 onKeyDown={onKey}
                 maxLength={4000}
-                placeholder="Stel een vraag over je clusters, nodes, incidenten…"
-                aria-label="Vraag"
+                placeholder={tr("p.assistent.stel_een_vraag_over_je_2")}
+                aria-label={tr("p.assistent.vraag")}
               />
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs text-slate-500">Enter verstuurt, Shift+Enter is een nieuwe regel.</p>
+                <p className="text-xs text-slate-500">{tr("p.assistent.enter_verstuurt_shift_enter_is")}</p>
                 <Button type="submit" disabled={busy || question.trim() === ""}>
-                  {busy ? "Bezig…" : "Vraag"}
+                  {busy ? tr("common.bezig_3") : tr("p.assistent.vraag")}
                 </Button>
               </div>
             </form>

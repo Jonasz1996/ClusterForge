@@ -4,6 +4,7 @@ import { useState } from "react";
 import { RestartService } from "@/components/RestartService";
 import { Badge, Button, Card } from "@/components/ui";
 import type { components } from "@/lib/api/schema";
+import { tr } from "@/lib/tr";
 
 // StuckCard toont wat op een node vastzit in de kernel (testronde 30/11,
 // punt 10 en 11): processen in D-state met waarop ze wachten, en
@@ -15,7 +16,7 @@ type Proc = NonNullable<Stuck["processes"]>[number];
 
 function cause(p: Proc): string {
   const w = (p.wchan ?? "").toLowerCase();
-  if (w === "request_wait_answer" || w.startsWith("fuse_")) return "FUSE-mount";
+  if (w === "request_wait_answer" || w.startsWith("fuse_")) return tr("c.stuck.stuckcard.fuse_mount");
   if (p.comm === "iscsiadm" || w.includes("iscsi")) return "iSCSI";
   if (w.includes("nfs") || w.startsWith("rpc_")) return "NFS";
   if (w.includes("zfs") || w.startsWith("zio_") || w.startsWith("txg_") || w.startsWith("cv_")) return "ZFS";
@@ -32,23 +33,21 @@ export function StuckCard({ nodeId, stuck, pveHost, isAdmin }: { nodeId: string;
   const mounts = stuck.mounts ?? [];
   if (procs.length === 0 && mounts.length === 0) return null;
   return (
-    <Card title="Vast in de kernel">
+    <Card title={tr("c.stuck.stuckcard.vast_in_de_kernel")}>
       <div className="space-y-3 text-sm">
         <p className="text-slate-500">
-          Processen in D-state wachten op iets in de kernel en zijn niet te doden. Ze komen pas los als dat waarop ze wachten weer antwoordt.
-        </p>
+          {tr("c.stuck.stuckcard.processen_in_d_state_wachten")}</p>
         {mounts.map((m) => (
           <div key={m.path} className="flex flex-wrap items-center gap-2">
-            <Badge tone="red">mount antwoordt niet</Badge>
+            <Badge tone="red">{tr("c.stuck.stuckcard.mount_antwoordt_niet")}</Badge>
             <span className="font-mono">{m.path}</span>
             <span className="text-xs text-slate-500">
-              {m.fstype}, sinds {fmt.format(new Date(m.since))}
+              {tr("c.stuck.stuckcard.sinds", { fstype: m.fstype })}{" "}{fmt.format(new Date(m.since))}
               {m.unit ? `, dienst ${m.unit}` : m.container ? `, container ${m.container}` : ""}
             </span>
             {isAdmin && m.unit && (
               <Button variant="secondary" className="ml-auto px-2 py-1 text-xs" onClick={() => setUnit(m.unit!)}>
-                Mount herstarten
-              </Button>
+                {tr("c.stuck.stuckcard.mount_herstarten")}</Button>
             )}
           </div>
         ))}
@@ -57,10 +56,10 @@ export function StuckCard({ nodeId, stuck, pveHost, isAdmin }: { nodeId: string;
             <table className="min-w-full text-left text-sm">
               <thead className="text-xs text-slate-500">
                 <tr>
-                  <th className="py-1 pr-3">Proces</th>
-                  <th className="py-1 pr-3">Wacht op</th>
-                  <th className="py-1 pr-3">Van</th>
-                  <th className="py-1">Sinds</th>
+                  <th className="py-1 pr-3">{tr("c.stuck.stuckcard.proces")}</th>
+                  <th className="py-1 pr-3">{tr("c.stuck.stuckcard.wacht_op")}</th>
+                  <th className="py-1 pr-3">{tr("common.van_2")}</th>
+                  <th className="py-1">{tr("c.stuck.stuckcard.sinds_2")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -78,17 +77,15 @@ export function StuckCard({ nodeId, stuck, pveHost, isAdmin }: { nodeId: string;
                 ))}
               </tbody>
             </table>
-            {(stuck.more ?? 0) > 0 && <p className="mt-1 text-xs text-slate-500">… en nog {stuck.more}.</p>}
+            {(stuck.more ?? 0) > 0 && <p className="mt-1 text-xs text-slate-500">{tr("c.stuck.stuckcard.en_nog")}{" "}{stuck.more}.</p>}
           </div>
         )}
         {pveHost && isAdmin && (
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="secondary" onClick={() => setUnit("pvestatd")}>
-              pvestatd herstarten
-            </Button>
+              {tr("c.stuck.stuckcard.pvestatd_herstarten")}</Button>
             <span className="text-xs text-slate-500">
-              Maakt een grijze node in Proxmox weer groen, zolang de nieuwe pvestatd niet op hetzelfde blijft wachten.
-            </span>
+              {tr("c.stuck.stuckcard.maakt_een_grijze_node_in")}</span>
           </div>
         )}
       </div>

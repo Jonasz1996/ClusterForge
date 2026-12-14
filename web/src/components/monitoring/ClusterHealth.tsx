@@ -5,6 +5,7 @@ import { ImpactBadge } from "@/components/deps/ImpactList";
 import { DriftBadge } from "@/components/drift/Drift";
 import { EnvBadge, StatusBadge } from "@/components/inventory/bits";
 import type { Cluster, Status } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 // Ernstigste eerst, zodat problemen bovenaan staan.
 export const severity: Record<Status, number> = { split_brain: 0, down: 1, degraded: 2, unknown: 3, healthy: 4 };
@@ -46,7 +47,7 @@ export function ClusterHealth({ clusters }: { clusters: Cluster[] }) {
                   {v.owner_hostname ? (
                     <span className="text-slate-700 dark:text-slate-300">{v.owner_hostname}</span>
                   ) : (
-                    <span className="text-red-600 dark:text-red-400">geen eigenaar</span>
+                    <span className="text-red-600 dark:text-red-400">{tr("c.monitoring.clusterhealth.geen_eigenaar")}</span>
                   )}
                 </li>
               ))}

@@ -38,9 +38,10 @@ import {
   type LogView,
   type RangeId,
 } from "@/lib/logs";
+import { tr } from "@/lib/tr";
 
 function errText(e: unknown) {
-  return e instanceof ApiError ? e.message : "Er ging iets mis.";
+  return e instanceof ApiError ? e.message : tr("common.er_ging_iets_mis");
 }
 
 export default function LogsPage() {
@@ -54,10 +55,10 @@ export default function LogsPage() {
 type Mode = "tijdlijn" | "naast" | "patronen" | "velden";
 
 const modes: { id: Mode; label: string; hint: string }[] = [
-  { id: "tijdlijn", label: "Tijdlijn", hint: "Alle bronnen samen, op tijd" },
-  { id: "naast", label: "Naast elkaar", hint: "Een kolom per bron, rijen op tijd" },
-  { id: "patronen", label: "Patronen", hint: "Gelijke regels samen, geteld per bron" },
-  { id: "velden", label: "Velden", hint: "Ontlede velden en hun waarden" },
+  { id: "tijdlijn", label: tr("common.tijdlijn"), hint: tr("p.logs.alle_bronnen_samen_op_tijd") },
+  { id: "naast", label: tr("p.logs.naast_elkaar"), hint: tr("p.logs.een_kolom_per_bron_rijen") },
+  { id: "patronen", label: tr("p.logs.patronen"), hint: tr("p.logs.gelijke_regels_samen_geteld_per") },
+  { id: "velden", label: tr("p.logs.velden"), hint: tr("p.logs.ontlede_velden_en_hun_waarden") },
 ];
 
 function levelTone(l: string) {
@@ -206,8 +207,8 @@ function Logs() {
   if (!isAdmin) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Logs" />
-        <Alert kind="info">Logs bekijken kan alleen een beheerder: logs bevatten vaak gevoelige gegevens.</Alert>
+        <PageHeader title={tr("p.logs.logs")} />
+        <Alert kind="info">{tr("p.logs.logs_bekijken_kan_alleen_een")}</Alert>
       </div>
     );
   }
@@ -238,13 +239,10 @@ function Logs() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Logs"
+        title={tr("p.logs.logs")}
         description={
           <>
-            De agents lezen de logs op hun node: bestanden onder /var/log, het systemd-journaal en de logs van containers. Kies nodes en
-            bronnen, filter, en vergelijk de nodes van een cluster op één tijdlijn. ClusterForge bewaart de logs niet; wachtwoorden en
-            tokens maskeert de agent.
-          </>
+            {tr("p.logs.de_agents_lezen_de_logs")}</>
         }
         actions={
           <ViewBar
@@ -279,9 +277,8 @@ function Logs() {
       {sources.length === 0 ? (
         <Card>
           <p className="text-sm text-slate-500">
-            Kies hierboven een of meer nodes en voeg een bron toe, bijvoorbeeld <code>/var/log/syslog</code> of het journaal van{" "}
-            <code>keepalived.service</code>. Kies je alle nodes van een cluster, dan zie je hun logs naast elkaar.
-          </p>
+            {tr("p.logs.kies_hierboven_een_of_meer")}{" "}<code>/var/log/syslog</code> {" "}{tr("p.logs.of_het_journaal_van")}{" "}
+            <code>keepalived.service</code>{tr("p.logs.kies_je_alle_nodes_van")}</p>
         </Card>
       ) : (
         <Results
@@ -339,8 +336,8 @@ function ViewBar({
   const del = useDeleteLogView();
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Select aria-label="Bewaarde weergave" className="w-56" value={viewId} onChange={(e) => onLoad(e.target.value)}>
-        <option value="">Bewaarde weergaven…</option>
+      <Select aria-label={tr("p.logs.bewaarde_weergave")} className="w-56" value={viewId} onChange={(e) => onLoad(e.target.value)}>
+        <option value="">{tr("p.logs.bewaarde_weergaven")}</option>
         {views.map((v) => (
           <option key={v.id} value={v.id}>
             {v.name}
@@ -348,8 +345,7 @@ function ViewBar({
         ))}
       </Select>
       <Button variant="secondary" onClick={onSave} disabled={!canSave}>
-        Weergave bewaren
-      </Button>
+        {tr("p.logs.weergave_bewaren")}</Button>
       {viewId && (
         <Button
           variant="secondary-danger"
@@ -360,8 +356,7 @@ function ViewBar({
             })
           }
         >
-          Verwijderen
-        </Button>
+          {tr("common.verwijderen")}</Button>
       )}
     </div>
   );
@@ -388,7 +383,7 @@ function SaveView({
   const clusters = new Set(sources.map((s) => nodeById.get(s.node_id)?.cluster_id ?? null));
   const clusterId = clusters.size === 1 ? [...clusters][0] : null;
   return (
-    <Modal title="Weergave bewaren" onClose={onClose}>
+    <Modal title={tr("p.logs.weergave_bewaren")} onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -400,26 +395,21 @@ function SaveView({
         }}
       >
         <div>
-          <Label htmlFor="view-name">Naam</Label>
+          <Label htmlFor="view-name">{tr("common.naam")}</Label>
           <Input id="view-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoFocus />
         </div>
         <p className="text-sm text-slate-500">
-          {sources.length} bronnen met het huidige filter. Een relatief tijdvak (zoals &quot;1 uur&quot;) telt bij het openen vanaf dan.
-        </p>
+          {tr("p.logs.bronnen_met_het_huidige_filter", { count: sources.length })}</p>
         {current && (
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={asNew} onChange={(e) => setAsNew(e.target.checked)} /> Als nieuwe weergave (anders wordt
-            &quot;{current.name}&quot; aangepast)
-          </label>
+            <input type="checkbox" checked={asNew} onChange={(e) => setAsNew(e.target.checked)} /> {" "}{tr("p.logs.als_nieuwe_weergave_anders_wordt", { name: current.name })}</label>
         )}
         {save.isError && <Alert>{errText(save.error)}</Alert>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button type="submit" disabled={save.isPending || !name.trim()}>
-            Bewaren
-          </Button>
+            {tr("common.bewaren_2")}</Button>
         </div>
       </form>
     </Modal>
@@ -454,7 +444,7 @@ function SourcePicker({
     const m = new Map<string, { name: string; id: string | null; nodes: LogNode[] }>();
     for (const n of nodes) {
       const k = n.cluster_id ?? "";
-      if (!m.has(k)) m.set(k, { name: n.cluster_name || "Zonder cluster", id: n.cluster_id ?? null, nodes: [] });
+      if (!m.has(k)) m.set(k, { name: n.cluster_name || tr("p.logs.zonder_cluster"), id: n.cluster_id ?? null, nodes: [] });
       m.get(k)!.nodes.push(n);
     }
     return [...m.values()];
@@ -498,7 +488,7 @@ function SourcePicker({
     : options;
 
   return (
-    <Card title="Bronnen">
+    <Card title={tr("p.logs.bronnen")}>
       <div className="space-y-4">
         <div className="space-y-3">
           {groups.map((g) => {
@@ -514,9 +504,9 @@ function SourcePicker({
                     key={n.id}
                     title={
                       !n.supported
-                        ? `Agent te oud (protocol ${n.protocol}, ${minProtocol} nodig): Nodes → Agents bijwerken`
+                        ? tr("p.logs.agent_te_oud_protocol_nodig", { protocol: n.protocol, minProtocol })
                         : !n.online
-                          ? "Agent offline"
+                          ? tr("p.logs.agent_offline")
                           : n.primary_ip
                     }
                     className={cx(
@@ -530,7 +520,7 @@ function SourcePicker({
                     <input type="checkbox" disabled={!n.supported} checked={picked.includes(n.id)} onChange={() => toggle(n.id)} />
                     {n.hostname}
                     {n.holds_vip && <Badge tone="blue">VIP</Badge>}
-                    {!n.online && <Badge tone="red">offline</Badge>}
+                    {!n.online && <Badge tone="red">{tr("common.offline")}</Badge>}
                   </label>
                 ))}
                 {usable.length > 1 && (
@@ -545,19 +535,18 @@ function SourcePicker({
                       )
                     }
                   >
-                    {all ? "Niets van dit cluster" : "Heel het cluster"}
+                    {all ? tr("p.logs.niets_van_dit_cluster") : tr("p.logs.heel_het_cluster")}
                   </Button>
                 )}
               </div>
             );
           })}
-          {nodes.length === 0 && <p className="text-sm text-slate-500">Nog geen nodes met een agent.</p>}
+          {nodes.length === 0 && <p className="text-sm text-slate-500">{tr("p.logs.nog_geen_nodes_met_een")}</p>}
           {nodes.some((n) => !n.supported) && (
             <p className="text-xs text-slate-500">
-              Grijze nodes hebben een oudere agent. Werk ze bij via{" "}
+              {tr("p.logs.grijze_nodes_hebben_een_oudere")}{" "}
               <Link className="underline" href="/nodes">
-                Nodes → Agents bijwerken
-              </Link>
+                {tr("p.logs.nodes_agents_bijwerken")}</Link>
               .
             </p>
           )}
@@ -567,7 +556,7 @@ function SourcePicker({
           <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
             <div className="flex flex-wrap items-end gap-2">
               <div>
-                <Label htmlFor="src-kind">Soort</Label>
+                <Label htmlFor="src-kind">{tr("common.soort")}</Label>
                 <Select
                   id="src-kind"
                   className="w-40"
@@ -578,18 +567,18 @@ function SourcePicker({
                     setName(k === "file" ? "/var/log/syslog" : "");
                   }}
                 >
-                  <option value="file">Bestand</option>
-                  <option value="journal">Journaal</option>
-                  <option value="docker">Container</option>
+                  <option value="file">{tr("p.logs.bestand")}</option>
+                  <option value="journal">{tr("p.logs.journaal")}</option>
+                  <option value="docker">{tr("p.logs.container")}</option>
                 </Select>
               </div>
               <div className="min-w-64 flex-1">
-                <Label htmlFor="src-name">{kind === "file" ? "Pad" : kind === "journal" ? "Unit (leeg = alles)" : "Container"}</Label>
+                <Label htmlFor="src-name">{kind === "file" ? tr("p.logs.pad") : kind === "journal" ? tr("p.logs.unit_leeg_alles") : tr("p.logs.container")}</Label>
                 <Input
                   id="src-name"
                   list="src-options"
                   value={name}
-                  placeholder={kind === "journal" ? "bv. keepalived.service" : kind === "docker" ? "bv. nginx" : "/var/log/…"}
+                  placeholder={kind === "journal" ? tr("p.logs.bv_keepalived_service") : kind === "docker" ? tr("p.logs.bv_nginx") : "/var/log/…"}
                   onChange={(e) => {
                     setName(e.target.value);
                     setFilterText(e.target.value);
@@ -605,10 +594,10 @@ function SourcePicker({
                 onClick={() => addSource(kind, name.trim())}
                 disabled={(kind !== "journal" && !name.trim()) || sources.length >= 12}
               >
-                Toevoegen voor {picked.length} {picked.length === 1 ? "node" : "nodes"}
+                {tr("p.logs.toevoegen_voor", { count: picked.length })}{" "}{picked.length === 1 ? "node" : tr("p.logs.nodes")}
               </Button>
             </div>
-            {srcQs.some((q) => q.isLoading) && <p className="text-xs text-slate-500">Bronnen opvragen bij de agents…</p>}
+            {srcQs.some((q) => q.isLoading) && <p className="text-xs text-slate-500">{tr("p.logs.bronnen_opvragen_bij_de_agents")}</p>}
             {errors.map((e) => (
               <Alert key={e}>{e}</Alert>
             ))}
@@ -620,9 +609,9 @@ function SourcePicker({
                     type="button"
                     onClick={() => addSource(kind, o)}
                     className="rounded border border-slate-200 px-2 py-0.5 font-mono text-xs hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
-                    title={`Toevoegen; staat op ${c} van ${picked.length} nodes`}
+                    title={tr("p.logs.toevoegen_staat_op_van_nodes", { c, count: picked.length })}
                   >
-                    {kind === "journal" && o === "" ? "(heel het journaal)" : o}
+                    {kind === "journal" && o === "" ? tr("p.logs.heel_het_journaal") : o}
                     {picked.length > 1 && <span className="ml-1 text-slate-400">{c}/{picked.length}</span>}
                   </button>
                 ))}
@@ -643,7 +632,7 @@ function SourcePicker({
                 <span className="font-mono">{sourceLabel(s.kind, s.name)}</span>
                 <button
                   type="button"
-                  aria-label="Bron weghalen"
+                  aria-label={tr("p.logs.bron_weghalen")}
                   className="rounded px-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
                   onClick={() => setSources(sources.filter((_, j) => j !== i))}
                 >
@@ -652,9 +641,8 @@ function SourcePicker({
               </span>
             ))}
             <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => setSources([])}>
-              Alles weghalen
-            </Button>
-            <span className="text-xs text-slate-500">hoogstens 12 bronnen</span>
+              {tr("p.logs.alles_weghalen")}</Button>
+            <span className="text-xs text-slate-500">{tr("p.logs.hoogstens_12_bronnen")}</span>
           </div>
         )}
       </div>
@@ -683,7 +671,7 @@ function FilterBar({
   const toggleLevel = (l: Level) =>
     set({ levels: draft.levels.includes(l) ? draft.levels.filter((x) => x !== l) : [...draft.levels, l] });
   return (
-    <Card title="Filter">
+    <Card title={tr("p.logs.filter")}>
       <form
         className="space-y-3"
         onSubmit={(e) => {
@@ -693,7 +681,7 @@ function FilterBar({
       >
         <div className="flex flex-wrap items-end gap-3">
           <div>
-            <Label htmlFor="f-range">Tijdvak</Label>
+            <Label htmlFor="f-range">{tr("p.logs.tijdvak")}</Label>
             <Select
               id="f-range"
               className="w-40"
@@ -707,13 +695,13 @@ function FilterBar({
             >
               {ranges.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.id === "all" ? "Alles (nieuwste regels)" : r.id === "custom" ? r.label : `Laatste ${r.label}`}
+                  {r.id === "all" ? tr("p.logs.alles_nieuwste_regels") : r.id === "custom" ? r.label : tr("p.logs.laatste", { label: r.label })}
                 </option>
               ))}
             </Select>
           </div>
           <div>
-            <Label htmlFor="f-at">Rond tijdstip</Label>
+            <Label htmlFor="f-at">{tr("p.logs.rond_tijdstip")}</Label>
             <Input
               id="f-at"
               type="datetime-local"
@@ -724,22 +712,22 @@ function FilterBar({
                 if (!Number.isNaN(t)) set({ range: "custom", from: toLocalInput(t - 5 * 60_000), to: toLocalInput(t + 5 * 60_000) });
               }}
             />
-            <p className="mt-1 text-xs text-slate-500">5 min ervoor en erna</p>
+            <p className="mt-1 text-xs text-slate-500">{tr("p.logs.n5_min_ervoor_en_erna")}</p>
           </div>
           {draft.range === "custom" && (
             <>
               <div>
-                <Label htmlFor="f-from">Van</Label>
+                <Label htmlFor="f-from">{tr("common.van_2")}</Label>
                 <Input id="f-from" type="datetime-local" step={1} value={draft.from ?? ""} onChange={(e) => set({ from: e.target.value })} />
               </div>
               <div>
-                <Label htmlFor="f-to">Tot</Label>
+                <Label htmlFor="f-to">{tr("p.logs.tot")}</Label>
                 <Input id="f-to" type="datetime-local" step={1} value={draft.to ?? ""} onChange={(e) => set({ to: e.target.value })} />
               </div>
             </>
           )}
           <div className="min-w-56 flex-1">
-            <Label htmlFor="f-pattern">Zoeken</Label>
+            <Label htmlFor="f-pattern">{tr("p.logs.zoeken")}</Label>
             <Input
               id="f-pattern"
               value={draft.pattern}
@@ -748,11 +736,11 @@ function FilterBar({
             />
           </div>
           <div className="min-w-48 flex-1">
-            <Label htmlFor="f-exclude">Weglaten</Label>
-            <Input id="f-exclude" value={draft.exclude} placeholder="bv. healthcheck" onChange={(e) => set({ exclude: e.target.value })} />
+            <Label htmlFor="f-exclude">{tr("p.logs.weglaten")}</Label>
+            <Input id="f-exclude" value={draft.exclude} placeholder={tr("p.logs.bv_healthcheck")} onChange={(e) => set({ exclude: e.target.value })} />
           </div>
           <div>
-            <Label htmlFor="f-limit">Regels per bron</Label>
+            <Label htmlFor="f-limit">{tr("p.logs.regels_per_bron")}</Label>
             <Select id="f-limit" className="w-28" value={draft.limit} onChange={(e) => set({ limit: Number(e.target.value) })}>
               {[100, 200, 500, 1000, 2000, 5000].map((n) => (
                 <option key={n} value={n}>
@@ -764,24 +752,22 @@ function FilterBar({
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
           <label className="flex items-center gap-1.5">
-            <input type="checkbox" checked={draft.regex} onChange={(e) => set({ regex: e.target.checked })} /> Reguliere expressie
-          </label>
+            <input type="checkbox" checked={draft.regex} onChange={(e) => set({ regex: e.target.checked })} /> {" "}{tr("p.logs.reguliere_expressie")}</label>
           <label className="flex items-center gap-1.5">
-            <input type="checkbox" checked={!draft.ignoreCase} onChange={(e) => set({ ignoreCase: !e.target.checked })} /> Hoofdlettergevoelig
-          </label>
+            <input type="checkbox" checked={!draft.ignoreCase} onChange={(e) => set({ ignoreCase: !e.target.checked })} /> {" "}{tr("p.logs.hoofdlettergevoelig")}</label>
           <span className="text-slate-400">|</span>
-          <span className="text-slate-600 dark:text-slate-400">Niveau:</span>
+          <span className="text-slate-600 dark:text-slate-400">{tr("p.logs.niveau")}</span>
           {levels.map((l) => (
             <label key={l || "none"} className="flex items-center gap-1.5">
               <input type="checkbox" checked={draft.levels.includes(l)} onChange={() => toggleLevel(l)} />
               <Badge tone={levelTone(l)}>{levelLabel[l]}</Badge>
             </label>
           ))}
-          {draft.levels.length === 0 && <span className="text-xs text-slate-500">(geen vinkje = alle)</span>}
+          {draft.levels.length === 0 && <span className="text-xs text-slate-500">{tr("p.logs.geen_vinkje_alle")}</span>}
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-64 flex-1">
-            <Label htmlFor="f-parse">Eigen ontleding (optioneel)</Label>
+            <Label htmlFor="f-parse">{tr("p.logs.eigen_ontleding_optioneel")}</Label>
             <Input
               id="f-parse"
               className="font-mono"
@@ -790,15 +776,13 @@ function FilterBar({
               onChange={(e) => set({ parse: e.target.value })}
             />
             <p className="mt-1 text-xs text-slate-500">
-              Reguliere expressie met benoemde groepen; elke groep wordt een kolom en een veld onder Velden. key=value en JSON ontleedt
-              ClusterForge vanzelf.
-            </p>
+              {tr("p.logs.reguliere_expressie_met_benoemde_groepen")}</p>
             {parseError && <p className="mt-1 text-xs text-red-600">{parseError}</p>}
           </div>
           <div className="flex gap-2">
-            <Button type="submit">Toepassen</Button>
-            <Button type="button" variant={live ? "primary" : "secondary"} onClick={() => setLive(!live)} title="Elke 10 seconden vernieuwen">
-              {live ? "Live: aan" : "Live volgen"}
+            <Button type="submit">{tr("p.logs.toepassen")}</Button>
+            <Button type="button" variant={live ? "primary" : "secondary"} onClick={() => setLive(!live)} title={tr("p.logs.elke_10_seconden_vernieuwen")}>
+              {live ? tr("p.logs.live_aan") : tr("p.logs.live_volgen")}
             </Button>
           </div>
         </div>
@@ -875,7 +859,7 @@ function Results({
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 text-sm">
-                <strong>{result.entries.length} regels</strong>
+                <strong>{tr("p.logs.regels", { count: result.entries.length })}</strong>
                 {(["error", "warn", "info", "debug", "none"] as const).map((l) =>
                   result.levels[l] ? (
                     <Badge key={l} tone={levelTone(l === "none" ? "" : l)}>
@@ -885,34 +869,30 @@ function Results({
                 )}
                 {result.truncated && (
                   <span className="text-xs text-amber-700 dark:text-amber-300">
-                    Er zijn meer regels dan getoond: laad oudere regels, kies een tijdstip of verhoog het aantal per bron.
-                  </span>
+                    {tr("p.logs.er_zijn_meer_regels_dan")}</span>
                 )}
                 {result.truncated && oldest !== null && (
                   <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => onOlder(oldest)}>
-                    Oudere regels laden
-                  </Button>
+                    {tr("p.logs.oudere_regels_laden")}</Button>
                 )}
-                {loading && <span className="text-xs text-slate-500">vernieuwen…</span>}
+                {loading && <span className="text-xs text-slate-500">{tr("p.logs.vernieuwen")}</span>}
               </div>
               <div className="flex gap-2">
                 <Button variant="secondary" onClick={onRefresh} disabled={loading}>
-                  Vernieuwen
-                </Button>
+                  {tr("p.logs.vernieuwen_2")}</Button>
                 <Button variant="secondary" onClick={download} disabled={entries.length === 0}>
-                  Downloaden
-                </Button>
+                  {tr("common.downloaden")}</Button>
               </div>
             </div>
             <div className="overflow-x-auto">
               <table className={tableClass}>
                 <thead>
                   <tr>
-                    <th className={thClass}>Node</th>
-                    <th className={thClass}>Bron</th>
-                    <th className={thClass}>Regels</th>
-                    <th className={thClass}>Fouten</th>
-                    <th className={thClass}>Van – tot</th>
+                    <th className={thClass}>{tr("common.node")}</th>
+                    <th className={thClass}>{tr("common.bron")}</th>
+                    <th className={thClass}>{tr("p.logs.regels_2")}</th>
+                    <th className={thClass}>{tr("p.logs.fouten")}</th>
+                    <th className={thClass}>{tr("p.logs.van_tot")}</th>
                     <th className={thClass}></th>
                   </tr>
                 </thead>
@@ -935,7 +915,7 @@ function Results({
                           ) : (
                             <>
                               {s.count}
-                              {s.truncated && <span className="text-xs text-amber-700 dark:text-amber-300"> (meer)</span>}
+                              {s.truncated && <span className="text-xs text-amber-700 dark:text-amber-300"> {" "}{tr("p.logs.meer")}</span>}
                             </>
                           )}
                         </td>
@@ -964,8 +944,7 @@ function Results({
           ))}
           {focus && (
             <span className="inline-flex items-center gap-1 rounded-md bg-brand-50 px-2 py-1 font-mono text-xs dark:bg-slate-800">
-              patroon: {focus.slice(0, 80)}
-              <button type="button" className="px-1" aria-label="Patroon weghalen" onClick={() => setFocus("")}>
+              {tr("p.logs.patroon", { focus: focus.slice(0, 80) })}<button type="button" className="px-1" aria-label={tr("p.logs.patroon_weghalen")} onClick={() => setFocus("")}>
                 ×
               </button>
             </span>
@@ -1028,7 +1007,7 @@ function Histogram({
   if (!data) return null;
   return (
     <div>
-      <div className="flex h-24 items-end gap-px" role="img" aria-label="Regels per tijdvak per bron">
+      <div className="flex h-24 items-end gap-px" role="img" aria-label={tr("p.logs.regels_per_tijdvak_per_bron")}>
         {data.buckets.map((b, i) => {
           const from = data.min + i * data.step;
           return (
@@ -1051,7 +1030,7 @@ function Histogram({
       </div>
       <div className="mt-1 flex justify-between text-xs text-slate-500">
         <span>{fmtTime(new Date(data.min).toISOString(), true)}</span>
-        <span>rode stip = fouten · klik op een staaf om in te zoomen</span>
+        <span>{tr("p.logs.rode_stip_fouten_klik_op")}</span>
         <span>{fmtTime(new Date(data.max).toISOString(), true)}</span>
       </div>
     </div>
@@ -1098,27 +1077,26 @@ function Timeline({
     <Card>
       <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-1.5">
-          <input type="checkbox" checked={newestFirst} onChange={(e) => setNewestFirst(e.target.checked)} /> Nieuwste bovenaan
-        </label>
-        <span className="text-xs text-slate-500">Klik op een regel voor alles en voor &quot;wat gebeurde er toen op de andere nodes&quot;.</span>
+          <input type="checkbox" checked={newestFirst} onChange={(e) => setNewestFirst(e.target.checked)} /> {" "}{tr("p.logs.nieuwste_bovenaan")}</label>
+        <span className="text-xs text-slate-500">{tr("p.logs.klik_op_een_regel_voor")}</span>
       </div>
       {entries.length === 0 ? (
-        <p className="text-sm text-slate-500">Geen regels die passen.</p>
+        <p className="text-sm text-slate-500">{tr("p.logs.geen_regels_die_passen")}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left font-mono text-xs">
             <thead>
               <tr className="text-slate-500">
-                <th className="px-2 py-1 font-medium">Tijd</th>
-                <th className="px-2 py-1 font-medium">Node</th>
-                <th className="px-2 py-1 font-medium">Niveau</th>
-                <th className="px-2 py-1 font-medium">Programma</th>
+                <th className="px-2 py-1 font-medium">{tr("p.logs.tijd")}</th>
+                <th className="px-2 py-1 font-medium">{tr("common.node")}</th>
+                <th className="px-2 py-1 font-medium">{tr("p.logs.niveau_2")}</th>
+                <th className="px-2 py-1 font-medium">{tr("p.logs.programma")}</th>
                 {groups.map((g) => (
                   <th key={g} className="px-2 py-1 font-medium">
                     {g}
                   </th>
                 ))}
-                <th className="px-2 py-1 font-medium">Bericht</th>
+                <th className="px-2 py-1 font-medium">{tr("p.logs.bericht")}</th>
               </tr>
             </thead>
             <tbody>
@@ -1152,7 +1130,7 @@ function Timeline({
                       ))}
                       <td className="px-2 py-1 break-all whitespace-pre-wrap">
                         <Highlight text={isOpen ? e.msg : firstLine} re={hl} />
-                        {more && !isOpen && <span className="ml-1 text-slate-400">[+{e.msg.split("\n").length - 1} regels]</span>}
+                        {more && !isOpen && <span className="ml-1 text-slate-400">[+{e.msg.split("\n").length - 1} {" "}{tr("p.logs.regels_3")}</span>}
                       </td>
                     </tr>
                     {isOpen && (
@@ -1160,7 +1138,7 @@ function Timeline({
                         <td colSpan={5 + groups.length} className="bg-slate-50 px-2 py-2 font-sans dark:bg-slate-800/60">
                           <div className="flex flex-wrap items-center gap-2 text-xs">
                             <span>
-                              {s?.hostname} · {s?.label} · {e.ts ? new Date(e.ts).toLocaleString("nl-BE") : "zonder tijd"}
+                              {s?.hostname} · {s?.label} · {e.ts ? new Date(e.ts).toLocaleString("nl-BE") : tr("p.logs.zonder_tijd")}
                             </span>
                             {e.ts && (
                               <>
@@ -1172,8 +1150,7 @@ function Timeline({
                                     onZoom(t - 60_000, t + 60_000);
                                   }}
                                 >
-                                  ± 1 minuut op alle bronnen
-                                </Button>
+                                  {tr("p.logs.n1_minuut_op_alle_bronnen")}</Button>
                                 <Button
                                   variant="secondary"
                                   className="px-2 py-1 text-xs"
@@ -1182,13 +1159,11 @@ function Timeline({
                                     onZoom(t - 10 * 60_000, t + 10 * 60_000);
                                   }}
                                 >
-                                  ± 10 minuten
-                                </Button>
+                                  {tr("p.logs.n10_minuten")}</Button>
                               </>
                             )}
                             <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => void copyText(e.msg)}>
-                              Kopiëren
-                            </Button>
+                              {tr("common.kopieren")}</Button>
                           </div>
                           {Object.keys(fieldsOf(e.msg, parse)).length > 0 && (
                             <div className="mt-2 flex flex-wrap gap-1">
@@ -1211,8 +1186,7 @@ function Timeline({
           {ordered.length > count && (
             <div className="mt-3 text-center">
               <Button variant="secondary" onClick={() => setCount(count + PAGE)}>
-                Meer tonen ({ordered.length - count} over)
-              </Button>
+                {tr("p.logs.meer_tonen_over", { v: ordered.length - count })}</Button>
             </div>
           )}
         </div>
@@ -1240,12 +1214,12 @@ function SideBySide({
   const rows = [...entries].reverse().slice(0, count);
   return (
     <Card>
-      <p className="mb-3 text-xs text-slate-500">Nieuwste bovenaan. Een lege cel: die bron schreef op dat moment niets.</p>
+      <p className="mb-3 text-xs text-slate-500">{tr("p.logs.nieuwste_bovenaan_een_lege_cel")}</p>
       <div className="max-h-[70vh] overflow-auto">
         <table className="w-full table-fixed font-mono text-xs" style={{ minWidth: `${8 + srcs.length * 16}rem` }}>
           <thead className="sticky top-0 bg-white dark:bg-slate-900">
             <tr>
-              <th className="w-28 px-2 py-1 text-left font-medium text-slate-500">Tijd</th>
+              <th className="w-28 px-2 py-1 text-left font-medium text-slate-500">{tr("p.logs.tijd")}</th>
               {srcs.map((s, i) => (
                 <th key={i} className="px-2 py-1 text-left font-medium" style={{ borderBottom: `3px solid ${color(i)}` }}>
                   {s.hostname} <span className="font-normal text-slate-500">{s.label}</span>
@@ -1282,8 +1256,7 @@ function SideBySide({
       {entries.length > count && (
         <div className="mt-3 text-center">
           <Button variant="secondary" onClick={() => setCount(count + PAGE)}>
-            Meer tonen ({entries.length - count} over)
-          </Button>
+            {tr("p.logs.meer_tonen_over", { v: entries.length - count })}</Button>
         </div>
       )}
     </Card>
@@ -1329,26 +1302,24 @@ function Patterns({
     <Card>
       <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
         <span>
-          {rows.length} patronen in {entries.length} regels
-        </span>
+          {tr("p.logs.patronen_in_regels", { count: rows.length, count2: entries.length })}</span>
         {live.length > 1 && (
           <label className="flex items-center gap-1.5">
-            <input type="checkbox" checked={onlyDiff} onChange={(e) => setOnlyDiff(e.target.checked)} /> Alleen wat niet op elke bron staat
-          </label>
+            <input type="checkbox" checked={onlyDiff} onChange={(e) => setOnlyDiff(e.target.checked)} /> {" "}{tr("p.logs.alleen_wat_niet_op_elke")}</label>
         )}
       </div>
       <div className="overflow-x-auto">
         <table className={tableClass}>
           <thead>
             <tr>
-              <th className={thClass}>Niveau</th>
-              <th className={thClass}>Patroon</th>
+              <th className={thClass}>{tr("p.logs.niveau_2")}</th>
+              <th className={thClass}>{tr("p.logs.patroon_2")}</th>
               {srcs.map((s, i) => (
                 <th key={i} className={cx(thClass, "text-right")} style={{ color: color(i) }} title={s.label}>
                   {s.hostname}
                 </th>
               ))}
-              <th className={thClass}>Laatst</th>
+              <th className={thClass}>{tr("p.logs.laatst")}</th>
               <th className={thClass}></th>
             </tr>
           </thead>
@@ -1364,10 +1335,9 @@ function Patterns({
                       {r.pattern}
                     </div>
                     <div className="mt-0.5 truncate font-mono text-xs text-slate-400" title={r.example}>
-                      bv. {r.example}
-                    </div>
+                      {tr("p.logs.bv", { example: r.example })}</div>
                     {live.length > 1 && on.length === 1 && (
-                      <Badge tone="amber">alleen op {srcs[on[0]].hostname}</Badge>
+                      <Badge tone="amber">{tr("p.logs.alleen_op", { hostname: srcs[on[0]].hostname })}</Badge>
                     )}
                   </td>
                   {srcs.map((_, i) => (
@@ -1378,26 +1348,24 @@ function Patterns({
                   <td className={cx(tdClass, "text-xs whitespace-nowrap text-slate-500")}>{fmtTime(r.last, true)}</td>
                   <td className={cx(tdClass, "whitespace-nowrap")}>
                     <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => onFocus(r.pattern)}>
-                      Regels
-                    </Button>
+                      {tr("p.logs.regels_2")}</Button>
                     <Button
                       variant="ghost"
                       className="px-2 py-1 text-xs"
-                      title="Zoek de vaste tekst van dit patroon opnieuw op de nodes (ook buiten de getoonde regels)"
+                      title={tr("p.logs.zoek_de_vaste_tekst_van")}
                       onClick={() => {
                         const fixed = r.pattern.split(/<[a-z*]+>|"<\*>"|'<\*>'/).sort((a, b) => b.length - a.length)[0]?.trim();
                         if (fixed) onSearch(fixed);
                       }}
                     >
-                      Zoeken
-                    </Button>
+                      {tr("p.logs.zoeken")}</Button>
                   </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
-        {shown.length > 500 && <p className="mt-2 text-xs text-slate-500">De eerste 500 patronen.</p>}
+        {shown.length > 500 && <p className="mt-2 text-xs text-slate-500">{tr("p.logs.de_eerste_500_patronen")}</p>}
       </div>
     </Card>
   );
@@ -1436,8 +1404,7 @@ function Fields({
     return (
       <Card>
         <p className="text-sm text-slate-500">
-          Geen velden gevonden. ClusterForge herkent key=value en JSON vanzelf; voor andere regels geef je onder Filter een eigen ontleding
-          met benoemde groepen, zoals <code>(?&lt;status&gt;\d{3})</code>.
+          {tr("p.logs.geen_velden_gevonden_clusterforge_herken")}{" "}<code>(?&lt;status&gt;\d{3})</code>.
         </p>
       </Card>
     );
@@ -1449,7 +1416,7 @@ function Fields({
     <Card>
       <div className="flex flex-col gap-4 md:flex-row">
         <div className="md:w-56 md:shrink-0">
-          <p className="mb-2 text-xs text-slate-500">Velden</p>
+          <p className="mb-2 text-xs text-slate-500">{tr("p.logs.velden")}</p>
           <div className="flex flex-wrap gap-1 md:flex-col">
             {stats.slice(0, 60).map((s) => (
               <button
@@ -1469,24 +1436,23 @@ function Fields({
         </div>
         <div className="min-w-0 flex-1 overflow-x-auto">
           <p className="mb-2 text-sm">
-            <code>{cur?.key}</code>: {values.length} verschillende waarden
-          </p>
+            <code>{cur?.key}</code>{tr("p.logs.verschillende_waarden", { count: values.length })}</p>
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>Waarde</th>
+                <th className={thClass}>{tr("p.logs.waarde")}</th>
                 {srcs.map((s, i) => (
                   <th key={i} className={cx(thClass, "text-right")} style={{ color: color(i) }}>
                     {s.hostname}
                   </th>
                 ))}
-                <th className={cx(thClass, "text-right")}>Totaal</th>
+                <th className={cx(thClass, "text-right")}>{tr("p.logs.totaal")}</th>
               </tr>
             </thead>
             <tbody>
               {values.slice(0, 50).map((r) => (
                 <tr key={r.v} className="border-t border-slate-100 dark:border-slate-800">
-                  <td className={cx(tdClass, "max-w-md font-mono text-xs break-all")}>{r.v || <em>(leeg)</em>}</td>
+                  <td className={cx(tdClass, "max-w-md font-mono text-xs break-all")}>{r.v || <em>{tr("p.logs.leeg")}</em>}</td>
                   {r.per.map((c, i) => (
                     <td key={i} className={cx(tdClass, "text-right tabular-nums", c === 0 && "text-slate-300 dark:text-slate-600")}>
                       {c}

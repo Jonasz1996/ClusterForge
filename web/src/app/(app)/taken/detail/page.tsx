@@ -15,6 +15,7 @@ import { Alert, Button, Card, PageHeader } from "@/components/ui";
 import { useIsAdmin, useNode } from "@/lib/inventory";
 import { useRetryJob } from "@/lib/deploy";
 import { jobActive, useCancelJob, useJob, useSkipJobGates } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 export default function JobDetailPage() {
   return (
@@ -35,7 +36,7 @@ function JobDetailInner() {
   const cancel = useCancelJob();
   const retry = useRetryJob();
   const skipGates = useSkipJobGates();
-  if (id === "") return <Alert>Geen taak opgegeven.</Alert>;
+  if (id === "") return <Alert>{tr("p.taken.detail.geen_taak_opgegeven")}</Alert>;
 
   return (
     <QueryState q={job}>
@@ -43,15 +44,14 @@ function JobDetailInner() {
         <div className="space-y-6">
           <div className="text-sm">
             <Link href="/taken" className="text-slate-500 hover:underline">
-              ← Taken
-            </Link>
+              {tr("p.taken.detail.taken")}</Link>
           </div>
           <PageHeader
             title={job.data.title}
             description={
               <span className="inline-flex items-center gap-2">
                 <JobStatusBadge status={job.data.status} />
-                {job.data.cancel_requested && jobActive(job.data.status) && <span>wordt geannuleerd…</span>}
+                {job.data.cancel_requested && jobActive(job.data.status) && <span>{tr("p.taken.detail.wordt_geannuleerd")}</span>}
               </span>
             }
             actions={
@@ -65,24 +65,22 @@ function JobDetailInner() {
                         // Testlijst 3, N24: de knoppen zeggen wat ze doen; "Annuleren" in
                         // het venster liet de taak vroeger gewoon doorlopen.
                         if (
-                          await askConfirm("Deze taak stoppen? Een lopende Proxmox-taak wordt ook gestopt.", {
-                            title: "Taak stoppen",
-                            confirmLabel: "Taak echt stoppen",
-                            cancelLabel: "Laten lopen",
+                          await askConfirm(tr("p.taken.detail.deze_taak_stoppen_een_lopende"), {
+                            title: tr("p.taken.detail.taak_stoppen"),
+                            confirmLabel: tr("p.taken.detail.taak_echt_stoppen"),
+                            cancelLabel: tr("p.taken.detail.laten_lopen"),
                             danger: true,
-                            undo: "Nee, maar Opnieuw proberen gaat daarna verder bij de stap die misliep.",
+                            undo: tr("p.taken.detail.nee_maar_opnieuw_proberen_gaat"),
                           })
                         )
                           cancel.mutate(job.data!.id);
                       }}
                     >
-                      Taak stoppen
-                    </Button>
+                      {tr("p.taken.detail.taak_stoppen")}</Button>
                   )
                 : job.data.retryable && (
                     <Button disabled={retry.isPending} onClick={() => retry.mutate(job.data!.id)}>
-                      Opnieuw proberen
-                    </Button>
+                      {tr("p.taken.detail.opnieuw_proberen")}</Button>
                   ))
             }
           />
@@ -91,44 +89,38 @@ function JobDetailInner() {
             <Card>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-slate-600 dark:text-slate-400">
-                  Wacht deze taak op de load-gate, of stopte ze daarop? Met Toch doorgaan slaat de gate de rest van deze
-                  taak over{jobActive(job.data.status) ? "" : " en gaat de taak verder bij de stap die misliep"}. Dit komt
-                  in het logboek.
-                </p>
+                  {tr("p.taken.detail.wacht_deze_taak_op_de")}{jobActive(job.data.status) ? "" : tr("p.taken.detail.en_gaat_de_taak_verder")}{tr("p.taken.detail.dit_komt_in_het_logboek")}</p>
                 <Button
                   variant="secondary"
                   disabled={skipGates.isPending}
                   onClick={async () => {
                     if (
                       await askConfirm(
-                        "De load-gate wacht tot een node rustig is, zodat een update niet bovenop hoge belasting komt. Toch doorgaan laat elke node van deze taak meteen door.",
+                        tr("p.taken.detail.de_load_gate_wacht_tot"),
                         {
-                          title: "Toch doorgaan",
-                          confirmLabel: "Toch doorgaan",
-                          cancelLabel: "Laten wachten",
-                          undo: "Nee; in het logboek blijft staan wie dit koos.",
+                          title: tr("p.taken.detail.toch_doorgaan"),
+                          confirmLabel: tr("p.taken.detail.toch_doorgaan"),
+                          cancelLabel: tr("p.taken.detail.laten_wachten"),
+                          undo: tr("p.taken.detail.nee_in_het_logboek_blijft"),
                         },
                       )
                     )
                       skipGates.mutate(job.data!.id);
                   }}
                 >
-                  Toch doorgaan
-                </Button>
+                  {tr("p.taken.detail.toch_doorgaan")}</Button>
               </div>
             </Card>
           )}
           {job.data.gates_skipped_at && (
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              Toch doorgaan gekozen op {fmt.format(new Date(job.data.gates_skipped_at))}: de load-gate laat deze taak door.
-            </p>
+              {tr("p.taken.detail.toch_doorgaan_gekozen_op")}{" "}{fmt.format(new Date(job.data.gates_skipped_at))}{tr("p.taken.detail.de_load_gate_laat_deze")}</p>
           )}
           {skipGates.error && <Alert>{skipGates.error.message}</Alert>}
           {applyUnhealthy(job.data) && <ApplyUnhealthy job={job.data} />}
           {job.data.retryable && (
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              Opnieuw proberen gaat verder bij de stap die misliep; wat al gelukt is, wordt overgeslagen.
-            </p>
+              {tr("p.taken.detail.opnieuw_proberen_gaat_verder_bij")}</p>
           )}
           {retry.error && <Alert>{retry.error.message}</Alert>}
           {isAdmin && job.data.kind === "cluster.deploy" && (job.data.status === "failed" || job.data.status === "canceled") && (
@@ -139,21 +131,21 @@ function JobDetailInner() {
           )}
           <Card>
             <dl className={dlClass}>
-              <dt className={dtClass}>Gevraagd door</dt>
-              <dd>{job.data.requested_by ?? "systeem"}</dd>
-              <dt className={dtClass}>Aangemaakt</dt>
+              <dt className={dtClass}>{tr("p.taken.detail.gevraagd_door")}</dt>
+              <dd>{job.data.requested_by ?? tr("p.taken.detail.systeem")}</dd>
+              <dt className={dtClass}>{tr("p.taken.detail.aangemaakt")}</dt>
               <dd>{fmt.format(new Date(job.data.created_at))}</dd>
-              <dt className={dtClass}>Gestart</dt>
-              <dd>{job.data.started_at ? fmt.format(new Date(job.data.started_at)) : "nog niet"}</dd>
-              <dt className={dtClass}>Klaar</dt>
-              <dd>{job.data.finished_at ? fmt.format(new Date(job.data.finished_at)) : "nog niet"}</dd>
-              <dt className={dtClass}>Duur</dt>
+              <dt className={dtClass}>{tr("common.gestart")}</dt>
+              <dd>{job.data.started_at ? fmt.format(new Date(job.data.started_at)) : tr("common.nog_niet")}</dd>
+              <dt className={dtClass}>{tr("common.klaar")}</dt>
+              <dd>{job.data.finished_at ? fmt.format(new Date(job.data.finished_at)) : tr("common.nog_niet")}</dd>
+              <dt className={dtClass}>{tr("common.duur")}</dt>
               <dd className="tabular-nums">{jobDuration(job.data)}</dd>
               {job.data.node_id && <NodeLink id={job.data.node_id} />}
               {job.data.attempts > 1 && (
                 <>
-                  <dt className={dtClass}>Pogingen</dt>
-                  <dd>{job.data.attempts} (hervat na een herstart van de server; dat telt niet als onderbreking)</dd>
+                  <dt className={dtClass}>{tr("p.taken.detail.pogingen")}</dt>
+                  <dd>{tr("p.taken.detail.hervat_na_een_herstart_van", { attempts: job.data.attempts })}</dd>
                 </>
               )}
             </dl>
@@ -170,7 +162,7 @@ function NodeLink({ id }: { id: string }) {
   const node = useNode(id);
   return (
     <>
-      <dt className={dtClass}>Node</dt>
+      <dt className={dtClass}>{tr("common.node")}</dt>
       <dd>
         <Link href={`/nodes/detail?id=${id}`} className="text-brand-600 hover:underline dark:text-brand-500">
           {node.data?.hostname ?? "…"}

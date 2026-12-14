@@ -23,6 +23,7 @@ import {
   type CommandDetail,
   type UpdateNode,
 } from "@/lib/updates";
+import { tr } from "@/lib/tr";
 
 export default function CommandsPage() {
   return (
@@ -82,7 +83,7 @@ function Commands() {
       },
       {
         onSuccess: (c) => {
-          setSaved(`Bewaard als revisie ${c.revision}.`);
+          setSaved(tr("p.commandos.bewaard_als_revisie", { revision: c.revision }));
           if (c.id !== id) router.push(`/commandos?id=${c.id}`);
         },
       },
@@ -92,13 +93,13 @@ function Commands() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Commando's"
-        description="Eigen scripts die je hier schrijft en op gekozen nodes laat draaien, één node tegelijk, met de uitvoer live in de taak. Elke andere tekst is een nieuwe revisie; het logboek onthoudt welke revisie waar draaide."
+        title={tr("p.commandos.commando_s")}
+        description={tr("p.commandos.eigen_scripts_die_je_hier")}
       />
       <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
         <div className="space-y-4">
-          <Card title="Jouw commando's">
-            {list.data?.length === 0 && <p className="text-sm text-slate-500">{"Nog geen commando's."}</p>}
+          <Card title={tr("p.commandos.jouw_commando_s")}>
+            {list.data?.length === 0 && <p className="text-sm text-slate-500">{tr("p.commandos.nog_geen_commando_s")}</p>}
             <ul className="space-y-1 text-sm">
               {list.data?.map((c) => (
                 <li key={c.id}>
@@ -118,20 +119,18 @@ function Commands() {
             </ul>
           </Card>
           {isAdmin && (
-            <Card title="Beginnen">
+            <Card title={tr("p.commandos.beginnen")}>
               <div className="flex flex-col gap-2">
                 <Button variant="secondary" onClick={() => open(null)}>
-                  Nieuw commando
-                </Button>
+                  {tr("p.commandos.nieuw_commando")}</Button>
                 <Button
                   variant="secondary"
                   onClick={() => {
                     open(null);
-                    setForm({ ...empty, name: "Zabbix-database omzetten", description: "Na een grote Zabbix-versie de database omzetten met een eigen configuratie zonder HA. Stop de run als het logboek zegt dat de database bij is.", script: zabbixExample, timeout: "120" });
+                    setForm({ ...empty, name: tr("p.commandos.zabbix_database_omzetten"), description: tr("p.commandos.na_een_grote_zabbix_versie"), script: zabbixExample, timeout: "120" });
                   }}
                 >
-                  Voorbeeld: Zabbix-database omzetten
-                </Button>
+                  {tr("p.commandos.voorbeeld_zabbix_database_omzetten")}</Button>
               </div>
             </Card>
           )}
@@ -142,9 +141,9 @@ function Commands() {
             title={
               <span className="flex flex-wrap items-center justify-between gap-2">
                 <span className="flex items-center gap-2">
-                  {id ? (current.data?.name ?? "…") : "Nieuw commando"}
-                  {current.data && id && <Badge>revisie {current.data.revision}</Badge>}
-                  {dirty && <Badge tone="amber">gewijzigd</Badge>}
+                  {id ? (current.data?.name ?? "…") : tr("p.commandos.nieuw_commando")}
+                  {current.data && id && <Badge>{tr("p.commandos.revisie", { revision: current.data.revision })}</Badge>}
+                  {dirty && <Badge tone="amber">{tr("common.gewijzigd")}</Badge>}
                 </span>
                 {isAdmin && (
                   <span className="flex gap-2">
@@ -153,55 +152,52 @@ function Commands() {
                         variant="secondary-danger"
                         disabled={remove.isPending}
                         onClick={async () => {
-                          if (await askConfirm(`${current.data?.name ?? "Dit commando"} weghalen? De taken van de runs blijven.`)) {
+                          if (await askConfirm(tr("p.commandos.weghalen_de_taken_van_de", { name: current.data?.name ?? "Dit commando" }))) {
                             remove.mutate(id, { onSuccess: () => open(null) });
                           }
                         }}
                       >
-                        Weghalen
-                      </Button>
+                        {tr("common.weghalen")}</Button>
                     )}
-                    {id && !dirty && <Button onClick={() => setRunning(true)}>Uitvoeren…</Button>}
+                    {id && !dirty && <Button onClick={() => setRunning(true)}>{tr("p.commandos.uitvoeren")}</Button>}
                     {(!id || dirty) && (
                       <Button
                         variant={id ? "secondary" : "primary"}
                         disabled={form.script.trim() === ""}
-                        title="Draaien zonder te bewaren: de tekst staat in de taak en het logboek, niet in de lijst"
+                        title={tr("p.commandos.draaien_zonder_te_bewaren_de")}
                         onClick={() => setOnce(true)}
                       >
-                        Eenmalig uitvoeren…
-                      </Button>
+                        {tr("p.commandos.eenmalig_uitvoeren")}</Button>
                     )}
                     <Button
                       variant="secondary"
                       onClick={onSave}
                       disabled={save.isPending || form.name.trim() === "" || form.script.trim() === "" || (!!id && !dirty)}
                     >
-                      Bewaren
-                    </Button>
+                      {tr("common.bewaren_2")}</Button>
                   </span>
                 )}
               </span>
             }
           >
             <div className="grid gap-3 sm:grid-cols-[1fr_10rem_8rem]">
-              <Field label="Naam" htmlFor="cmd-name">
+              <Field label={tr("common.naam")} htmlFor="cmd-name">
                 <Input id="cmd-name" value={form.name} readOnly={!isAdmin} onChange={(e) => setForm({ ...form, name: e.target.value })} />
               </Field>
-              <Field label="Als gebruiker" htmlFor="cmd-user">
+              <Field label={tr("p.commandos.als_gebruiker")} htmlFor="cmd-user">
                 <Input id="cmd-user" value={form.run_as} readOnly={!isAdmin} className="font-mono" onChange={(e) => setForm({ ...form, run_as: e.target.value })} />
               </Field>
-              <Field label="Limiet (min)" htmlFor="cmd-timeout">
+              <Field label={tr("p.commandos.limiet_min")} htmlFor="cmd-timeout">
                 <Input id="cmd-timeout" type="number" min={1} max={1440} value={form.timeout} readOnly={!isAdmin} onChange={(e) => setForm({ ...form, timeout: e.target.value })} />
               </Field>
             </div>
             <div className="mt-3">
-              <Field label="Omschrijving" htmlFor="cmd-desc">
+              <Field label={tr("p.commandos.omschrijving")} htmlFor="cmd-desc">
                 <Input id="cmd-desc" value={form.description} readOnly={!isAdmin} onChange={(e) => setForm({ ...form, description: e.target.value })} />
               </Field>
             </div>
             <textarea
-              aria-label="Script"
+              aria-label={tr("p.commandos.script")}
               value={form.script}
               onChange={(e) => setForm({ ...form, script: e.target.value })}
               spellCheck={false}
@@ -211,11 +207,10 @@ function Commands() {
               placeholder={"#!/bin/sh\nset -e\n…"}
             />
             <p className="mt-1 text-xs text-slate-500">
-              Een diagnose die je maar één keer nodig hebt? Gebruik Eenmalig uitvoeren: dan komt ze niet in de lijst. Zonder #!-regel draait het met /bin/sh. ClusterForge voegt niets toe aan het script: wil je dat het stopt bij een fout, zet dan zelf set -e erin. Wachtwoorden zoals PASSWORD=… of -p… worden in de uitvoer gemaskeerd; zet ze liever niet in het script.
-            </p>
+              {tr("p.commandos.een_diagnose_die_je_maar")}</p>
             {save.error && (
               <div className="mt-2">
-                <Alert>{save.error instanceof ApiError ? save.error.message : "Bewaren mislukte"}</Alert>
+                <Alert>{save.error instanceof ApiError ? save.error.message : tr("p.commandos.bewaren_mislukte")}</Alert>
               </div>
             )}
             {saved && (
@@ -232,7 +227,7 @@ function Commands() {
       {once && (
         <RunDialog
           once={{
-            name: form.name.trim() || "Eenmalig commando",
+            name: form.name.trim() || tr("p.commandos.eenmalig_commando"),
             script: form.script,
             run_as: form.run_as,
             timeout_seconds: Number.isFinite(Number(form.timeout)) ? Math.round(Number(form.timeout) * 60) : 0,
@@ -256,9 +251,9 @@ function toForm(c: CommandDetail): Form {
 
 function Runs({ detail }: { detail: CommandDetail }) {
   return (
-    <Card title="Laatste runs">
+    <Card title={tr("p.commandos.laatste_runs")}>
       {detail.runs.length === 0 ? (
-        <p className="text-sm text-slate-500">Nog niet gedraaid.</p>
+        <p className="text-sm text-slate-500">{tr("p.commandos.nog_niet_gedraaid")}</p>
       ) : (
         <ul className="space-y-1 text-sm">
           {detail.runs.map((r) => (
@@ -282,15 +277,14 @@ function Runs({ detail }: { detail: CommandDetail }) {
 
 function Revisions({ detail }: { detail: CommandDetail }) {
   return (
-    <Card title="Revisies">
+    <Card title={tr("p.commandos.revisies")}>
       <div className="space-y-2">
         {detail.revisions.map((r) => (
           <details key={r.revision} className="text-sm">
             <summary className="cursor-pointer">
-              Revisie {r.revision} <span className="text-xs text-slate-500">
+              {tr("p.commandos.revisie_2", { revision: r.revision })}{" "}<span className="text-xs text-slate-500">
                 {new Date(r.created_at).toLocaleString("nl-BE")}
-                {r.created_by && ` door ${r.created_by}`} · sha256 {r.sha256.slice(0, 12)}
-              </span>
+                {r.created_by && ` door ${r.created_by}`} {" "}{tr("p.commandos.sha256", { v: r.sha256.slice(0, 12) })}</span>
             </summary>
             <pre className="mt-1 max-h-64 overflow-auto rounded bg-slate-900 p-3 font-mono text-xs text-slate-100">{r.script}</pre>
           </details>
@@ -354,34 +348,30 @@ function RunDialog({ detail, once, onClose }: { detail?: CommandDetail; once?: O
     <Modal title={`${once ? once.name : detail?.name} ${once ? "eenmalig " : ""}uitvoeren`} onClose={onClose} wide>
       {run.data ? (
         <div className="space-y-3 text-sm">
-          <Alert kind="success">Gestart.</Alert>
+          <Alert kind="success">{tr("p.commandos.gestart")}</Alert>
           <p>
             <Link href={`/taken/detail?id=${run.data.id}`} className="font-medium text-brand-700 underline dark:text-sky-300">
               {run.data.title}
             </Link>{" "}
-            — de uitvoer verschijnt daar live; Annuleren stopt het commando op de node.
-          </p>
+            {tr("p.commandos.de_uitvoer_verschijnt_daar_live")}</p>
           <div className="flex justify-end">
-            <Button onClick={onClose}>Sluiten</Button>
+            <Button onClick={onClose}>{tr("common.sluiten")}</Button>
           </div>
         </div>
       ) : (
         <div className="space-y-4 text-sm">
           <p className="text-slate-600 dark:text-slate-400">
-            {once ? "Eenmalig, niet bewaard" : `Revisie ${detail?.revision}`}, als {once ? once.run_as || "root" : detail?.run_as}, hoogstens{" "}
-            {Math.round(timeout / 60)} minuten per node. Eén node tegelijk; bij een cluster de VIP-houder als laatste.
-          </p>
+            {once ? tr("p.commandos.eenmalig_niet_bewaard") : tr("p.commandos.revisie_2", { revision: detail?.revision })}{tr("p.commandos.als")}{" "}{once ? once.run_as || tr("p.commandos.root") : detail?.run_as}{tr("p.commandos.hoogstens")}{" "}
+            {tr("p.commandos.minuten_per_node_een_node", { Math: Math.round(timeout / 60) })}</p>
           <div className="flex gap-4">
             <label className="flex items-center gap-2">
-              <input type="radio" checked={mode === "nodes"} onChange={() => setMode("nodes")} /> Nodes kiezen
-            </label>
+              <input type="radio" checked={mode === "nodes"} onChange={() => setMode("nodes")} /> {" "}{tr("p.commandos.nodes_kiezen")}</label>
             <label className="flex items-center gap-2">
-              <input type="radio" checked={mode === "cluster"} onChange={() => setMode("cluster")} /> Heel cluster
-            </label>
+              <input type="radio" checked={mode === "cluster"} onChange={() => setMode("cluster")} /> {" "}{tr("p.commandos.heel_cluster")}</label>
           </div>
           {mode === "cluster" ? (
-            <Select aria-label="Cluster" value={clusterId} onChange={(e) => setClusterId(e.target.value)}>
-              <option value="">Kies een cluster</option>
+            <Select aria-label={tr("common.cluster")} value={clusterId} onChange={(e) => setClusterId(e.target.value)}>
+              <option value="">{tr("p.commandos.kies_een_cluster")}</option>
               {clusters.map((c) => (
                 <option key={c.cluster_id!} value={c.cluster_id!}>
                   {c.cluster_name} ({c.cluster_environment})
@@ -399,25 +389,22 @@ function RunDialog({ detail, once, onClose }: { detail?: CommandDetail; once?: O
                     onChange={(e) => setPicked(e.target.checked ? [...picked, n.node_id] : picked.filter((x) => x !== n.node_id))}
                   />
                   <span className="font-medium">{n.hostname}</span>
-                  <span className="text-xs text-slate-500">{n.cluster_name || "zonder cluster"}</span>
-                  {!n.online && <Badge tone="red">offline</Badge>}
-                  {n.online && !n.supported && <Badge tone="amber">agent te oud</Badge>}
+                  <span className="text-xs text-slate-500">{n.cluster_name || tr("p.commandos.zonder_cluster")}</span>
+                  {!n.online && <Badge tone="red">{tr("common.offline")}</Badge>}
+                  {n.online && !n.supported && <Badge tone="amber">{tr("p.commandos.agent_te_oud")}</Badge>}
                 </label>
               ))}
             </div>
           )}
           {skipped.length > 0 && (
-            <p className="text-xs text-slate-500">Overgeslagen, niet verbonden: {skipped.map((n) => n.hostname).join(", ")}</p>
+            <p className="text-xs text-slate-500">{tr("p.commandos.overgeslagen_niet_verbonden", { skipped: skipped.map((n) => n.hostname).join(", ") })}</p>
           )}
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={cont} onChange={(e) => setCont(e.target.checked)} /> Verder op de volgende nodes als het op een node mislukt
-          </label>
+            <input type="checkbox" checked={cont} onChange={(e) => setCont(e.target.checked)} /> {" "}{tr("p.commandos.verder_op_de_volgende_nodes")}</label>
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={stopOnError} onChange={(e) => setStopOnError(e.target.checked)} /> Script stoppen bij de eerste fout (set -e en pipefail; standaard uit, of zet het zelf in het script)
-          </label>
+            <input type="checkbox" checked={stopOnError} onChange={(e) => setStopOnError(e.target.checked)} /> {" "}{tr("p.commandos.script_stoppen_bij_de_eerste")}</label>
           <label className="flex flex-wrap items-center gap-2">
-            Limiet per node voor deze keer (min)
-            <Input
+            {tr("p.commandos.limiet_per_node_voor_deze")}<Input
               type="number"
               min={1}
               max={1440}
@@ -426,21 +413,19 @@ function RunDialog({ detail, once, onClose }: { detail?: CommandDetail; once?: O
               value={limit}
               onChange={(e) => setLimit(e.target.value)}
             />
-            <span className="text-xs text-slate-500">Loopt een node over de limiet, dan stopt het daar en gaat het verder op de volgende.</span>
+            <span className="text-xs text-slate-500">{tr("p.commandos.loopt_een_node_over_de")}</span>
           </label>
-          {badLimit && <Alert>De limiet per node ligt tussen 1 minuut en 24 uur.</Alert>}
+          {badLimit && <Alert>{tr("p.commandos.de_limiet_per_node_ligt")}</Alert>}
           <p className="text-xs text-slate-500">
-            Een leescommando (zoals pvesm status, df of systemctl status) loopt altijd op alle nodes door, met hoogstens 2 minuten per node.
-          </p>
-          {prodSlugs.length > 1 && <Alert>Kies nodes uit hoogstens één prodcluster tegelijk.</Alert>}
+            {tr("p.commandos.een_leescommando_zoals_pvesm_status")}</p>
+          {prodSlugs.length > 1 && <Alert>{tr("p.commandos.kies_nodes_uit_hoogstens_een")}</Alert>}
           {prodSlug && <ProdConfirm slug={prodSlug} value={confirm} onChange={setConfirm} />}
-          {run.error && <Alert>{run.error instanceof ApiError ? run.error.message : "Starten mislukte"}</Alert>}
+          {run.error && <Alert>{run.error instanceof ApiError ? run.error.message : tr("p.commandos.starten_mislukte")}</Alert>}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onClose}>
-              Annuleren
-            </Button>
+              {tr("common.annuleren")}</Button>
             <Button disabled={blocked || badLimit || run.isPending} onClick={submit}>
-              Uitvoeren op {chosen.length} {chosen.length === 1 ? "node" : "nodes"}
+              {tr("p.commandos.uitvoeren_op", { count: chosen.length })}{" "}{chosen.length === 1 ? "node" : "nodes"}
             </Button>
           </div>
         </div>

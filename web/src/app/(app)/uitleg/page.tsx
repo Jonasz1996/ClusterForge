@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Card, Input, PageHeader } from "@/components/ui";
 import { glossary } from "@/lib/help";
+import { tr } from "@/lib/tr";
 
 // De woordenlijst (fase 41): elke vakterm in gewone taal.
 export default function GlossaryPage() {
@@ -14,19 +15,17 @@ export default function GlossaryPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Woordenlijst"
+        title={tr("p.uitleg.woordenlijst")}
         description={
           <>
-            De vaktermen uit ClusterForge, in gewone taal. Zie je ergens een woord met een stippellijn, ga erover of tik erop voor dezelfde
-            uitleg. Wil je iets doen? Kijk bij{" "}
+            {tr("p.uitleg.de_vaktermen_uit_clusterforge_in")}{" "}
             <Link href="/aan-de-slag" className="underline">
-              Aan de slag
-            </Link>
+              {tr("p.uitleg.aan_de_slag")}</Link>
             .
           </>
         }
       />
-      <Input placeholder="Zoek een woord…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Zoek een woord" className="max-w-sm" />
+      <Input placeholder={tr("p.uitleg.zoek_een_woord")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("p.uitleg.zoek_een_woord_2")} className="max-w-sm" />
       <Card>
         <dl className="divide-y divide-slate-100 dark:divide-slate-800">
           {terms.map(([id, t]) => (
@@ -35,7 +34,7 @@ export default function GlossaryPage() {
               <dd className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{t.uitleg}</dd>
             </div>
           ))}
-          {terms.length === 0 && <p className="text-sm text-slate-500">Geen woord gevonden.</p>}
+          {terms.length === 0 && <p className="text-sm text-slate-500">{tr("p.uitleg.geen_woord_gevonden")}</p>}
         </dl>
       </Card>
     </div>

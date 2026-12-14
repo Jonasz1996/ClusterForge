@@ -9,6 +9,7 @@ import { expectedText, shortActual } from "@/components/drift/text";
 import { Alert, Badge, Button, cx } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
 import { useRemediate, type DriftFinding, type DriftNode, type DriftReport, type RemediationInput, type RemediationPlan } from "@/lib/drift";
+import { tr } from "@/lib/tr";
 
 // Pick is één afwijkende stap op één node, met alle afwijkingen ervan.
 type Pick = { node: DriftNode; step: string; title: string; findings: DriftFinding[] };
@@ -34,7 +35,7 @@ function candidates(r: DriftReport): Pick[] {
 function blocked(n: DriftNode): string | null {
   if (n.agent_too_old) return "agent te oud";
   if (n.skipped) return n.skipped;
-  if (n.status === "error") return "de laatste controle mislukte";
+  if (n.status === "error") return tr("c.drift.remediate.de_laatste_controle_mislukte");
   return null;
 }
 
@@ -92,14 +93,14 @@ export function RemediateDialog({ clusterId, report, onClose }: { clusterId: str
       },
     );
   const err = remediate.error;
-  const errText = err instanceof ApiError ? err.message : err ? "Herstellen mislukt" : null;
+  const errText = err instanceof ApiError ? err.message : err ? tr("c.drift.remediate.herstellen_mislukt") : null;
   const stale = err instanceof ApiError && err.code === "drift_changed";
 
   return (
-    <Modal title="Drift herstellen" onClose={onClose} wide>
+    <Modal title={tr("c.drift.remediate.drift_herstellen")} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         <ol className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
-          {["Kiezen", "Bekijken en herstellen"].map((label, i) => (
+          {[tr("c.drift.remediate.kiezen"), tr("c.drift.remediate.bekijken_en_herstellen")].map((label, i) => (
             <li key={label} className={(plan ? 1 : 0) === i ? "font-semibold text-slate-900 dark:text-slate-100" : undefined}>
               {i + 1}. {label}
             </li>
@@ -109,11 +110,8 @@ export function RemediateDialog({ clusterId, report, onClose }: { clusterId: str
         {!plan && (
           <>
             <p className="text-slate-600 dark:text-slate-400">
-              ClusterForge past alleen de gekozen stappen van de template opnieuw toe, node voor node. Een bestand wordt
-              helemaal overschreven en een service wordt ingeschakeld en gestart; wat je met de hand veranderde, gaat dus
-              verloren.
-            </p>
-            {all.length === 0 && <p className="text-slate-500">Er is niets om te herstellen.</p>}
+              {tr("c.drift.remediate.clusterforge_past_alleen_de_gekozen")}</p>
+            {all.length === 0 && <p className="text-slate-500">{tr("c.drift.remediate.er_is_niets_om_te")}</p>}
             <div className="space-y-3">
               {report.nodes
                 .filter((n) => all.some((p) => p.node.node_id === n.node_id))
@@ -124,7 +122,7 @@ export function RemediateDialog({ clusterId, report, onClose }: { clusterId: str
                     <div key={n.node_id} className="rounded-md border border-slate-200 dark:border-slate-800">
                       <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-3 py-2 dark:border-slate-800">
                         <span className="font-medium">{n.hostname}</span>
-                        {why && <span className="text-xs text-slate-500">kan nu niet: {why}</span>}
+                        {why && <span className="text-xs text-slate-500">{tr("c.drift.remediate.kan_nu_niet", { why })}</span>}
                       </div>
                       <ul className="divide-y divide-slate-100 dark:divide-slate-800">
                         {picks.map((p) => (
@@ -142,8 +140,7 @@ export function RemediateDialog({ clusterId, report, onClose }: { clusterId: str
                               <span className="min-w-0">
                                 <span className="block font-medium break-all">{p.title}</span>
                                 <span className="block text-xs text-slate-500">
-                                  Verwacht {p.findings.map(expectedText).join(", ")} · werkelijk {p.findings.map(shortActual).join(", ")}
-                                </span>
+                                  {tr("c.drift.remediate.verwacht_werkelijk", { v: p.findings.map(expectedText).join(", "), v2: p.findings.map(shortActual).join(", ") })}</span>
                               </span>
                             </label>
                           </li>
@@ -155,21 +152,19 @@ export function RemediateDialog({ clusterId, report, onClose }: { clusterId: str
             </div>
             {ignored > 0 && (
               <p className="text-slate-500">
-                {ignored === 1 ? "Eén genegeerde afwijking blijft" : `${ignored} genegeerde afwijkingen blijven`} zoals ze zijn.
-              </p>
+                {ignored === 1 ? tr("c.drift.remediate.een_genegeerde_afwijking_blijft") : `${ignored} genegeerde afwijkingen blijven`} {" "}{tr("c.drift.remediate.zoals_ze_zijn")}</p>
             )}
             {errText && (
               <Alert>
                 {errText}
-                {stale && " Sluit dit venster en kies Nu controleren."}
+                {stale && tr("c.drift.remediate.sluit_dit_venster_en_kies")}
               </Alert>
             )}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="secondary" onClick={onClose}>
-                Annuleren
-              </Button>
+                {tr("common.annuleren")}</Button>
               <Button type="button" disabled={chosen.length === 0 || remediate.isPending} onClick={preview}>
-                {remediate.isPending ? "Bekijken…" : "Bekijken"}
+                {remediate.isPending ? tr("c.drift.remediate.bekijken") : tr("common.bekijken_2")}
               </Button>
             </div>
           </>
@@ -178,15 +173,14 @@ export function RemediateDialog({ clusterId, report, onClose }: { clusterId: str
         {plan && (
           <>
             <p className="text-slate-600 dark:text-slate-400">
-              Dit gebeurt in deze volgorde, op {plan.cluster} ({plan.template} {plan.version}):
-            </p>
+              {tr("c.drift.remediate.dit_gebeurt_in_deze_volgorde", { cluster: plan.cluster, template: plan.template, version: plan.version })}</p>
             <ol className="space-y-3">
               {plan.nodes.map((n, i) => (
                 <li key={n.node_id} className="rounded-md border border-slate-200 px-3 py-2 dark:border-slate-800">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-slate-500">{i + 1}.</span>
                     <span className="font-medium">{n.hostname}</span>
-                    {n.vips.length > 0 && <Badge tone="blue">VIP-eigenaar · {n.vips.join(", ")}</Badge>}
+                    {n.vips.length > 0 && <Badge tone="blue">{tr("c.drift.remediate.vip_eigenaar", { vips: n.vips.join(", ") })}</Badge>}
                   </div>
                   <ul className="mt-1 list-disc space-y-0.5 pl-9">
                     {n.steps.map((st) => (
@@ -196,7 +190,7 @@ export function RemediateDialog({ clusterId, report, onClose }: { clusterId: str
                     ))}
                   </ul>
                   <div className="mt-1 pl-9">
-                    <ImpactLine nodeId={n.node_id} prefix={`Valt ${n.hostname} hierbij weg, dan raakt dat:`} />
+                    <ImpactLine nodeId={n.node_id} prefix={tr("c.drift.remediate.valt_hierbij_weg_dan_raakt", { hostname: n.hostname })} />
                   </div>
                 </li>
               ))}
@@ -219,15 +213,14 @@ export function RemediateDialog({ clusterId, report, onClose }: { clusterId: str
                   setPlan(null);
                 }}
               >
-                Terug
-              </Button>
+                {tr("common.terug")}</Button>
               <Button
                 type="button"
                 variant={plan.needs_confirmation ? "danger" : "primary"}
                 disabled={remediate.isPending || (plan.needs_confirmation && !prodConfirmed(plan.slug, confirm, totp))}
                 onClick={start}
               >
-                {remediate.isPending ? "Starten…" : "Herstellen"}
+                {remediate.isPending ? tr("common.starten_2") : tr("c.drift.remediate.herstellen")}
               </Button>
             </div>
           </>

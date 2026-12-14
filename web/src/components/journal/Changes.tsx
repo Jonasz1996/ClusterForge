@@ -7,6 +7,7 @@ import { CopyBlock } from "@/components/inventory/InstallAgent";
 import { Alert, Badge, Card, Select } from "@/components/ui";
 import { auditTimeFmt } from "@/lib/audit";
 import { changeKinds, changePeriods, kindLabels, sourceLabels, useNodeChanges, type NodeChange } from "@/lib/journal";
+import { tr } from "@/lib/tr";
 
 // toneOf kleurt wat aandacht vraagt: een dienst die faalde of een proces dat
 // het geheugen opat in rood, een herstart in oranje.
@@ -26,14 +27,14 @@ export function NodeChangesCard({ nodeId }: { nodeId: string }) {
   const q = useNodeChanges(nodeId, kind, hours);
   const filters = (
     <div className="flex flex-wrap items-center gap-2">
-      <Select aria-label="Soort" className="w-36" value={kind} onChange={(e) => setKind(e.target.value)}>
+      <Select aria-label={tr("common.soort")} className="w-36" value={kind} onChange={(e) => setKind(e.target.value)}>
         {changeKinds.map((k) => (
           <option key={k.value} value={k.value}>
             {k.label}
           </option>
         ))}
       </Select>
-      <Select aria-label="Periode" className="w-32" value={period} onChange={(e) => setPeriod(e.target.value)}>
+      <Select aria-label={tr("common.periode")} className="w-32" value={period} onChange={(e) => setPeriod(e.target.value)}>
         {changePeriods.map((p) => (
           <option key={p.value} value={p.value}>
             {p.label}
@@ -41,33 +42,30 @@ export function NodeChangesCard({ nodeId }: { nodeId: string }) {
         ))}
       </Select>
       <Link href={`/tijdlijn?node=${nodeId}`} className="ml-auto text-brand-600 hover:underline dark:text-brand-500">
-        Tijdlijn met het logboek
-      </Link>
+        {tr("c.journal.changes.tijdlijn_met_het_logboek")}</Link>
     </div>
   );
   return (
-    <Card title="Wijzigingen">
+    <Card title={tr("c.journal.changes.wijzigingen")}>
       <div className="space-y-3 text-sm">
         {filters}
         {(q.data?.agents_too_old.length ?? 0) > 0 && (
           <div className="space-y-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
             <p>
-              <span className="font-medium">Agent te oud voor het journaal.</span> Pakketten, bestanden, logins en herstarts ziet
-              ClusterForge pas na een update van cf-agent. Werk hem bij met dit commando op de node; de aanmelding blijft staan.
-            </p>
+              <span className="font-medium">{tr("c.journal.changes.agent_te_oud_voor_het")}</span> {" "}{tr("c.journal.changes.pakketten_bestanden_logins_en_herstarts")}</p>
             <CopyBlock text={upgradeCommand()} />
           </div>
         )}
-        {q.isError && <Alert>{q.error instanceof Error ? q.error.message : "Wijzigingen laden mislukt"}</Alert>}
+        {q.isError && <Alert>{q.error instanceof Error ? q.error.message : tr("c.journal.changes.wijzigingen_laden_mislukt")}</Alert>}
         {q.data && <ChangeList items={q.data.changes} />}
-        {q.data?.has_more && <p className="text-slate-500">Er zijn meer wijzigingen; kies een kortere periode of een soort.</p>}
+        {q.data?.has_more && <p className="text-slate-500">{tr("c.journal.changes.er_zijn_meer_wijzigingen_kies")}</p>}
       </div>
     </Card>
   );
 }
 
 export function ChangeList({ items, showNode = false }: { items: NodeChange[]; showNode?: boolean }) {
-  if (items.length === 0) return <p className="text-slate-500">Geen wijzigingen in deze periode.</p>;
+  if (items.length === 0) return <p className="text-slate-500">{tr("c.journal.changes.geen_wijzigingen_in_deze_periode")}</p>;
   return (
     <ul className="divide-y divide-slate-100 dark:divide-slate-800">
       {items.map((c) => (
@@ -86,7 +84,7 @@ function ChangeRow({ c, showNode }: { c: NodeChange; showNode: boolean }) {
           type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
-          aria-label={open ? "Details verbergen" : "Details tonen"}
+          aria-label={open ? tr("common.details_verbergen") : tr("common.details_tonen")}
           className="mt-0.5 shrink-0 rounded px-1 text-xs text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
         >
           {open ? "▾" : "▸"}
@@ -110,8 +108,7 @@ function ChangeRow({ c, showNode }: { c: NodeChange; showNode: boolean }) {
               <>
                 {" · "}
                 <Link href={`/taken/detail?id=${c.job_id}`} className="text-brand-600 hover:underline dark:text-brand-500">
-                  taak
-                </Link>
+                  {tr("common.taak")}</Link>
               </>
             )}
           </span>
@@ -129,13 +126,13 @@ function ChangeDetails({ c }: { c: NodeChange }) {
   const late = new Date(c.observed_at).getTime() - new Date(c.ts).getTime() > 5 * 60 * 1000;
   return (
     <dl className="mt-2 ml-8 grid grid-cols-[8rem_1fr] gap-x-3 gap-y-1 rounded bg-slate-50 p-3 text-xs dark:bg-slate-800/50">
-      <dt className="text-slate-500">Bron</dt>
+      <dt className="text-slate-500">{tr("common.bron")}</dt>
       <dd>{sourceLabels[c.source]}</dd>
-      <dt className="text-slate-500">Onderwerp</dt>
+      <dt className="text-slate-500">{tr("c.journal.changes.onderwerp")}</dt>
       <dd className="font-mono break-all">{c.subject}</dd>
       {late && (
         <>
-          <dt className="text-slate-500">Gezien</dt>
+          <dt className="text-slate-500">{tr("common.gezien")}</dt>
           <dd>{auditTimeFmt.format(new Date(c.observed_at))}</dd>
         </>
       )}

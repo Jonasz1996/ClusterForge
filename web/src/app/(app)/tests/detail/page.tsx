@@ -27,6 +27,7 @@ import {
 import { stillDown as disasterStillDown } from "@/lib/disaster";
 import { useIsAdmin } from "@/lib/inventory";
 import { jobActive, useCancelJob, useJob } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 export default function TestRunPage() {
   return (
@@ -48,7 +49,7 @@ function TestRunInner() {
   const job = useJob(run.data?.job_id ?? "");
   const cancel = useCancelJob();
   const restore = useRestoreTestRun();
-  if (id === "") return <Alert>Geen testrun opgegeven.</Alert>;
+  if (id === "") return <Alert>{tr("p.tests.detail.geen_testrun_opgegeven")}</Alert>;
   const isBackup = run.data?.kind === "backup.verify";
   const disaster = run.data?.disaster ?? null;
   const rehearsal = run.data?.rehearsal ?? null;
@@ -63,8 +64,7 @@ function TestRunInner() {
           <div className="text-sm">
             {isBackup ? (
               <Link href="/back-ups" className="text-slate-500 hover:underline">
-                ← Back-ups
-              </Link>
+                {tr("p.tests.detail.back_ups")}</Link>
             ) : run.data.cluster_id ? (
               <Link href={`/clusters/detail?id=${run.data.cluster_id}`} className="text-slate-500 hover:underline">
                 ← {run.data.cluster_name}
@@ -76,22 +76,22 @@ function TestRunInner() {
           <PageHeader
             title={
               isBackup
-                ? `Back-upcontrole: ${run.data.hostname || run.data.cluster_name}`
+                ? tr("p.tests.detail.back_upcontrole", { hostname: run.data.hostname || run.data.cluster_name })
                 : disaster
-                  ? `Rampoefening: ${disaster.name}`
+                  ? tr("p.tests.detail.rampoefening", { name: disaster.name })
                   : rehearsal
-                    ? `DR-repetitie: ${rehearsal.name || rehearsal.cluster_name}`
-                    : `Failovertest: ${run.data.definition?.name ?? ""}`
+                    ? tr("p.tests.detail.dr_repetitie", { name: rehearsal.name || rehearsal.cluster_name })
+                    : tr("p.tests.detail.failovertest", { name: run.data.definition?.name ?? "" })
             }
             description={
               <span className="inline-flex flex-wrap items-center gap-2">
                 <RunBadge run={run.data} />
                 {job.data?.cancel_requested && jobActive(job.data.status) && (
-                  <span>{isBackup || rehearsal ? "wordt afgebroken en opgeruimd…" : "wordt afgebroken en hersteld…"}</span>
+                  <span>{isBackup || rehearsal ? tr("p.tests.detail.wordt_afgebroken_en_opgeruimd") : tr("p.tests.detail.wordt_afgebroken_en_hersteld")}</span>
                 )}
                 <span>{fmt.format(new Date(run.data.created_at))}</span>
-                {run.data.trigger === "schedule" && <span className="text-slate-400">· gepland in het testvenster</span>}
-                {run.data.requested_by && <span className="text-slate-400">· door {run.data.requested_by}</span>}
+                {run.data.trigger === "schedule" && <span className="text-slate-400">{tr("p.tests.detail.gepland_in_het_testvenster")}</span>}
+                {run.data.requested_by && <span className="text-slate-400">{tr("p.tests.detail.door", { requested_by: run.data.requested_by })}</span>}
               </span>
             }
             actions={
@@ -103,30 +103,28 @@ function TestRunInner() {
                       disabled={cancel.isPending}
                       onClick={async () => {
                         const question = isBackup
-                          ? "Controle afbreken? ClusterForge zet de sandbox-VM uit en verwijdert hem."
+                          ? tr("p.tests.detail.controle_afbreken_clusterforge_zet_de")
                           : rehearsal
-                            ? "DR-repetitie afbreken? ClusterForge zet de sandbox-VM's uit en verwijdert ze; het echte cluster merkt er niets van."
+                            ? tr("p.tests.detail.dr_repetitie_afbreken_clusterforge_zet")
                           : disaster
                             ? disaster.kind === "host_down"
-                              ? "Rampoefening afbreken? ClusterForge start de VM's meteen weer."
+                              ? tr("p.tests.detail.rampoefening_afbreken_clusterforge_start")
                               : disaster.kind === "vip_loss"
-                                ? "Rampoefening afbreken? ClusterForge start keepalived meteen weer."
-                                : `Rampoefening afbreken? ClusterForge zet ${disaster.unit || "de dienst"} meteen weer aan.`
+                                ? tr("p.tests.detail.rampoefening_afbreken_clusterforge_start_2")
+                                : tr("p.tests.detail.rampoefening_afbreken_clusterforge_zet_m", { unit: disaster.unit || "de dienst" })
                             : vm
-                            ? "Test afbreken? ClusterForge start de VM meteen weer."
+                            ? tr("p.tests.detail.test_afbreken_clusterforge_start_de")
                             : restartAll
-                            ? "Test afbreken? De herstart is al gebeurd; ClusterForge wacht tot de nodes terug zijn en zet de database recht."
-                            : `Test afbreken? ClusterForge zet ${run.data?.definition?.unit || "de dienst"} meteen weer aan.`;
+                            ? tr("p.tests.detail.test_afbreken_de_herstart_is")
+                            : tr("p.tests.detail.test_afbreken_clusterforge_zet_meteen", { unit: run.data?.definition?.unit || "de dienst" });
                         if (await askConfirm(question)) cancel.mutate(job.data!.id);
                       }}
                     >
-                      Afbreken
-                    </Button>
+                      {tr("p.tests.detail.afbreken")}</Button>
                   )}
                   {!isBackup && run.data.restored === false && !restore.data && (
                     <Button variant="danger" disabled={restore.isPending} onClick={() => restore.mutate(run.data!.id)}>
-                      Opnieuw herstellen
-                    </Button>
+                      {tr("p.tests.detail.opnieuw_herstellen")}</Button>
                   )}
                 </>
               )
@@ -134,24 +132,23 @@ function TestRunInner() {
           />
           {!isBackup && run.data.restored === false && (
             <Alert>
-              Niet volledig hersteld:{" "}
+              {tr("p.tests.detail.niet_volledig_hersteld")}{" "}
               {disaster ? disasterStillDown(disaster) : stillDown(run.data.definition, run.data.hostname)}.
             </Alert>
           )}
           {restore.error && <Alert>{restore.error.message}</Alert>}
           {restore.data && (
             <Alert kind="info">
-              Herstel gestart.{" "}
+              {tr("p.tests.detail.herstel_gestart")}{" "}
               <Link href={`/taken/detail?id=${restore.data.id}`} className="underline">
-                Taak volgen
-              </Link>
+                {tr("p.tests.detail.taak_volgen")}</Link>
             </Alert>
           )}
           {skipped ? (
             <>
               <Alert kind="info">
                 {run.data.summary}
-                <span className="block">Er is niets veranderd; er was geen taak.</span>
+                <span className="block">{tr("p.tests.detail.er_is_niets_veranderd_er")}</span>
               </Alert>
               {run.data.checks.length > 0 && <Precheck checks={run.data.checks} />}
             </>
@@ -177,10 +174,9 @@ function TestRunInner() {
           {job.data && (
             <div className="space-y-4">
               <h2 className="flex flex-wrap items-baseline justify-between gap-2 text-base font-semibold">
-                <span>Stappen</span>
+                <span>{tr("p.tests.detail.stappen")}</span>
                 <Link href={`/taken/detail?id=${job.data.id}`} className={`text-sm font-normal ${linkClass}`}>
-                  Taak openen
-                </Link>
+                  {tr("p.tests.detail.taak_openen")}</Link>
               </h2>
               <Steps job={job.data} />
             </div>
@@ -196,21 +192,21 @@ function Summary({ run, d, m }: { run: TestRun; d: FailoverDefinition; m: Failov
   return (
     <Card>
       <dl className={dlClass}>
-        <dt className={dtClass}>Test</dt>
+        <dt className={dtClass}>{tr("p.tests.detail.test")}</dt>
         <dd>
           {d.description} <span className="font-mono text-xs">{d.vip}</span>
-          {run.hostname && <span className="text-slate-500"> (eigenaar was {run.hostname})</span>}
-          <div className="text-xs text-slate-500">probe {probeText(d.probe)}</div>
+          {run.hostname && <span className="text-slate-500"> {" "}{tr("p.tests.detail.eigenaar_was", { hostname: run.hostname })}</span>}
+          <div className="text-xs text-slate-500">{tr("p.tests.detail.probe")}{" "}{probeText(d.probe)}</div>
         </dd>
-        <dt className={dtClass}>Verwacht</dt>
+        <dt className={dtClass}>{tr("p.tests.detail.verwacht")}</dt>
         <dd>{expectation(d)}</dd>
-        <dt className={dtClass}>Resultaat</dt>
+        <dt className={dtClass}>{tr("p.tests.detail.resultaat")}</dt>
         <dd className={cx(run.result === "fail" || run.result === "error" ? "text-red-700 dark:text-red-300" : "")}>
-          {run.summary || (run.job_status === "queued" ? "De test wacht op zijn beurt." : "De test loopt…")}
+          {run.summary || (run.job_status === "queued" ? tr("p.tests.detail.de_test_wacht_op_zijn") : tr("p.tests.detail.de_test_loopt"))}
         </dd>
         {m.downtime_ms !== null && m.downtime_ms !== undefined && (
           <>
-            <dt className={dtClass}>Onbereikbaar</dt>
+            <dt className={dtClass}>{tr("p.tests.detail.onbereikbaar")}</dt>
             <dd className="tabular-nums">{seconds(m.downtime_ms)}</dd>
           </>
         )}
@@ -218,7 +214,7 @@ function Summary({ run, d, m }: { run: TestRun; d: FailoverDefinition; m: Failov
         {m.writes && <Writes w={m.writes} restart={!!m.restart} />}
         {m.takeover_node && (
           <>
-            <dt className={dtClass}>Overgenomen door</dt>
+            <dt className={dtClass}>{tr("p.tests.detail.overgenomen_door")}</dt>
             <dd>
               {m.takeover_node_id ? (
                 <Link href={`/nodes/detail?id=${m.takeover_node_id}`} className={linkClass}>
@@ -227,24 +223,24 @@ function Summary({ run, d, m }: { run: TestRun; d: FailoverDefinition; m: Failov
               ) : (
                 m.takeover_node
               )}
-              {m.takeover_ms !== null && <span className="text-slate-500"> (bevestigd na {seconds(m.takeover_ms)})</span>}
+              {m.takeover_ms !== null && <span className="text-slate-500"> {" "}{tr("p.tests.detail.bevestigd_na", { seconds: seconds(m.takeover_ms) })}</span>}
             </dd>
           </>
         )}
         {m.returned_to && (
           <>
-            <dt className={dtClass}>Daarna op</dt>
+            <dt className={dtClass}>{tr("p.tests.detail.daarna_op")}</dt>
             <dd>
               {m.returned_to}
               {m.failback_ms !== null && m.failback_ms > 0 && (
-                <span className="text-slate-500"> (onderbreking bij de terugkeer {seconds(m.failback_ms)})</span>
+                <span className="text-slate-500"> {" "}{tr("p.tests.detail.onderbreking_bij_de_terugkeer", { seconds: seconds(m.failback_ms) })}</span>
               )}
             </dd>
           </>
         )}
         {run.finished_at && (
           <>
-            <dt className={dtClass}>Klaar</dt>
+            <dt className={dtClass}>{tr("common.klaar")}</dt>
             <dd>{fmt.format(new Date(run.finished_at))}</dd>
           </>
         )}
@@ -258,18 +254,18 @@ function Summary({ run, d, m }: { run: TestRun; d: FailoverDefinition; m: Failov
 function Restart({ r }: { r: NonNullable<FailoverMeasurements["restart"]> }) {
   const recovered =
     r.began !== ""
-      ? `ClusterForge begon ${r.title} opnieuw op ${r.began}, de node met de nieuwste data` +
-        (r.started.length > 0 ? `, en startte MariaDB daarna op ${list(r.started)}` : "")
+      ? tr("p.tests.detail.clusterforge_begon_opnieuw_op_de", { title: r.title, began: r.began }) +
+        (r.started.length > 0 ? tr("p.tests.detail.en_startte_mariadb_daarna_op", { list: list(r.started) }) : "")
       : r.started.length > 0
-        ? `ClusterForge startte MariaDB opnieuw op ${list(r.started)}`
+        ? tr("p.tests.detail.clusterforge_startte_mariadb_opnieuw_op", { list: list(r.started) })
         : r.engine === "postgresql"
-          ? "Niet nodig: Patroni koos zelf een primary"
-          : "Niet nodig: Galera kwam vanzelf terug";
+          ? tr("p.tests.detail.niet_nodig_patroni_koos_zelf")
+          : tr("p.tests.detail.niet_nodig_galera_kwam_vanzelf");
   return (
     <>
-      <dt className={dtClass}>Nodes terug</dt>
+      <dt className={dtClass}>{tr("p.tests.detail.nodes_terug")}</dt>
       <dd>
-        <span className="tabular-nums">{r.back_ms !== null ? `na ${seconds(r.back_ms)}` : "niet allemaal binnen de meting"}</span>
+        <span className="tabular-nums">{r.back_ms !== null ? `na ${seconds(r.back_ms)}` : tr("p.tests.detail.niet_allemaal_binnen_de_meting")}</span>
         <div className="text-xs text-slate-500 tabular-nums">
           {r.nodes
             .map(
@@ -281,14 +277,14 @@ function Restart({ r }: { r: NonNullable<FailoverMeasurements["restart"]> }) {
             .join(" · ")}
         </div>
       </dd>
-      <dt className={dtClass}>Database gezond</dt>
+      <dt className={dtClass}>{tr("p.tests.detail.database_gezond")}</dt>
       <dd className={cx("tabular-nums", r.healthy_ms === null && "text-red-700 dark:text-red-300")}>
-        {r.healthy_ms !== null ? `na ${seconds(r.healthy_ms)}` : "niet binnen de meting"}
+        {r.healthy_ms !== null ? `na ${seconds(r.healthy_ms)}` : tr("p.tests.detail.niet_binnen_de_meting")}
         {r.healthy_ms === null && r.reason && <span className="block text-xs">{r.reason}</span>}
       </dd>
-      <dt className={dtClass}>Opnieuw begonnen</dt>
+      <dt className={dtClass}>{tr("p.tests.detail.opnieuw_begonnen")}</dt>
       <dd className={cx(r.recover_error && "text-red-700 dark:text-red-300")}>
-        {r.recover_error ? `Lukte niet: ${r.recover_error}` : recovered}
+        {r.recover_error ? tr("p.tests.detail.lukte_niet", { recover_error: r.recover_error }) : recovered}
       </dd>
     </>
   );
@@ -303,64 +299,57 @@ function Writes({ w, restart }: { w: NonNullable<FailoverMeasurements["writes"]>
     <>
       {restart ? (
         <>
-          <dt className={dtClass}>Schrijven</dt>
+          <dt className={dtClass}>{tr("p.tests.detail.schrijven")}</dt>
           <dd>
-            tot de herstart
-            <div className="text-xs text-slate-500">
-              {w.node} schreef elke halve seconde een rij in {w.title} via{" "}
+            {tr("p.tests.detail.tot_de_herstart")}<div className="text-xs text-slate-500">
+              {tr("p.tests.detail.schreef_elke_halve_seconde_een", { node: w.node, title: w.title })}{" "}
               <span className="font-mono">
                 {w.vip}:{w.port}
               </span>{" "}
-              en keek na de herstart na of elke bevestigde rij er nog was
-            </div>
+              {tr("p.tests.detail.en_keek_na_de_herstart")}</div>
           </dd>
         </>
       ) : (
         <>
-          <dt className={dtClass}>Schrijven</dt>
+          <dt className={dtClass}>{tr("p.tests.detail.schrijven")}</dt>
           <dd>
             <span className="tabular-nums">
               {w.downtime_ms === null
-                ? "niet gemeten"
+                ? tr("p.tests.detail.niet_gemeten")
                 : !w.recovered
-                  ? "lukte niet meer tot het einde van de meting"
+                  ? tr("p.tests.detail.lukte_niet_meer_tot_het")
                   : w.downtime_ms === 0
-                    ? "lukte steeds"
-                    : `lukte ${seconds(w.downtime_ms)} niet`}
+                    ? tr("p.tests.detail.lukte_steeds")
+                    : tr("p.tests.detail.lukte_niet_2", { seconds: seconds(w.downtime_ms) })}
             </span>
             {w.failback_ms !== null && w.failback_ms > 0 && (
-              <span className="text-slate-500"> (bij de terugkeer {seconds(w.failback_ms)} niet)</span>
+              <span className="text-slate-500"> {" "}{tr("p.tests.detail.bij_de_terugkeer_niet", { seconds: seconds(w.failback_ms) })}</span>
             )}
             <div className="text-xs text-slate-500">
-              {w.node} schreef elke halve seconde een rij in {w.title} via{" "}
+              {tr("p.tests.detail.schreef_elke_halve_seconde_een", { node: w.node, title: w.title })}{" "}
               <span className="font-mono">
                 {w.vip}:{w.port}
               </span>
-              ; {w.failed} van de {w.attempts} pogingen sinds de storing mislukten
-            </div>
+              {tr("p.tests.detail.van_de_pogingen_sinds_de", { failed: w.failed, attempts: w.attempts })}</div>
           </dd>
         </>
       )}
-      <dt className={dtClass}>Rijen</dt>
+      <dt className={dtClass}>{tr("p.tests.detail.rijen")}</dt>
       <dd className={cx("tabular-nums", lost !== null && lost > 0 && "text-red-700 dark:text-red-300")}>
         {lost === null ? (
           <>
-            {w.confirmed} bevestigd, niet nagekeken
-            <span className="block text-xs text-slate-500">{w.check_error}</span>
+            {tr("p.tests.detail.bevestigd_niet_nagekeken", { confirmed: w.confirmed })}<span className="block text-xs text-slate-500">{w.check_error}</span>
           </>
         ) : lost > 0 ? (
           <>
-            {lost} van de {w.confirmed} bevestigde rijen verloren
-            {w.lost_seqs.length > 0 && <span className="block text-xs">volgnummers {w.lost_seqs.join(", ")}</span>}
+            {tr("p.tests.detail.van_de_bevestigde_rijen_verloren", { lost, confirmed: w.confirmed })}{w.lost_seqs.length > 0 && <span className="block text-xs">{tr("p.tests.detail.volgnummers", { lost_seqs: w.lost_seqs.join(", ") })}</span>}
           </>
         ) : (
-          `alle ${w.confirmed} bevestigde rijen zijn er nog`
+          tr("p.tests.detail.alle_bevestigde_rijen_zijn_er", { confirmed: w.confirmed })
         )}
         {w.extra > 0 && (
           <span className="block text-xs text-slate-500">
-            {w.extra === 1 ? "1 rij kwam aan" : `${w.extra} rijen kwamen aan`} zonder dat de bevestiging terugkwam; dat is geen
-            verlies
-          </span>
+            {w.extra === 1 ? tr("p.tests.detail.n1_rij_kwam_aan") : tr("p.tests.detail.rijen_kwamen_aan", { extra: w.extra })} {" "}{tr("p.tests.detail.zonder_dat_de_bevestiging_terugkwam")}</span>
         )}
       </dd>
     </>
@@ -374,9 +363,9 @@ function Precheck({ checks }: { checks: TestRun["checks"] }) {
     <Card>
       <details open={failed > 0}>
         <summary className="cursor-pointer text-base font-semibold">
-          Voorcontrole{" "}
+          {tr("p.tests.detail.voorcontrole")}{" "}
           <span className="text-sm font-normal text-slate-500">
-            {failed === 0 ? `alle ${checks.length} controles in orde` : `${failed} van ${checks.length} controles mislukt`}
+            {failed === 0 ? tr("p.tests.detail.alle_controles_in_orde", { count: checks.length }) : tr("p.tests.detail.van_controles_mislukt", { failed, count: checks.length })}
           </span>
         </summary>
         <div className="mt-4">
@@ -388,14 +377,14 @@ function Precheck({ checks }: { checks: TestRun["checks"] }) {
 }
 
 const markers: Record<TestRunEvent["kind"], { color: string; label: string } | null> = {
-  fault: { color: "bg-red-600", label: "Storing" },
-  takeover: { color: "bg-brand-600", label: "Overname" },
-  clear: { color: "bg-slate-500", label: "Herstel" },
-  ready: { color: "bg-slate-400", label: "Node klaar" },
-  return: { color: "bg-violet-600", label: "Terugkeer" },
-  db_ready: { color: "bg-teal-600", label: "Database gezond" },
-  node_back: { color: "bg-amber-500", label: "Node terug" },
-  db_recover: { color: "bg-indigo-600", label: "Opnieuw begonnen" },
+  fault: { color: "bg-red-600", label: tr("p.tests.detail.storing") },
+  takeover: { color: "bg-brand-600", label: tr("p.tests.detail.overname") },
+  clear: { color: "bg-slate-500", label: tr("p.tests.detail.herstel") },
+  ready: { color: "bg-slate-400", label: tr("p.tests.detail.node_klaar") },
+  return: { color: "bg-violet-600", label: tr("p.tests.detail.terugkeer") },
+  db_ready: { color: "bg-teal-600", label: tr("p.tests.detail.database_gezond") },
+  node_back: { color: "bg-amber-500", label: tr("p.tests.detail.node_terug") },
+  db_recover: { color: "bg-indigo-600", label: tr("p.tests.detail.opnieuw_begonnen") },
   down: null,
   up: null,
   step: null,
@@ -422,17 +411,17 @@ function Timeline({ run, m }: { run: TestRun; m: FailoverMeasurements }) {
           key={i}
           className={cx("absolute inset-y-0", s.ok ? "bg-emerald-500" : "bg-red-500")}
           style={{ left: pct(s.from_ms), width: `calc(${pct(s.to_ms - s.from_ms)} + 1px)` }}
-          title={`${s.ok ? ok : bad} van ${seconds(s.from_ms)} tot ${seconds(s.to_ms)}`}
+          title={tr("p.tests.detail.van_tot", { ok: s.ok ? ok : bad, seconds: seconds(s.from_ms), seconds2: seconds(s.to_ms) })}
         />
       ))}
     </div>
   );
   return (
-    <Card title="Tijdlijn">
+    <Card title={tr("common.tijdlijn")}>
       <div className="space-y-4">
         <div className="relative space-y-1.5 pt-5">
-          {bar(m.probe, "Probe tijdens de test", "Bereikbaar", "Onbereikbaar")}
-          {writeBar && bar(writes, `Schrijven via ${m.writes!.vip}`, "Schrijven lukt", "Schrijven lukt niet")}
+          {bar(m.probe, tr("p.tests.detail.probe_tijdens_de_test"), tr("p.tests.detail.bereikbaar"), tr("p.tests.detail.onbereikbaar"))}
+          {writeBar && bar(writes, tr("p.tests.detail.schrijven_via", { vip: m.writes!.vip }), tr("p.tests.detail.schrijven_lukt"), tr("p.tests.detail.schrijven_lukt_niet"))}
           {expectAt !== null && (
             <div className="absolute top-3 bottom-0 border-l-2 border-dashed border-amber-500" style={{ left: pct(expectAt) }}>
               <span
@@ -441,8 +430,7 @@ function Timeline({ run, m }: { run: TestRun; m: FailoverMeasurements }) {
                   expectAt / end > 0.8 ? "right-1" : "left-1",
                 )}
               >
-                verwacht {seconds(expectAt)}
-              </span>
+                {tr("p.tests.detail.verwacht_2", { seconds: seconds(expectAt) })}</span>
             </div>
           )}
           {events.map((e, i) => {
@@ -463,9 +451,9 @@ function Timeline({ run, m }: { run: TestRun; m: FailoverMeasurements }) {
           <span>{seconds(end)}</span>
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
-          <Legend color="bg-emerald-500" label="VIP bereikbaar" />
-          <Legend color="bg-red-500" label="VIP onbereikbaar" />
-          {writeBar && <span>Onderste balk: schrijven via {m.writes!.vip}</span>}
+          <Legend color="bg-emerald-500" label={tr("p.tests.detail.vip_bereikbaar")} />
+          <Legend color="bg-red-500" label={tr("p.tests.detail.vip_onbereikbaar")} />
+          {writeBar && <span>{tr("p.tests.detail.onderste_balk_schrijven_via", { vip: m.writes!.vip })}</span>}
           {Object.values(markers)
             .filter((x) => x && events.some((e) => markers[e.kind] === x))
             .map((x) => (

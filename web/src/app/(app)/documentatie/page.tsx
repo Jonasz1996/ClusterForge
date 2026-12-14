@@ -28,6 +28,7 @@ import {
   type DocSummaryMeta,
 } from "@/lib/docs";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 const chapters = ["architectuur", "draaiboek", "netwerk", "configuratie", "cronjobs", "herstel", "runbooks"];
 
@@ -76,8 +77,8 @@ function DocsInner() {
     <div className="space-y-5">
       <div className="print:hidden">
         <PageHeader
-          title="Documentatie"
-          description="ClusterForge schrijft dit zelf uit wat er draait: tien minuten na een wijziging en elke nacht opnieuw. Geheimen staan er nooit in."
+          title={tr("p.documentatie.documentatie")}
+          description={tr("p.documentatie.clusterforge_schrijft_dit_zelf_uit")}
           actions={
             <>
               <a
@@ -85,17 +86,15 @@ function DocsInner() {
                 download
                 className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
               >
-                Downloaden
-              </a>
+                {tr("common.downloaden")}</a>
               <Button variant="secondary" onClick={() => window.print()}>
-                Afdrukken
-              </Button>
+                {tr("p.documentatie.afdrukken")}</Button>
               {isAdmin && (
                 <Button
                   disabled={generate.isPending}
                   onClick={() => generate.mutate(undefined, { onSuccess: (r) => setGenerated(r.changed) })}
                 >
-                  {generate.isPending ? "Bijwerken…" : "Nu bijwerken"}
+                  {generate.isPending ? tr("p.documentatie.bijwerken") : tr("p.documentatie.nu_bijwerken")}
                 </Button>
               )}
             </>
@@ -107,10 +106,10 @@ function DocsInner() {
       {generated !== null && (
         <Alert kind="success">
           {generated === 0
-            ? "Alles was al bij: geen enkel document veranderde."
+            ? tr("p.documentatie.alles_was_al_bij_geen")
             : generated === 1
-              ? "Eén document kreeg een nieuwe versie."
-              : `${generated} documenten kregen een nieuwe versie.`}
+              ? tr("p.documentatie.een_document_kreeg_een_nieuwe")
+              : tr("p.documentatie.documenten_kregen_een_nieuwe_versie", { generated })}
         </Alert>
       )}
       <QueryState q={index}>
@@ -143,31 +142,29 @@ function GitLine({ isAdmin }: { isAdmin: boolean }) {
   if (!q.data?.enabled || (!t && !isAdmin)) return null;
   const settings = (
     <Link href="/instellingen#documentatie-github" className="text-brand-700 hover:underline dark:text-sky-300">
-      {t ? "Instellingen" : "Naar GitHub schrijven instellen"}
+      {t ? tr("common.instellingen") : tr("p.documentatie.naar_github_schrijven_instellen")}
     </Link>
   );
   if (!t) return <p className="text-sm print:hidden">{settings}</p>;
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600 print:hidden dark:text-slate-400">
       <span>
-        In GitHub:{" "}
+        {tr("p.documentatie.in_github")}{" "}
         <a href={t.folder_url} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline dark:text-sky-300">
           {t.repository}
           {t.path ? `/${t.path}` : ""}
         </a>{" "}
-        op {t.branch}
-      </span>
+        {tr("p.documentatie.op", { branch: t.branch })}</span>
       {t.last_commit && (
         <span>
-          · laatste commit{" "}
+          {tr("p.documentatie.laatste_commit")}{" "}
           <a href={t.last_commit.url} target="_blank" rel="noreferrer" className="font-mono text-xs hover:underline">
             {t.last_commit.sha.slice(0, 7)}
           </a>{" "}
-          op {formatWhen(t.last_commit.at)}
-        </span>
+          {tr("p.documentatie.op_2", { formatWhen: formatWhen(t.last_commit.at) })}</span>
       )}
-      {!t.enabled && <Badge tone="amber">Gepauzeerd</Badge>}
-      {t.last_error && <Badge tone="red">Schrijven mislukt</Badge>}
+      {!t.enabled && <Badge tone="amber">{tr("p.documentatie.gepauzeerd")}</Badge>}
+      {t.last_error && <Badge tone="red">{tr("p.documentatie.schrijven_mislukt")}</Badge>}
       <span>· {settings}</span>
     </p>
   );
@@ -191,11 +188,11 @@ function Tree({
         : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800",
     );
   return (
-    <nav aria-label="Documenten" className="print:hidden">
+    <nav aria-label={tr("p.documentatie.documenten")} className="print:hidden">
       {/* Op een smal scherm een keuzelijst. */}
       <Select
         className="w-full lg:hidden"
-        aria-label="Document"
+        aria-label={tr("p.documentatie.document")}
         value={value}
         onChange={(e) => {
           const [id, kind] = e.target.value.split("|");
@@ -203,7 +200,7 @@ function Tree({
           else onOpen(index.clusters.find((c) => c.id === id)?.slug ?? null, kind);
         }}
       >
-        <option value="overzicht">Overzicht</option>
+        <option value="overzicht">{tr("p.documentatie.overzicht")}</option>
         {index.clusters.map((c) => (
           <optgroup key={c.id} label={c.name}>
             {chaptersOf(c).map((k) => (
@@ -216,11 +213,10 @@ function Tree({
       </Select>
       <div className="hidden space-y-4 lg:block">
         <Link href={docHref(null, "overzicht")} className={item(current.scope === "overview")}>
-          Overzicht
-        </Link>
+          {tr("p.documentatie.overzicht")}</Link>
         <div>
-          <div className="px-2.5 pb-1 text-xs font-medium uppercase tracking-wide text-slate-500">Clusters</div>
-          {index.clusters.length === 0 && <p className="px-2.5 text-sm text-slate-500">Nog geen clusters.</p>}
+          <div className="px-2.5 pb-1 text-xs font-medium uppercase tracking-wide text-slate-500">{tr("common.clusters")}</div>
+          {index.clusters.length === 0 && <p className="px-2.5 text-sm text-slate-500">{tr("p.documentatie.nog_geen_clusters")}</p>}
           <ul className="space-y-0.5">
             {index.clusters.map((c) => {
               const here = current.cluster === c.id;
@@ -299,7 +295,7 @@ function DocView({
       ),
     [content],
   );
-  const title = docRef.scope === "overview" ? "Overzicht" : `${clusterName}: ${kindLabels[docRef.kind].toLowerCase()}`;
+  const title = docRef.scope === "overview" ? tr("p.documentatie.overzicht") : `${clusterName}: ${kindLabels[docRef.kind].toLowerCase()}`;
   const old = version !== undefined && doc.data?.version === version;
 
   return (
@@ -338,19 +334,18 @@ function DocView({
                   <EnvBadge env={env} />
                 </span>
               )}
-              {old && <Badge tone="amber">Oudere versie</Badge>}
+              {old && <Badge tone="amber">{tr("p.documentatie.oudere_versie")}</Badge>}
             </h2>
             <p className="mt-1 text-xs text-slate-500">
               {doc.data?.generated_at ? (
                 <>
-                  Geschreven op {formatWhen(doc.data.generated_at)}
-                  {doc.data.cause_text && <span className="print:hidden"> · {doc.data.cause_text}</span>}
+                  {tr("p.documentatie.geschreven_op", { formatWhen: formatWhen(doc.data.generated_at) })}{doc.data.cause_text && <span className="print:hidden"> · {doc.data.cause_text}</span>}
                 </>
               ) : doc.data ? (
-                "Nog niet bewaard: zo ziet het er nu uit."
+                tr("p.documentatie.nog_niet_bewaard_zo_ziet")
               ) : null}
               {queuedUntil && !old && (
-                <span className="print:hidden"> · Een wijziging komt erin rond {formatTime(queuedUntil)}.</span>
+                <span className="print:hidden"> {" "}{tr("p.documentatie.een_wijziging_komt_erin_rond", { formatTime: formatTime(queuedUntil) })}</span>
               )}
             </p>
           </div>
@@ -360,20 +355,18 @@ function DocView({
             )}
             {old && (
               <Button variant="secondary" onClick={() => onOpen(clusterSlug, docRef.kind)}>
-                Nieuwste versie
-              </Button>
+                {tr("p.documentatie.nieuwste_versie")}</Button>
             )}
             <Button variant="ghost" aria-expanded={showHistory} onClick={() => setShowHistory((v) => !v)}>
-              Geschiedenis
-            </Button>
+              {tr("p.documentatie.geschiedenis")}</Button>
           </div>
         </header>
         {showHistory && <History docRef={docRef} slug={clusterSlug} current={doc.data?.version} onOpen={onOpen} />}
         {docRef.scope === "cluster" && docRef.kind === "draaiboek" && !old && docRef.cluster && <RunbookSteps cluster={docRef.cluster} />}
         <QueryState q={doc}>
           {toc.length > 2 && (
-            <nav aria-label="Op deze pagina" className="mb-5 flex flex-wrap gap-x-3 gap-y-1 text-xs print:hidden">
-              <span className="text-slate-500">Op deze pagina:</span>
+            <nav aria-label={tr("p.documentatie.op_deze_pagina")} className="mb-5 flex flex-wrap gap-x-3 gap-y-1 text-xs print:hidden">
+              <span className="text-slate-500">{tr("p.documentatie.op_deze_pagina_2")}</span>
               {toc.map((t) => (
                 <a key={t.id} href={`#${t.id}`} className="text-brand-600 hover:underline dark:text-sky-300">
                   {t.text}
@@ -410,14 +403,14 @@ function History({
   const versions = hist.data?.versions ?? [];
   return (
     <div className="mb-6 space-y-3 rounded-md border border-slate-200 bg-slate-50 p-4 print:hidden dark:border-slate-800 dark:bg-slate-950/40">
-      <h3 className="text-sm font-semibold">Geschiedenis</h3>
+      <h3 className="text-sm font-semibold">{tr("p.documentatie.geschiedenis")}</h3>
       <QueryState q={hist}>
         {versions.length === 0 ? (
-          <p className="text-sm text-slate-500">Er is nog geen versie bewaard. De eerste komt na de start of na een wijziging.</p>
+          <p className="text-sm text-slate-500">{tr("p.documentatie.er_is_nog_geen_versie")}</p>
         ) : (
           <>
             <p className="text-xs text-slate-500">
-              Een nieuwe versie komt er alleen als de tekst veranderde. ClusterForge bewaart de laatste {hist.data?.keep}.
+              {tr("p.documentatie.een_nieuwe_versie_komt_er")}{" "}{hist.data?.keep}.
             </p>
             <ul className="divide-y divide-slate-200 text-sm dark:divide-slate-800">
               {versions.map((v, i) => {
@@ -431,7 +424,7 @@ function History({
                       </span>
                       {i === 0 && (
                         <span className="ml-2">
-                          <Badge tone="green">Nieuwste</Badge>
+                          <Badge tone="green">{tr("p.documentatie.nieuwste")}</Badge>
                         </span>
                       )}
                       <div className="text-xs text-slate-500">{v.cause_text}</div>
@@ -443,8 +436,7 @@ function History({
                           className="px-2 py-1 text-xs"
                           onClick={() => onOpen(clusterSlug, docRef.kind, i === 0 ? undefined : v.id)}
                         >
-                          Bekijken
-                        </Button>
+                          {tr("common.bekijken_2")}</Button>
                       )}
                       {prev && (
                         <Button
@@ -452,8 +444,7 @@ function History({
                           className="px-2 py-1 text-xs"
                           onClick={() => setPair(pair?.[1] === v.id ? null : [prev.id, v.id])}
                         >
-                          Wat veranderde
-                        </Button>
+                          {tr("p.documentatie.wat_veranderde")}</Button>
                       )}
                     </div>
                   </li>
@@ -467,12 +458,12 @@ function History({
         <QueryState q={diff}>
           {diff.data &&
             (diff.data.changed < 0 ? (
-              <Alert kind="info">Deze versies zijn te groot om te vergelijken.</Alert>
+              <Alert kind="info">{tr("p.documentatie.deze_versies_zijn_te_groot")}</Alert>
             ) : (
               <div className="space-y-1">
                 <p className="text-xs text-slate-500">
-                  {diff.data.changed === 1 ? "1 regel" : `${diff.data.changed} regels`} veranderd tussen{" "}
-                  {formatWhen(versions.find((v) => v.id === pair[0])!.generated_at)} en{" "}
+                  {diff.data.changed === 1 ? "1 regel" : `${diff.data.changed} regels`} {" "}{tr("p.documentatie.veranderd_tussen")}{" "}
+                  {tr("p.documentatie.en", { formatWhen: formatWhen(versions.find((v) => v.id === pair[0])!.generated_at) })}{" "}
                   {formatWhen(versions.find((v) => v.id === pair[1])!.generated_at)}.
                 </p>
                 <Diff text={diff.data.diff} />

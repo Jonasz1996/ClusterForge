@@ -4,6 +4,7 @@ import { useState } from "react";
 import { QueryState } from "@/components/inventory/bits";
 import { Alert, Badge, Button, Card, Select } from "@/components/ui";
 import { syncResultInfo, useCronSyncPlan, useDryRunCronSync, type CronSyncResult, type ManagedCronJob } from "@/lib/cronjobs";
+import { tr } from "@/lib/tr";
 
 function bytes(b: number) {
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -25,7 +26,7 @@ export function SyncResults({ results }: { results: CronSyncResult[] }) {
           <span className="font-medium">{s.hostname}</span>:{" "}
           {s.result === "ok" ? (
             <>
-              {s.files} {s.files === 1 ? "bestand" : "bestanden"}, {bytes(s.bytes)}
+              {s.files} {s.files === 1 ? tr("c.cron.sync.bestand") : tr("common.bestanden_2")}, {bytes(s.bytes)}
               {s.deleted > 0 && `, ${s.deleted} weg`}
             </>
           ) : (
@@ -49,7 +50,7 @@ export function SyncPlan({ j }: { j: ManagedCronJob }) {
   const [target, setTarget] = useState("");
   const chosen = target || targets[0]?.node_id || "";
   return (
-    <Card title="Klaar voor de sync?">
+    <Card title={tr("c.cron.sync.klaar_voor_de_sync")}>
       <QueryState q={plan}>
         {plan.data && (
           <div className="space-y-4">
@@ -65,7 +66,7 @@ export function SyncPlan({ j }: { j: ManagedCronJob }) {
                     <span className="font-medium">{n.hostname}</span>
                     {n.address && <span className="font-mono text-xs text-slate-500">{n.address}</span>}
                     <Badge tone="blue">{n.role}</Badge>
-                    <Badge tone={n.ok ? "green" : "red"}>{n.ok ? "Klaar" : "Niet klaar"}</Badge>
+                    <Badge tone={n.ok ? "green" : "red"}>{n.ok ? tr("common.klaar") : tr("c.cron.sync.niet_klaar")}</Badge>
                   </div>
                   <ul className="mt-1 space-y-0.5 text-xs">
                     {n.checks.map((c) => (
@@ -80,11 +81,10 @@ export function SyncPlan({ j }: { j: ManagedCronJob }) {
             {targets.length > 0 && (
               <div className="space-y-2 border-t border-slate-100 pt-4 dark:border-slate-800">
                 <p className="text-sm text-slate-600 dark:text-slate-400">
-                  Een proefrun draait rsync --dry-run vanaf de bron: hij zegt wat er zou veranderen, zonder iets te kopiëren of weg te halen.
-                </p>
+                  {tr("c.cron.sync.een_proefrun_draait_rsync_dry")}</p>
                 <div className="flex flex-wrap items-center gap-2">
                   {targets.length > 1 && (
-                    <Select className="w-auto" value={chosen} onChange={(e) => setTarget(e.target.value)} aria-label="Doel van de proefrun">
+                    <Select className="w-auto" value={chosen} onChange={(e) => setTarget(e.target.value)} aria-label={tr("c.cron.sync.doel_van_de_proefrun")}>
                       {targets.map((n) => (
                         <option key={n.node_id} value={n.node_id}>
                           {n.hostname}
@@ -93,15 +93,15 @@ export function SyncPlan({ j }: { j: ManagedCronJob }) {
                     </Select>
                   )}
                   <Button variant="secondary" disabled={dry.isPending || chosen === ""} onClick={() => dry.mutate({ id: j.id, target: chosen })}>
-                    {dry.isPending ? "Bezig…" : `Proefrun naar ${targets.find((n) => n.node_id === chosen)?.hostname ?? ""}`}
+                    {dry.isPending ? tr("common.bezig_3") : tr("c.cron.sync.proefrun_naar", { hostname: targets.find((n) => n.node_id === chosen)?.hostname ?? "" })}
                   </Button>
                 </div>
                 {dry.isError && <Alert>{dry.error.message}</Alert>}
                 {dry.isSuccess && (
                   <div className="space-y-1">
                     <p className="text-sm">
-                      Vanaf {dry.data.source}:{" "}
-                      {dry.data.lines.length === 0 ? "niets te doen, alles is al gelijk." : `${dry.data.lines.length} wijzigingen.`}
+                      {tr("c.cron.sync.vanaf", { source: dry.data.source })}{" "}
+                      {dry.data.lines.length === 0 ? tr("c.cron.sync.niets_te_doen_alles_is") : `${dry.data.lines.length} wijzigingen.`}
                     </p>
                     {dry.data.lines.length > 0 && (
                       <pre className="max-h-96 overflow-auto rounded-md bg-slate-950 p-3 font-mono text-xs whitespace-pre-wrap text-slate-100">

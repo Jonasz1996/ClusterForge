@@ -7,25 +7,26 @@ import { toast } from "@/components/Toast";
 import { Alert, Badge, Button, Card, cx } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
 import { human, useCleanupNodeDisk, useNodeDisk, useScanNodeDisk, type DiskScan, type NodeDisk } from "@/lib/disk";
+import { tr } from "@/lib/tr";
 
 const timeFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "short" });
 
 function errText(e: unknown) {
-  return e instanceof ApiError ? e.message : "Er ging iets mis.";
+  return e instanceof ApiError ? e.message : tr("common.er_ging_iets_mis");
 }
 
 const levelText: Record<NodeDisk["level"], string> = {
-  ok: "Er is genoeg ruimte.",
-  warn: "De schijf raakt vol. Nog geen probleem, maar ruim op voor het er een wordt.",
-  crit: "De schijf is (bijna) vol. Als ze helemaal vol raakt, stoppen databases en diensten met schrijven en kunnen ze vastlopen. Ruim nu op.",
-  unknown: "Nog geen meting van de agent.",
+  ok: tr("c.disk.nodediskcard.er_is_genoeg_ruimte"),
+  warn: tr("c.disk.nodediskcard.de_schijf_raakt_vol_nog"),
+  crit: tr("c.disk.nodediskcard.de_schijf_is_bijna_vol"),
+  unknown: tr("c.disk.nodediskcard.nog_geen_meting_van_de"),
 };
 
 function Bar({ ratio, warn, crit }: { ratio: number; warn: number; crit: number }) {
   const pct = Math.min(100, Math.round(ratio * 100));
   const color = pct >= crit ? "bg-red-500" : pct >= warn ? "bg-amber-400" : "bg-emerald-500";
   return (
-    <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800" role="meter" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Bezetting">
+    <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800" role="meter" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={tr("c.disk.nodediskcard.bezetting")}>
       <div className={cx("h-full rounded-full", color)} style={{ width: `${pct}%` }} />
       <div className="absolute inset-y-0 w-px bg-amber-600/60" style={{ left: `${warn}%` }} aria-hidden />
       <div className="absolute inset-y-0 w-px bg-red-600/60" style={{ left: `${crit}%` }} aria-hidden />
@@ -44,41 +45,37 @@ export function NodeDiskCard({ nodeId, isAdmin }: { nodeId: string; isAdmin: boo
 
   return (
     <div id="schijf" className="scroll-mt-20">
-      <Card title="Schijfruimte">
-        {d.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
+      <Card title={tr("c.disk.nodediskcard.schijfruimte")}>
+        {d.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
         {d.isError && <Alert>{errText(d.error)}</Alert>}
         {disk && (
           <div className="space-y-4 text-sm">
             <div className="space-y-1.5">
               <div className="flex items-baseline justify-between gap-2">
                 <span>
-                  Volste schijf <span className="font-mono text-xs">{disk.mount || "?"}</span>
+                  {tr("c.disk.nodediskcard.volste_schijf")}{" "}<span className="font-mono text-xs">{disk.mount || "?"}</span>
                 </span>
                 <span className="font-semibold">{disk.level === "unknown" ? "?" : `${Math.floor(disk.used_ratio * 100)} %`}</span>
               </div>
               {disk.level !== "unknown" && <Bar ratio={disk.used_ratio} warn={disk.warn_pct} crit={disk.crit_pct} />}
               <p className={cx("text-xs", disk.level === "crit" ? "text-red-700 dark:text-red-300" : disk.level === "warn" ? "text-amber-800 dark:text-amber-300" : "text-slate-500")}>
-                {levelText[disk.level]} Let op vanaf {disk.warn_pct} %, ernstig vanaf {disk.crit_pct} % (
-                <Link href="/instellingen#schijfbewaking" className="underline">
-                  aanpassen
-                </Link>
+                {tr("c.disk.nodediskcard.let_op_vanaf_ernstig_vanaf", { v: levelText[disk.level], warn_pct: disk.warn_pct, crit_pct: disk.crit_pct })}<Link href="/instellingen#schijfbewaking" className="underline">
+                  {tr("c.disk.nodediskcard.aanpassen")}</Link>
                 ).
               </p>
             </div>
 
             {running && (
               <Alert kind="info">
-                Bezig met meten of opruimen…{" "}
+                {tr("c.disk.nodediskcard.bezig_met_meten_of_opruimen")}{" "}
                 <Link href={`/taken/detail?id=${running}`} className="underline">
-                  Volg de taak
-                </Link>
+                  {tr("c.disk.nodediskcard.volg_de_taak")}</Link>
               </Alert>
             )}
             {jobId && !running && (
               <p className="text-xs text-slate-500">
                 <Link href={`/taken/detail?id=${jobId}`} className="underline">
-                  Laatste taak bekijken
-                </Link>
+                  {tr("c.disk.nodediskcard.laatste_taak_bekijken")}</Link>
               </p>
             )}
             {scan.isError && <Alert>{errText(scan.error)}</Alert>}
@@ -94,25 +91,23 @@ export function NodeDiskCard({ nodeId, isAdmin }: { nodeId: string; isAdmin: boo
                     scan.mutate(nodeId, {
                       onSuccess: (r) => {
                         setJobId(r.job_id);
-                        toast("Meting gestart; dit duurt meestal minder dan een minuut.");
+                        toast(tr("c.disk.nodediskcard.meting_gestart_dit_duurt_meestal"));
                       },
                     })
                   }
                 >
-                  {disk.scan ? "Opnieuw meten" : "Kijk wat ruimte inneemt"}
+                  {disk.scan ? tr("c.disk.nodediskcard.opnieuw_meten") : tr("c.disk.nodediskcard.kijk_wat_ruimte_inneemt")}
                 </Button>
                 {disk.scan && (
                   <Button disabled={!disk.online || !!running} onClick={() => setWizard(true)}>
-                    Ruimte vrijmaken…
-                  </Button>
+                    {tr("c.disk.nodediskcard.ruimte_vrijmaken")}</Button>
                 )}
               </div>
             )}
-            {isAdmin && !disk.online && <p className="text-xs text-slate-500">De agent antwoordt niet; meten en opruimen kan pas als de node weer online is.</p>}
+            {isAdmin && !disk.online && <p className="text-xs text-slate-500">{tr("c.disk.nodediskcard.de_agent_antwoordt_niet_meten")}</p>}
             {!disk.scan && (
               <p className="text-xs text-slate-500">
-                &ldquo;Kijk wat ruimte inneemt&rdquo; verandert niets op de node: het meet alleen. Daarna kies je zelf wat je opruimt.
-              </p>
+                {tr("c.disk.nodediskcard.kijk_wat_ruimte_inneemt_verandert")}</p>
             )}
           </div>
         )}
@@ -138,30 +133,28 @@ function ScanView({ scan, mount }: { scan: DiskScan; mount: string }) {
   const total = scan.items.reduce((s, i) => s + i.bytes, 0);
   return (
     <div className="space-y-3">
-      <p className="text-xs text-slate-500">Gemeten op {timeFmt.format(new Date(scan.scanned_at))}.</p>
+      <p className="text-xs text-slate-500">{tr("c.disk.nodediskcard.gemeten_op")}{" "}{timeFmt.format(new Date(scan.scanned_at))}.</p>
       {scan.cleaned_at && (
         <Alert kind="success">
-          Laatste opruimbeurt op {timeFmt.format(new Date(scan.cleaned_at))}: {human(scan.freed ?? 0)} vrijgemaakt.
-        </Alert>
+          {tr("c.disk.nodediskcard.laatste_opruimbeurt_op")}{" "}{timeFmt.format(new Date(scan.cleaned_at))}{tr("c.disk.nodediskcard.vrijgemaakt", { human: human(scan.freed ?? 0) })}</Alert>
       )}
       <ul className="space-y-1">
         {scan.mounts.map((m) => (
           <li key={m.mount} className="flex justify-between gap-2 text-xs">
             <span className="truncate font-mono">{m.mount}</span>
             <span className="whitespace-nowrap text-slate-500">
-              {human(m.used)} van {human(m.size)} · {human(m.avail)} vrij
-            </span>
+              {tr("c.disk.nodediskcard.van_vrij", { human: human(m.used), human2: human(m.size), human3: human(m.avail) })}</span>
           </li>
         ))}
       </ul>
       <p>
-        Veilig op te ruimen: <strong>ongeveer {human(total)}</strong>.
-        {total < 500e6 && " Dat is weinig; kijk bij de grootste mappen wat de ruimte echt inneemt."}
+        {tr("c.disk.nodediskcard.veilig_op_te_ruimen")}{" "}<strong>{tr("c.disk.nodediskcard.ongeveer", { human: human(total) })}</strong>.
+        {total < 500e6 && tr("c.disk.nodediskcard.dat_is_weinig_kijk_bij")}
       </p>
       {scan.dirs.length > 0 && (
         <div>
           <button type="button" className="text-xs underline" onClick={() => setDirs((o) => !o)} aria-expanded={dirs}>
-            {dirs ? "Grootste mappen verbergen" : "Grootste mappen tonen"}
+            {dirs ? tr("c.disk.nodediskcard.grootste_mappen_verbergen") : tr("c.disk.nodediskcard.grootste_mappen_tonen")}
           </button>
           {dirs && (
             <div className="mt-2 space-y-2">
@@ -177,14 +170,10 @@ function ScanView({ scan, mount }: { scan: DiskScan; mount: string }) {
                   ))}
               </ul>
               <p className="text-xs text-slate-500">
-                Is het een map van een app, zoals AI-modellen in <span className="font-mono">/usr/share/ollama</span> of een database in{" "}
-                <span className="font-mono">/var/lib</span>? Die ruimt ClusterForge niet zelf op, want dat is je data. Verwijder wat je niet meer
-                gebruikt in de app zelf, of maak de schijf groter in Proxmox (
-                <Link href="/proxmox/gasten" className="underline">
-                  Gasten
-                </Link>
-                , schijf vergroten).
-              </p>
+                {tr("c.disk.nodediskcard.is_het_een_map_van")}{" "}<span className="font-mono">/usr/share/ollama</span> {" "}{tr("c.disk.nodediskcard.of_een_database_in")}{" "}
+                <span className="font-mono">/var/lib</span>{tr("c.disk.nodediskcard.die_ruimt_clusterforge_niet_zelf")}<Link href="/proxmox/gasten" className="underline">
+                  {tr("c.disk.nodediskcard.gasten")}</Link>
+                {tr("c.disk.nodediskcard.schijf_vergroten")}</p>
             </div>
           )}
         </div>
@@ -220,14 +209,14 @@ function CleanupWizard({
     });
 
   return (
-    <Modal title={`Ruimte vrijmaken op ${hostname}`} onClose={onClose} wide>
+    <Modal title={tr("c.disk.nodediskcard.ruimte_vrijmaken_op", { hostname })} onClose={onClose} wide>
       <ol className="mb-4 flex gap-4 text-xs text-slate-500">
-        <li className={cx(step === 1 && "font-semibold text-slate-900 dark:text-slate-100")}>1. Kiezen</li>
-        <li className={cx(step === 2 && "font-semibold text-slate-900 dark:text-slate-100")}>2. Controleren en starten</li>
+        <li className={cx(step === 1 && "font-semibold text-slate-900 dark:text-slate-100")}>{tr("c.disk.nodediskcard.n1_kiezen")}</li>
+        <li className={cx(step === 2 && "font-semibold text-slate-900 dark:text-slate-100")}>{tr("c.disk.nodediskcard.n2_controleren_en_starten")}</li>
       </ol>
       {step === 1 && (
         <div className="space-y-3 text-sm">
-          <p>Vink aan wat weg mag. Wat standaard aangevinkt staat, is veilig: geen enkele dienst heeft het nodig.</p>
+          <p>{tr("c.disk.nodediskcard.vink_aan_wat_weg_mag")}</p>
           <ul className="space-y-2">
             {scan.items.map((i) => (
               <li key={i.id}>
@@ -236,8 +225,8 @@ function CleanupWizard({
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{i.title}</span>
-                      <Badge tone={i.safe ? "green" : "amber"}>{i.safe ? "veilig" : "eerst nadenken"}</Badge>
-                      <span className="ml-auto text-slate-500">{i.bytes === 0 ? "niets" : human(i.bytes)}</span>
+                      <Badge tone={i.safe ? "green" : "amber"}>{i.safe ? tr("c.disk.nodediskcard.veilig") : tr("c.disk.nodediskcard.eerst_nadenken")}</Badge>
+                      <span className="ml-auto text-slate-500">{i.bytes === 0 ? tr("c.disk.nodediskcard.niets") : human(i.bytes)}</span>
                     </span>
                     <span className="mt-1 block text-xs text-slate-600 dark:text-slate-400">{i.explain}</span>
                   </span>
@@ -247,15 +236,13 @@ function CleanupWizard({
           </ul>
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
             <span>
-              Samen ongeveer <strong>{human(total)}</strong>
+              {tr("c.disk.nodediskcard.samen_ongeveer")}{" "}<strong>{human(total)}</strong>
             </span>
             <div className="flex gap-2">
               <Button variant="secondary" onClick={onClose}>
-                Annuleren
-              </Button>
+                {tr("common.annuleren")}</Button>
               <Button disabled={picked.length === 0} onClick={() => setStep(2)}>
-                Volgende
-              </Button>
+                {tr("common.volgende")}</Button>
             </div>
           </div>
         </div>
@@ -263,9 +250,7 @@ function CleanupWizard({
       {step === 2 && (
         <div className="space-y-3 text-sm">
           <p>
-            <strong>Wat gebeurt er?</strong> ClusterForge meet eerst, ruimt daarna op {hostname} op wat je koos en meet opnieuw, zodat je ziet
-            hoeveel er vrijkwam. Je diensten blijven gewoon draaien. Het duurt meestal één tot enkele minuten.
-          </p>
+            <strong>{tr("c.disk.nodediskcard.wat_gebeurt_er")}</strong> {" "}{tr("c.disk.nodediskcard.clusterforge_meet_eerst_ruimt_daarna", { hostname })}</p>
           <ul className="list-disc space-y-0.5 pl-5">
             {picked.map((i) => (
               <li key={i.id}>
@@ -274,14 +259,11 @@ function CleanupWizard({
             ))}
           </ul>
           <p className="text-xs text-slate-600 dark:text-slate-400">
-            <strong>Kun je het terugdraaien?</strong> Nee, wat weg is, is weg. Maar niets hiervan is je eigen data: logboeken, downloads en
-            caches komen vanzelf terug als ze nodig zijn.
-          </p>
+            <strong>{tr("c.disk.nodediskcard.kun_je_het_terugdraaien")}</strong> {" "}{tr("c.disk.nodediskcard.nee_wat_weg_is_is")}</p>
           {cleanup.isError && <Alert>{errText(cleanup.error)}</Alert>}
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" onClick={() => setStep(1)}>
-              Terug
-            </Button>
+              {tr("common.terug")}</Button>
             <Button
               disabled={cleanup.isPending}
               onClick={() =>
@@ -289,14 +271,14 @@ function CleanupWizard({
                   { id: nodeId, items: picked.map((i) => i.id) },
                   {
                     onSuccess: (r) => {
-                      toast("Opruimen gestart. Het resultaat verschijnt op deze kaart.");
+                      toast(tr("c.disk.nodediskcard.opruimen_gestart_het_resultaat_verschijn"));
                       onStarted(r.job_id);
                     },
                   },
                 )
               }
             >
-              {cleanup.isPending ? "Starten…" : `Ruim ${human(total)} op`}
+              {cleanup.isPending ? tr("common.starten_2") : tr("c.disk.nodediskcard.ruim_op", { human: human(total) })}
             </Button>
           </div>
         </div>

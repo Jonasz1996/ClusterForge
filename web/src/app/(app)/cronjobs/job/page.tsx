@@ -19,6 +19,7 @@ import {
   type ManagedCronJob,
 } from "@/lib/cronjobs";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 const timeFmt = new Intl.DateTimeFormat("nl-BE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -54,12 +55,12 @@ function CronJobInner() {
             title={j.name}
             description={
               <span className="flex flex-wrap items-center gap-2">
-                Beheerde cronjob in{" "}
+                {tr("p.cronjobs.job.beheerde_cronjob_in")}{" "}
                 <Link href={`/clusters/detail?id=${j.cluster_id}`} className="text-brand-700 hover:underline dark:text-sky-300">
                   {j.cluster_name}
                 </Link>
                 <EnvBadge env={j.cluster_environment} />
-                {!j.enabled && <Badge>Uit</Badge>}
+                {!j.enabled && <Badge>{tr("common.uit_2")}</Badge>}
               </span>
             }
             actions={
@@ -70,44 +71,41 @@ function CronJobInner() {
                     href={`/cronjobs/bewerken?id=${j.id}`}
                     className="inline-flex items-center rounded-md border border-slate-300 px-3.5 py-2 text-sm font-medium dark:border-slate-700"
                   >
-                    Bewerken
-                  </Link>
+                    {tr("common.bewerken")}</Link>
                 </div>
               )
             }
           />
           {run.isError && <Alert>{run.error.message}</Alert>}
-          {run.isSuccess && <p className="text-sm text-slate-600 dark:text-slate-400">Gestart op {run.data.join(", ")}.</p>}
+          {run.isSuccess && <p className="text-sm text-slate-600 dark:text-slate-400">{tr("p.cronjobs.job.gestart_op", { data: run.data.join(", ") })}</p>}
           {j.missed_at && (
             <Alert>
-              De run van {timeFmt.format(new Date(j.missed_at))} is niet gestart. Staat de node aan en draait cf-agent? Een run van een
-              uitgezette of nieuwe job telt niet mee.
-            </Alert>
+              {tr("p.cronjobs.job.de_run_van")}{" "}{timeFmt.format(new Date(j.missed_at))} {" "}{tr("p.cronjobs.job.is_niet_gestart_staat_de")}</Alert>
           )}
 
-          <Card title="De job">
+          <Card title={tr("p.cronjobs.job.de_job")}>
             <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[auto_1fr]">
-              <dt className="text-slate-500">Wanneer</dt>
+              <dt className="text-slate-500">{tr("common.wanneer")}</dt>
               <dd>
                 {j.describe} <span className="font-mono text-xs text-slate-500">({j.schedule})</span>
                 {j.next_run && (
-                  <span className="text-slate-500">; volgende run {timeFmt.format(new Date(j.next_run))}</span>
+                  <span className="text-slate-500">{tr("p.cronjobs.job.volgende_run")}{" "}{timeFmt.format(new Date(j.next_run))}</span>
                 )}
               </dd>
-              <dt className="text-slate-500">Waar</dt>
+              <dt className="text-slate-500">{tr("common.waar")}</dt>
               <dd>{where(j)}</dd>
               {j.sync ? (
                 <>
-                  <dt className="text-slate-500">Sync</dt>
+                  <dt className="text-slate-500">{tr("p.cronjobs.job.sync")}</dt>
                   <dd>
-                    <span className="font-mono text-xs">{j.sync.source}</span> naar{" "}
-                    {j.sync.to_cluster_name ? `alle nodes van ${j.sync.to_cluster_name}` : "de andere nodes van het cluster"}, in{" "}
+                    <span className="font-mono text-xs">{j.sync.source}</span> {" "}{tr("p.cronjobs.job.naar")}{" "}
+                    {j.sync.to_cluster_name ? tr("p.cronjobs.job.alle_nodes_van", { to_cluster_name: j.sync.to_cluster_name }) : tr("p.cronjobs.job.de_andere_nodes_van_het")}{tr("p.cronjobs.job.in")}{" "}
                     <span className="font-mono text-xs">{j.sync.target}</span>
                   </dd>
-                  <dt className="text-slate-500">Opties</dt>
+                  <dt className="text-slate-500">{tr("p.cronjobs.job.opties")}</dt>
                   <dd>
                     {[
-                      j.sync.delete ? "weghalen op het doel wat op de bron weg is" : "niets weghalen op het doel",
+                      j.sync.delete ? tr("p.cronjobs.job.weghalen_op_het_doel_wat") : tr("p.cronjobs.job.niets_weghalen_op_het_doel"),
                       j.sync.exclude.length > 0 ? `niet mee: ${j.sync.exclude.join(", ")}` : "",
                       j.sync.bwlimit_mb > 0 ? `hoogstens ${j.sync.bwlimit_mb} MB/s` : "",
                     ]
@@ -116,33 +114,33 @@ function CronJobInner() {
                   </dd>
                   {j.sync.before ? (
                     <>
-                      <dt className="text-slate-500">Eerst op de bron</dt>
+                      <dt className="text-slate-500">{tr("p.cronjobs.job.eerst_op_de_bron")}</dt>
                       <dd className="font-mono text-xs break-all">{j.sync.before}</dd>
                     </>
                   ) : null}
                 </>
               ) : (
                 <>
-                  <dt className="text-slate-500">Gebruiker</dt>
+                  <dt className="text-slate-500">{tr("common.gebruiker")}</dt>
                   <dd>{j.user}</dd>
                 </>
               )}
-              <dt className="text-slate-500">Tijdslimiet</dt>
+              <dt className="text-slate-500">{tr("p.cronjobs.job.tijdslimiet")}</dt>
               <dd>{j.timeout_seconds >= 3600 ? `${j.timeout_seconds / 3600} u` : `${Math.round(j.timeout_seconds / 60)} min`}</dd>
-              <dt className="text-slate-500">Als hij mislukt</dt>
+              <dt className="text-slate-500">{tr("p.cronjobs.job.als_hij_mislukt")}</dt>
               <dd>
-                {j.retries > 0 ? `${j.retries} keer opnieuw proberen, met een minuut ertussen` : "niet opnieuw proberen"}
-                {j.alert ? "; daarna een incident tot hij weer lukt" : "; geen incident"}
+                {j.retries > 0 ? tr("p.cronjobs.job.keer_opnieuw_proberen_met_een", { retries: j.retries }) : tr("p.cronjobs.job.niet_opnieuw_proberen")}
+                {j.alert ? tr("p.cronjobs.job.daarna_een_incident_tot_hij") : tr("p.cronjobs.job.geen_incident")}
               </dd>
               {!j.sync && (
                 <>
-                  <dt className="text-slate-500">Commando</dt>
+                  <dt className="text-slate-500">{tr("common.commando")}</dt>
                   <dd>
                     <pre className="overflow-x-auto rounded-md bg-slate-100 p-2 font-mono text-xs whitespace-pre-wrap dark:bg-slate-800">{j.command}</pre>
                   </dd>
                 </>
               )}
-              <dt className="text-slate-500">Op de nodes</dt>
+              <dt className="text-slate-500">{tr("p.cronjobs.job.op_de_nodes")}</dt>
               <dd>
                 <ul className="space-y-1">
                   {j.nodes.map((n) => (
@@ -152,9 +150,9 @@ function CronJobInner() {
                       {n.error ? (
                         <span className="text-amber-700 dark:text-amber-300">{n.error}</span>
                       ) : n.applied ? (
-                        <span className="text-slate-500">timer cf-cron-{j.id.slice(0, 8)}… staat erop</span>
+                        <span className="text-slate-500">{tr("p.cronjobs.job.timer_cf_cron_staat_erop", { v: j.id.slice(0, 8) })}</span>
                       ) : (
-                        <span className="text-amber-700 dark:text-amber-300">wordt op de node gezet</span>
+                        <span className="text-amber-700 dark:text-amber-300">{tr("p.cronjobs.job.wordt_op_de_node_gezet")}</span>
                       )}
                     </li>
                   ))}
@@ -171,26 +169,23 @@ function CronJobInner() {
                     save.mutate({ id: j.id, clusterId: j.cluster_id, body: { ...jobInputOf(j), enabled: !j.enabled, confirm: prod ? confirm : undefined } })
                   }
                 >
-                  {j.enabled ? "Uitzetten" : "Aanzetten"}
+                  {j.enabled ? tr("p.cronjobs.job.uitzetten") : tr("p.cronjobs.job.aanzetten")}
                 </Button>
                 {deleting ? (
                   <>
-                    <span className="text-sm">De timer gaat weg van elke node, met de historie.</span>
+                    <span className="text-sm">{tr("p.cronjobs.job.de_timer_gaat_weg_van")}</span>
                     <Button
                       variant="danger"
                       disabled={!confirmed || del.isPending}
                       onClick={() => del.mutate({ id: j.id, confirm: prod ? confirm : undefined }, { onSuccess: () => router.push("/cronjobs") })}
                     >
-                      Echt weghalen
-                    </Button>
+                      {tr("p.cronjobs.job.echt_weghalen")}</Button>
                     <Button variant="ghost" onClick={() => setDeleting(false)}>
-                      Annuleren
-                    </Button>
+                      {tr("common.annuleren")}</Button>
                   </>
                 ) : (
                   <Button variant="secondary-danger" onClick={() => setDeleting(true)}>
-                    Weghalen
-                  </Button>
+                    {tr("common.weghalen")}</Button>
                 )}
                 {save.isError && <Alert>{save.error.message}</Alert>}
                 {del.isError && <Alert>{del.error.message}</Alert>}
@@ -200,19 +195,19 @@ function CronJobInner() {
 
           {j.sync && isAdmin && <SyncPlan j={j} />}
 
-          <Card title="Runs">
+          <Card title={tr("p.cronjobs.job.runs")}>
             {(q.data?.runs ?? []).length === 0 ? (
-              <p className="text-sm text-slate-500">Nog geen runs.</p>
+              <p className="text-sm text-slate-500">{tr("p.cronjobs.job.nog_geen_runs")}</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className={tableClass}>
                   <thead className="border-b border-slate-200 dark:border-slate-800">
                     <tr>
-                      <th className={thClass}>Gestart</th>
-                      <th className={thClass}>Node</th>
-                      <th className={thClass}>Uitkomst</th>
-                      <th className={thClass}>Duur</th>
-                      <th className={thClass}>Hoe</th>
+                      <th className={thClass}>{tr("common.gestart")}</th>
+                      <th className={thClass}>{tr("common.node")}</th>
+                      <th className={thClass}>{tr("common.uitkomst")}</th>
+                      <th className={thClass}>{tr("common.duur")}</th>
+                      <th className={thClass}>{tr("p.cronjobs.job.hoe")}</th>
                       <th className={thClass} />
                     </tr>
                   </thead>
@@ -266,7 +261,7 @@ function RunRow({
         <td className={tdClass}>{runReasonLabel[r.reason]}</td>
         <td className={`${tdClass} whitespace-nowrap`}>
           <button type="button" className="text-sm text-brand-700 hover:underline dark:text-sky-300" onClick={onToggle}>
-            {open ? "Verbergen" : r.result === "running" ? "Volgen" : "Uitvoer"}
+            {open ? tr("p.cronjobs.job.verbergen") : r.result === "running" ? tr("p.cronjobs.job.volgen") : tr("p.cronjobs.job.uitvoer")}
           </button>
           {canStop && r.result === "running" && <StopRun j={j} id={r.id} />}
         </td>
@@ -289,7 +284,7 @@ function StopRun({ j, id }: { j: ManagedCronJob; id: string }) {
   const prod = j.cluster_environment === "prod";
   const [asking, setAsking] = useState(false);
   const [confirm, setConfirm] = useState("");
-  if (stop.isSuccess) return <span className="ml-3 text-sm text-slate-500">Wordt gestopt…</span>;
+  if (stop.isSuccess) return <span className="ml-3 text-sm text-slate-500">{tr("p.cronjobs.job.wordt_gestopt")}</span>;
   if (asking) {
     return (
       <div className="mt-2 space-y-2 whitespace-normal">
@@ -300,11 +295,9 @@ function StopRun({ j, id }: { j: ManagedCronJob; id: string }) {
             disabled={stop.isPending || (prod && !prodConfirmed(j.cluster_slug, confirm, totp))}
             onClick={() => stop.mutate({ id, confirm: prod ? confirm : undefined })}
           >
-            Echt stoppen
-          </Button>
+            {tr("p.cronjobs.job.echt_stoppen")}</Button>
           <Button variant="ghost" onClick={() => setAsking(false)}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
         </div>
         {stop.isError && <Alert>{stop.error.message}</Alert>}
       </div>
@@ -312,7 +305,6 @@ function StopRun({ j, id }: { j: ManagedCronJob; id: string }) {
   }
   return (
     <button type="button" className="ml-3 text-sm text-red-700 hover:underline dark:text-red-300" onClick={() => setAsking(true)}>
-      Stoppen
-    </button>
+      {tr("p.cronjobs.job.stoppen")}</button>
   );
 }

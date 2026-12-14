@@ -23,6 +23,7 @@ import {
 } from "@/lib/deps";
 import { DependencyDialog, ServiceDialog } from "./Dialogs";
 import { ImpactList } from "./ImpactList";
+import { tr } from "@/lib/tr";
 
 export function StatusDot({ status, className }: { status: DepService["status"]; className?: string }) {
   return <span className={cx("inline-block size-2 shrink-0 rounded-full", serviceStatuses[status].dot, className)} aria-hidden />;
@@ -46,7 +47,7 @@ export function ServiceStatusText({ s }: { s: DepService }) {
   );
 }
 
-const instanceText = (state: string) => (state === "" ? "geen heartbeat" : state);
+const instanceText = (state: string) => (state === "" ? tr("c.deps.panel.geen_heartbeat") : state);
 
 // ServicePanel is het zijpaneel bij een dienst: status, instanties, pijlen,
 // de knop Wat raakt uitval? en voor een beheerder het beheer.
@@ -75,7 +76,7 @@ export function ServicePanel({
   const setState = (state: "confirmed" | "ignored" | "suggested") => update.mutate({ id: s.id, body: { state } });
 
   return (
-    <aside className="space-y-4 text-sm" aria-label={`Dienst ${s.name}`}>
+    <aside className="space-y-4 text-sm" aria-label={tr("c.deps.panel.dienst", { name: s.name })}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-base font-semibold break-words">{s.name}</h2>
@@ -86,7 +87,7 @@ export function ServicePanel({
             {group?.environment && <EnvBadge env={group.environment} />}
           </div>
         </div>
-        <Button variant="ghost" className="px-2 py-1" onClick={onClose} aria-label="Sluiten">
+        <Button variant="ghost" className="px-2 py-1" onClick={onClose} aria-label={tr("common.sluiten")}>
           ✕
         </Button>
       </div>
@@ -94,36 +95,39 @@ export function ServicePanel({
       {s.state !== "confirmed" && (
         <Alert kind="info">
           {s.state === "suggested"
-            ? `Voorstel: ClusterForge zag ${s.unit} ${s.instances.length ? "op " + s.instances.map((i) => i.hostname).join(", ") : ""}. Pas na bevestigen telt de dienst mee.`
-            : "Genegeerd: deze dienst telt niet mee en wordt niet opnieuw voorgesteld."}
+            ? tr("c.deps.panel.voorstel_clusterforge_zag_pas_na", {
+                unit: s.unit,
+                v: s.instances.length ? "op " + s.instances.map((i) => i.hostname).join(", ") : "",
+              })
+            : tr("c.deps.panel.genegeerd_deze_dienst_telt_niet")}
         </Alert>
       )}
       <div className="flex flex-wrap gap-2">
         {isAdmin && s.state === "suggested" && (
           <>
             <Button onClick={() => setState("confirmed")} disabled={update.isPending}>
-              Bevestigen
+              {tr("common.bevestigen")}
             </Button>
             <Button variant="secondary" onClick={() => setState("ignored")} disabled={update.isPending}>
-              Negeren
+              {tr("common.negeren")}
             </Button>
           </>
         )}
         {isAdmin && s.state === "ignored" && (
           <Button variant="secondary" onClick={() => setState(s.source === "discovered" ? "suggested" : "confirmed")} disabled={update.isPending}>
-            Terugzetten
+            {tr("common.terugzetten")}
           </Button>
         )}
         <Button variant={impactOn ? "primary" : "secondary"} onClick={() => onImpact(!impactOn)} aria-pressed={impactOn}>
-          {impactOn ? "Impact verbergen" : "Wat raakt uitval?"}
+          {impactOn ? tr("c.deps.panel.impact_verbergen") : tr("c.deps.panel.wat_raakt_uitval")}
         </Button>
         {isAdmin && (
           <>
             <Button variant="secondary" onClick={() => setDialog("edit")}>
-              Bewerken
+              {tr("common.bewerken")}
             </Button>
             <Button variant="secondary-danger" onClick={() => setDialog("delete")}>
-              Verwijderen
+              {tr("common.verwijderen")}
             </Button>
           </>
         )}
@@ -131,7 +135,7 @@ export function ServicePanel({
       {impactOn && impact.data && <ImpactList impact={impact.data} />}
 
       <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1.5">
-        <dt className="text-slate-500">Status</dt>
+        <dt className="text-slate-500">{tr("common.status")}</dt>
         <dd>
           <ServiceStatusText s={s} />
           {s.status_reason && <p className="mt-1 text-xs text-slate-500">{s.status_reason}</p>}
@@ -143,21 +147,21 @@ export function ServicePanel({
         </dd>
         {s.unit && (
           <>
-            <dt className="text-slate-500">Unit</dt>
+            <dt className="text-slate-500">{tr("common.unit")}</dt>
             <dd className="font-mono text-xs">{s.unit}</dd>
           </>
         )}
         {(s.address || s.port) && (
           <>
-            <dt className="text-slate-500">{s.address ? "Adres" : "Poort"}</dt>
+            <dt className="text-slate-500">{s.address ? tr("common.adres") : tr("common.poort")}</dt>
             <dd className="font-mono text-xs">{s.address ? `${s.address}:${s.port}` : s.port}</dd>
           </>
         )}
-        <dt className="text-slate-500">Bron</dt>
+        <dt className="text-slate-500">{tr("common.bron")}</dt>
         <dd>{sources[s.source]}</dd>
         {s.description && (
           <>
-            <dt className="text-slate-500">Beschrijving</dt>
+            <dt className="text-slate-500">{tr("c.deps.panel.beschrijving")}</dt>
             <dd className="whitespace-pre-wrap">{s.description}</dd>
           </>
         )}
@@ -165,7 +169,7 @@ export function ServicePanel({
 
       {s.instances.length > 0 && (
         <section>
-          <h3 className="mb-1 font-medium">Instanties</h3>
+          <h3 className="mb-1 font-medium">{tr("c.deps.panel.instanties")}</h3>
           <ul className="space-y-1">
             {s.instances.map((i) => (
               <li key={i.node_id} className="flex items-center gap-2">
@@ -179,7 +183,7 @@ export function ServicePanel({
       )}
 
       <EdgeList
-        title="Hangt af van"
+        title={tr("c.deps.panel.hangt_af_van")}
         edges={providers}
         other={(e) => e.to}
         idx={idx}
@@ -188,7 +192,7 @@ export function ServicePanel({
         onAdd={isAdmin && s.state !== "ignored" ? () => setDialog("provider") : undefined}
       />
       <EdgeList
-        title="Gebruikt door"
+        title={tr("common.gebruikt_door")}
         edges={consumers}
         other={(e) => e.from}
         idx={idx}
@@ -197,9 +201,7 @@ export function ServicePanel({
         onAdd={isAdmin && s.state !== "ignored" ? () => setDialog("consumer") : undefined}
       />
 
-      <p className="text-xs text-slate-500">
-        Alleen bekende afhankelijkheden: wat niet in de graaf staat, telt niet mee. De graaf beslist nooit of een actie mag.
-      </p>
+      <p className="text-xs text-slate-500">{tr("c.deps.panel.alleen_bekende_afhankelijkheden_wat_niet")}</p>
 
       {dialog === "edit" && <ServiceDialog service={s} onClose={() => setDialog("")} />}
       {dialog === "provider" && <DependencyDialog from={s} onClose={() => setDialog("")} />}
@@ -233,12 +235,12 @@ function EdgeList({
         <h3 className="font-medium">{title}</h3>
         {onAdd && (
           <Button variant="ghost" className="px-2 py-1 text-xs" onClick={onAdd}>
-            Toevoegen
+            {tr("common.toevoegen")}
           </Button>
         )}
       </div>
       {edges.length === 0 ? (
-        <p className="text-slate-500">Niets bekend.</p>
+        <p className="text-slate-500">{tr("c.deps.panel.niets_bekend")}</p>
       ) : (
         <ul className="space-y-1">
           {edges.map((e) => {
@@ -260,8 +262,8 @@ function EdgeList({
                   <button
                     type="button"
                     className="text-xs text-slate-400 hover:text-red-600"
-                    title="Afhankelijkheid verwijderen"
-                    aria-label={`Afhankelijkheid met ${o?.name ?? "dienst"} verwijderen`}
+                    title={tr("c.deps.panel.afhankelijkheid_verwijderen")}
+                    aria-label={tr("c.deps.panel.afhankelijkheid_met_verwijderen", { name: o?.name ?? "dienst" })}
                     onClick={() => remove.mutate(e.id)}
                   >
                     ✕
@@ -287,12 +289,12 @@ function DeleteService({ s, arrows, onClose, onDeleted }: { s: DepService; arrow
         <p>
           {arrows > 0
             ? `De ${arrows === 1 ? "afhankelijkheid verdwijnt" : `${arrows} afhankelijkheden verdwijnen`} mee.`
-            : "Er hangt niets van deze dienst af."}
-          {kept && " De dienst heeft een unit en blijft als genegeerd staan, zodat ClusterForge hem niet opnieuw voorstelt."}
+            : tr("c.deps.panel.er_hangt_niets_van_deze")}
+          {kept && tr("c.deps.panel.de_dienst_heeft_een_unit")}
         </p>
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Annuleren
+            {tr("common.annuleren")}
           </Button>
           <Button
             variant="danger"
@@ -306,7 +308,7 @@ function DeleteService({ s, arrows, onClose, onDeleted }: { s: DepService; arrow
               })
             }
           >
-            Verwijderen
+            {tr("common.verwijderen")}
           </Button>
         </div>
       </div>

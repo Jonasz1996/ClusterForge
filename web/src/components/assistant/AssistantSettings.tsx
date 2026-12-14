@@ -13,6 +13,7 @@ import {
 } from "@/lib/assistant";
 import { auditTimeFmt } from "@/lib/audit";
 import { useMe, useOidcSession } from "@/lib/auth";
+import { tr } from "@/lib/tr";
 
 // AssistantSettingsCard zet de assistent aan of uit en kiest de sleutel, het
 // model, het budget en of viewers hem mogen gebruiken. Opslaan vraagt je
@@ -24,10 +25,9 @@ export function AssistantSettingsCard({ isAdmin }: { isAdmin: boolean }) {
   if (!s) return null;
   if (!isAdmin) {
     return (
-      <Card title="Assistent">
+      <Card title={tr("c.assistant.assistantsettings.assistent")}>
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          {s.can_use ? "Je kunt de assistent gebruiken." : s.reason} Alleen een beheerder wijzigt deze instellingen.
-        </p>
+          {s.can_use ? tr("c.assistant.assistantsettings.je_kunt_de_assistent_gebruiken") : s.reason} {" "}{tr("c.assistant.assistantsettings.alleen_een_beheerder_wijzigt_deze")}</p>
       </Card>
     );
   }
@@ -70,31 +70,27 @@ function SettingsForm({ s, saved, onSaved }: { s: AssistantSettings; saved: bool
     }
   };
 
-  const error = save.error instanceof ApiError ? errorText(save.error) : save.error ? "Opslaan mislukt." : null;
+  const error = save.error instanceof ApiError ? errorText(save.error) : save.error ? tr("c.assistant.assistantsettings.opslaan_mislukt") : null;
 
   return (
-    <Card title="Assistent">
+    <Card title={tr("c.assistant.assistantsettings.assistent")}>
       <div id="assistent" className="space-y-4">
         {!s.available && <Alert>{s.reason}</Alert>}
         <Alert kind="info">
-          De assistent beantwoordt vragen met de Anthropic API. Naar die API gaan je vragen en wat de tools teruggeven: namen,
-          statussen, adressen, events, pakketnamen en metrics. Geheimen, bestandsinhoud, vingerafdrukken, tokens en wachtwoorden
-          gaan er nooit heen. De assistent leest alleen; hij kan niets starten, stoppen of wijzigen.
-        </Alert>
+          {tr("c.assistant.assistantsettings.de_assistent_beantwoordt_vragen_met")}</Alert>
         <form onSubmit={submit} className="space-y-4">
           <fieldset disabled={!s.available} className="space-y-4">
             <label className="flex items-center gap-2 text-sm font-medium">
               <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-              Assistent aan
-            </label>
+              {tr("c.assistant.assistantsettings.assistent_aan")}</label>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
-                label="API-sleutel"
+                label={tr("c.assistant.assistantsettings.api_sleutel")}
                 htmlFor="assistant-key"
                 hint={
                   s.has_key
-                    ? "Er is een sleutel opgeslagen. Leeg laten om hem te houden."
-                    : "Maak een sleutel op console.anthropic.com bij API Keys. Hij wordt versleuteld bewaard en komt nooit terug."
+                    ? tr("c.assistant.assistantsettings.er_is_een_sleutel_opgeslagen")
+                    : tr("c.assistant.assistantsettings.maak_een_sleutel_op_console")
                 }
               >
                 <Input
@@ -103,11 +99,11 @@ function SettingsForm({ s, saved, onSaved }: { s: AssistantSettings; saved: bool
                   autoComplete="off"
                   value={key}
                   onChange={(e) => setKey(e.target.value)}
-                  placeholder={s.has_key ? "••••••••" : "sk-ant-…"}
+                  placeholder={s.has_key ? "••••••••" : tr("c.assistant.assistantsettings.sk_ant")}
                   className="font-mono"
                 />
               </Field>
-              <Field label="Model" htmlFor="assistant-model" hint="Prijs per miljoen tokens invoer en uitvoer.">
+              <Field label={tr("c.assistant.assistantsettings.model")} htmlFor="assistant-model" hint={tr("c.assistant.assistantsettings.prijs_per_miljoen_tokens_invoer")}>
                 <Select id="assistant-model" value={model} onChange={(e) => setModel(e.target.value)}>
                   {s.models.map((m) => (
                     <option key={m.id} value={m.id}>
@@ -117,9 +113,9 @@ function SettingsForm({ s, saved, onSaved }: { s: AssistantSettings; saved: bool
                 </Select>
               </Field>
               <Field
-                label="Maandbudget in dollar"
+                label={tr("c.assistant.assistantsettings.maandbudget_in_dollar")}
                 htmlFor="assistant-budget"
-                hint="Is het op, dan weigert de assistent nieuwe vragen tot de eerste van de volgende maand."
+                hint={tr("c.assistant.assistantsettings.is_het_op_dan_weigert")}
               >
                 <Input
                   id="assistant-budget"
@@ -134,26 +130,22 @@ function SettingsForm({ s, saved, onSaved }: { s: AssistantSettings; saved: bool
               <div className="flex items-start pt-7">
                 <label className="flex items-center gap-2 text-sm">
                   <input type="checkbox" checked={viewers} onChange={(e) => setViewers(e.target.checked)} />
-                  Ook viewers mogen vragen stellen
-                </label>
+                  {tr("c.assistant.assistantsettings.ook_viewers_mogen_vragen_stellen")}</label>
               </div>
             </div>
             <div className="space-y-1">
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
-                Nieuwe prod-incidenten met ernst hoog of kritiek automatisch analyseren
-              </label>
+                {tr("c.assistant.assistantsettings.nieuwe_prod_incidenten_met_ernst")}</label>
               <p className="pl-6 text-xs text-slate-500">
-                Hoogstens tien per dag en binnen het maandbudget, elk incident één keer. De analyse staat bij het incident, met
-                het model en de datum. Andere incidenten analyseer je zelf met de knop Analyseer.
-              </p>
+                {tr("c.assistant.assistantsettings.hoogstens_tien_per_dag_en")}</p>
             </div>
             {!viaOidc && (
             <div className="max-w-xs">
               <Field
-                label={totp ? "Code uit de app" : "Je wachtwoord"}
+                label={totp ? tr("c.assistant.assistantsettings.code_uit_de_app") : tr("c.assistant.assistantsettings.je_wachtwoord")}
                 htmlFor="assistant-confirm"
-                hint="Ter bevestiging: de sleutel kost geld en leest de hele fleet."
+                hint={tr("c.assistant.assistantsettings.ter_bevestiging_de_sleutel_kost")}
               >
                 <Input
                   id="assistant-confirm"
@@ -170,10 +162,10 @@ function SettingsForm({ s, saved, onSaved }: { s: AssistantSettings; saved: bool
             )}
           </fieldset>
           {error && <Alert>{error}</Alert>}
-          {saved && !save.isError && <Alert kind="success">Opgeslagen.</Alert>}
+          {saved && !save.isError && <Alert kind="success">{tr("c.assistant.assistantsettings.opgeslagen")}</Alert>}
           {test.data &&
             (test.data.ok ? (
-              <Alert kind="success">De sleutel werkt; {modelLabel(test.data.model, s.models)} antwoordde.</Alert>
+              <Alert kind="success">{tr("c.assistant.assistantsettings.de_sleutel_werkt_antwoordde", { modelLabel: modelLabel(test.data.model, s.models) })}</Alert>
             ) : (
               <Alert>{test.data.message}</Alert>
             ))}
@@ -190,11 +182,10 @@ function SettingsForm({ s, saved, onSaved }: { s: AssistantSettings; saved: bool
                 disabled={!s.available || test.isPending || (!s.has_key && key.trim() === "")}
                 onClick={() => test.mutate({ model, api_key: key.trim() || undefined })}
               >
-                {test.isPending ? "Testen…" : "Sleutel testen"}
+                {test.isPending ? tr("common.testen") : tr("c.assistant.assistantsettings.sleutel_testen")}
               </Button>
               <Button type="submit" disabled={!s.available || save.isPending}>
-                Opslaan
-              </Button>
+                {tr("common.opslaan")}</Button>
             </div>
           </div>
         </form>
@@ -204,7 +195,7 @@ function SettingsForm({ s, saved, onSaved }: { s: AssistantSettings; saved: bool
 }
 
 function errorText(err: ApiError) {
-  if (err.code === "invalid_totp") return "Deze code klopt niet of is al gebruikt.";
-  if (err.code === "invalid_credentials") return "Het wachtwoord klopt niet.";
+  if (err.code === "invalid_totp") return tr("c.assistant.assistantsettings.deze_code_klopt_niet_of");
+  if (err.code === "invalid_credentials") return tr("c.assistant.assistantsettings.het_wachtwoord_klopt_niet");
   return err.message;
 }

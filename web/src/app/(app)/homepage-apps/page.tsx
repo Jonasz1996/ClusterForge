@@ -21,6 +21,7 @@ import {
   type HomeAppOverride,
   type HomeAppsAdmin,
 } from "@/lib/homeapps";
+import { tr } from "@/lib/tr";
 
 const tone = {
   ok: "green",
@@ -82,24 +83,23 @@ export default function HomepageAppsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Homepage-apps"
-        description="ClusterForge herkent je apps zelf uit de diensten op elke node en geeft ze als tegels aan je homepage. Een nieuwe app verschijnt vanzelf, een verdwenen app staat nog 24 uur als ‘weg?’ en verdwijnt dan. Hier stuur je alleen bij."
+        title={tr("p.homepage_apps.homepage_apps")}
+        description={tr("p.homepage_apps.clusterforge_herkent_je_apps_zelf")}
       />
       {q.error && <Alert>{(q.error as Error).message}</Alert>}
       {d && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Badge tone="green">{counts.ok} gezond</Badge>
-          {counts.warn > 0 && <Badge tone="amber">{counts.warn} let op</Badge>}
-          {counts.down > 0 && <Badge tone="red">{counts.down} down</Badge>}
-          {counts.hidden > 0 && <Badge>{counts.hidden} verborgen</Badge>}
+          <Badge tone="green">{tr("p.homepage_apps.gezond", { ok: counts.ok })}</Badge>
+          {counts.warn > 0 && <Badge tone="amber">{tr("p.homepage_apps.let_op", { warn: counts.warn })}</Badge>}
+          {counts.down > 0 && <Badge tone="red">{tr("p.homepage_apps.down", { down: counts.down })}</Badge>}
+          {counts.hidden > 0 && <Badge>{tr("p.homepage_apps.verborgen", { hidden: counts.hidden })}</Badge>}
           <span className="text-slate-500">
-            API: <code className="text-xs">{d.base_path}/apps</code> en{" "}
+            API: <code className="text-xs">{d.base_path}/apps</code> {" "}{tr("p.homepage_apps.en")}{" "}
             <code className="text-xs">{d.base_path}/homepage/layout</code>{" "}
-            (tokens in Instellingen → Dashboard-API)
-          </span>
+            {tr("p.homepage_apps.tokens_in_instellingen_dashboard_api")}</span>
           <Input
             className="ml-auto w-60"
-            placeholder="Zoeken…"
+            placeholder={tr("p.homepage_apps.zoeken")}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
           />
@@ -112,11 +112,11 @@ export default function HomepageAppsPage() {
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>App</th>
-                  <th className={thClass}>Status</th>
-                  <th className={thClass}>Waar</th>
-                  <th className={thClass}>Adres</th>
-                  <th className={thClass}>Gevonden</th>
+                  <th className={thClass}>{tr("p.homepage_apps.app")}</th>
+                  <th className={thClass}>{tr("common.status")}</th>
+                  <th className={thClass}>{tr("common.waar")}</th>
+                  <th className={thClass}>{tr("common.adres")}</th>
+                  <th className={thClass}>{tr("p.homepage_apps.gevonden")}</th>
                   <th className={thClass}></th>
                 </tr>
               </thead>
@@ -138,10 +138,7 @@ export default function HomepageAppsPage() {
       ))}
       {d && d.apps.length === 0 && (
         <Alert kind="info">
-          Nog geen apps gevonden. De agents brengen hun diensten elke 5 minuten
-          in kaart (Publicatie → Diensten); daarna verschijnen de apps hier
-          vanzelf.
-        </Alert>
+          {tr("p.homepage_apps.nog_geen_apps_gevonden_de")}</Alert>
       )}
     </div>
   );
@@ -174,11 +171,11 @@ function AppRow({
         </td>
         <td className={tdClass}>
           <Badge tone={tone[app.status]}>
-            {app.gone ? "weg?" : app.status_label}
+            {app.gone ? tr("p.homepage_apps.weg") : app.status_label}
           </Badge>
           {app.hidden && (
             <span className="ml-1">
-              <Badge>verborgen</Badge>
+              <Badge>{tr("p.homepage_apps.verborgen_2")}</Badge>
             </span>
           )}
           {app.reason && (
@@ -189,8 +186,7 @@ function AppRow({
           {where}
           {app.active_node && app.cluster && (
             <div className="text-xs text-slate-500">
-              actief op {app.active_node}
-            </div>
+              {tr("p.homepage_apps.actief_op", { active_node: app.active_node })}</div>
           )}
         </td>
         <td className={tdClass}>
@@ -213,13 +209,13 @@ function AppRow({
           </Badge>
           {Object.keys(app.override).length > 0 && (
             <span className="ml-1">
-              <Badge tone="blue">bijgestuurd</Badge>
+              <Badge tone="blue">{tr("p.homepage_apps.bijgestuurd")}</Badge>
             </span>
           )}
         </td>
         <td className={tdClass}>
           <Button variant="ghost" onClick={onToggle}>
-            {open ? "Sluiten" : admin ? "Bijsturen" : "Details"}
+            {open ? tr("common.sluiten") : admin ? tr("p.homepage_apps.bijsturen") : tr("p.homepage_apps.details")}
           </Button>
         </td>
       </tr>
@@ -282,22 +278,21 @@ function AppEditor({
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <div className="space-y-3 text-sm">
-        <div className="font-medium">Waar het draait</div>
+        <div className="font-medium">{tr("p.homepage_apps.waar_het_draait")}</div>
         <ul className="space-y-1">
           {app.instances.map((i) => (
             <li key={i.node_id + String(i.port)}>
               <Badge tone={i.online ? "green" : "red"}>
-                {i.online ? "online" : "offline"}
+                {i.online ? tr("p.homepage_apps.online") : tr("common.offline")}
               </Badge>{" "}
-              {i.node}
-              {i.ip ? ` (${i.ip})` : ""} · poort {i.port}
+              {tr("p.homepage_apps.poort", { node: i.node, v: i.ip ? ` (${i.ip})` : "" })}{" "}{i.port}
               {i.http_status ? ` · HTTP ${i.http_status}` : ""}
               {i.container ? ` · container ${i.container}` : ""}
               {i.unit ? ` · unit ${i.unit}` : ""}
             </li>
           ))}
           {app.instances.length === 0 && (
-            <li className="text-slate-500">Niet meer gevonden.</li>
+            <li className="text-slate-500">{tr("p.homepage_apps.niet_meer_gevonden")}</li>
           )}
         </ul>
         {app.problems.length > 0 && (
@@ -307,7 +302,7 @@ function AppEditor({
             ))}
           </ul>
         )}
-        <div className="font-medium">Op de tegel ({shown.length}/8)</div>
+        <div className="font-medium">{tr("p.homepage_apps.op_de_tegel_8", { count: shown.length })}</div>
         <ul className="space-y-1">
           {shown.map((k) => (
             <li key={k} className="flex items-center gap-2">
@@ -318,14 +313,14 @@ function AppEditor({
                   <Button
                     variant="ghost"
                     onClick={() => move(k, -1)}
-                    aria-label="Hoger"
+                    aria-label={tr("p.homepage_apps.hoger")}
                   >
                     ↑
                   </Button>
                   <Button
                     variant="ghost"
                     onClick={() => move(k, 1)}
-                    aria-label="Lager"
+                    aria-label={tr("p.homepage_apps.lager")}
                   >
                     ↓
                   </Button>
@@ -333,8 +328,7 @@ function AppEditor({
                     variant="ghost"
                     onClick={() => setFields(shown.filter((x) => x !== k))}
                   >
-                    Weg
-                  </Button>
+                    {tr("p.homepage_apps.weg_2")}</Button>
                 </span>
               )}
             </li>
@@ -347,7 +341,7 @@ function AppEditor({
               e.target.value && setFields([...shown, e.target.value])
             }
           >
-            <option value="">Veld toevoegen…</option>
+            <option value="">{tr("p.homepage_apps.veld_toevoegen")}</option>
             {available.map((k) => (
               <option key={k} value={k}>
                 {data.fields[k].label} ({String(values[k])})
@@ -359,9 +353,9 @@ function AppEditor({
       {admin ? (
         <div className="space-y-3">
           <Field
-            label="Naam"
+            label={tr("common.naam")}
             htmlFor={`n-${app.key}`}
-            hint="Leeg = automatisch"
+            hint={tr("p.homepage_apps.leeg_automatisch")}
           >
             <Input
               id={`n-${app.key}`}
@@ -370,13 +364,13 @@ function AppEditor({
               onChange={(e) => setName(e.target.value)}
             />
           </Field>
-          <Field label="Groep" htmlFor={`g-${app.key}`}>
+          <Field label={tr("p.homepage_apps.groep")} htmlFor={`g-${app.key}`}>
             <Select
               id={`g-${app.key}`}
               value={group}
               onChange={(e) => setGroup(e.target.value)}
             >
-              <option value="">Automatisch ({app.group})</option>
+              <option value="">{tr("p.homepage_apps.automatisch", { group: app.group })}</option>
               {data.groups.map((g) => (
                 <option key={g} value={g}>
                   {g}
@@ -385,9 +379,9 @@ function AppEditor({
             </Select>
           </Field>
           <Field
-            label="Icoon"
+            label={tr("p.homepage_apps.icoon")}
             htmlFor={`i-${app.key}`}
-            hint="Naam uit dashboard-icons, zoals plex.png, of mdi-…"
+            hint={tr("p.homepage_apps.naam_uit_dashboard_icons_zoals")}
           >
             <Input
               id={`i-${app.key}`}
@@ -397,9 +391,9 @@ function AppEditor({
             />
           </Field>
           <Field
-            label="Adres"
+            label={tr("common.adres")}
             htmlFor={`u-${app.key}`}
-            hint="Leeg = het NPM-adres of het interne adres"
+            hint={tr("p.homepage_apps.leeg_het_npm_adres_of")}
           >
             <Input
               id={`u-${app.key}`}
@@ -408,7 +402,7 @@ function AppEditor({
               onChange={(e) => setUrl(e.target.value)}
             />
           </Field>
-          <Field label="Volgorde in de groep" htmlFor={`s-${app.key}`}>
+          <Field label={tr("p.homepage_apps.volgorde_in_de_groep")} htmlFor={`s-${app.key}`}>
             <Input
               id={`s-${app.key}`}
               type="number"
@@ -419,14 +413,13 @@ function AppEditor({
           {save.error && <Alert>{(save.error as Error).message}</Alert>}
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => submit({})} disabled={save.isPending}>
-              Bewaren
-            </Button>
+              {tr("common.bewaren_2")}</Button>
             <Button
               variant="secondary"
               onClick={() => submit({ hidden: !o.hidden })}
               disabled={save.isPending}
             >
-              {o.hidden ? "Weer tonen" : "Verbergen op de homepage"}
+              {o.hidden ? tr("p.homepage_apps.weer_tonen") : tr("p.homepage_apps.verbergen_op_de_homepage")}
             </Button>
             {Object.keys(o).length > 0 && (
               <Button
@@ -434,15 +427,13 @@ function AppEditor({
                 onClick={() => save.mutate({ key: app.key, override: {} })}
                 disabled={save.isPending}
               >
-                Alles automatisch
-              </Button>
+                {tr("p.homepage_apps.alles_automatisch")}</Button>
             )}
           </div>
         </div>
       ) : (
         <p className="text-sm text-slate-500">
-          Alleen een beheerder kan bijsturen.
-        </p>
+          {tr("p.homepage_apps.alleen_een_beheerder_kan_bijsturen")}</p>
       )}
     </div>
   );
@@ -451,18 +442,16 @@ function AppEditor({
 function Doubts({ data, admin }: { data: HomeAppsAdmin; admin: boolean }) {
   const decide = useDecideDoubt();
   return (
-    <Card title={`Twijfel (${data.doubts.length})`}>
+    <Card title={tr("p.homepage_apps.twijfel", { count: data.doubts.length })}>
       <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
-        Webdiensten die ClusterForge niet zeker als app herkent en die niet in
-        NPM gepubliceerd zijn. Maak er met één klik een tegel van, of negeer ze.
-      </p>
+        {tr("p.homepage_apps.webdiensten_die_clusterforge_niet_zeker")}</p>
       <div className="overflow-x-auto">
         <table className={tableClass}>
           <thead>
             <tr>
-              <th className={thClass}>Dienst</th>
-              <th className={thClass}>Waar</th>
-              <th className={thClass}>Antwoord</th>
+              <th className={thClass}>{tr("common.dienst")}</th>
+              <th className={thClass}>{tr("common.waar")}</th>
+              <th className={thClass}>{tr("p.homepage_apps.antwoord")}</th>
               <th className={thClass}></th>
             </tr>
           </thead>
@@ -493,8 +482,7 @@ function Doubts({ data, admin }: { data: HomeAppsAdmin; admin: boolean }) {
                           })
                         }
                       >
-                        Tegel maken
-                      </Button>
+                        {tr("p.homepage_apps.tegel_maken")}</Button>
                       <Button
                         variant="ghost"
                         disabled={decide.isPending}
@@ -502,8 +490,7 @@ function Doubts({ data, admin }: { data: HomeAppsAdmin; admin: boolean }) {
                           decide.mutate({ key: x.key, choice: "ignore" })
                         }
                       >
-                        Negeren
-                      </Button>
+                        {tr("common.negeren")}</Button>
                     </span>
                   )}
                 </td>

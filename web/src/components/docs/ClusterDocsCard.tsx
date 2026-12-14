@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Card } from "@/components/ui";
 import { docHref, formatTime, formatWhen, kindLabels, useDocIndex } from "@/lib/docs";
+import { tr } from "@/lib/tr";
 
 const chapters = ["architectuur", "draaiboek", "netwerk", "configuratie", "cronjobs", "herstel", "runbooks"];
 
@@ -14,11 +15,11 @@ export function ClusterDocsCard({ clusterId }: { clusterId: string }) {
   const c = index.data?.clusters.find((x) => x.id === clusterId);
   if (!c) return null;
   return (
-    <Card title="Documentatie">
+    <Card title={tr("c.docs.clusterdocscard.documentatie")}>
       <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
         {c.changed_at
-          ? `Laatst bijgewerkt op ${formatWhen(c.changed_at)}.`
-          : "Nog niet bewaard; de pagina toont hoe het er nu uitziet."}
+          ? tr("c.docs.clusterdocscard.laatst_bijgewerkt_op", { formatWhen: formatWhen(c.changed_at) })
+          : tr("c.docs.clusterdocscard.nog_niet_bewaard_de_pagina")}
         {c.queued_until && ` Een wijziging komt erin rond ${formatTime(c.queued_until)}.`}
       </p>
       <ul className="flex flex-wrap gap-2">
