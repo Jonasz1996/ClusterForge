@@ -170,7 +170,7 @@ func TestRenderCssthema(t *testing.T) {
 	if s := syncs[0]; s.Source != "/opt/cf-cssthema/files/" || s.Delete {
 		t.Errorf("sync instellingen: %+v", s)
 	}
-	if s := syncs[1]; s.Source != "/var/lib/cssthema/" || s.Delete || len(s.Exclude) != 2 {
+	if s := syncs[1]; s.Source != "/var/lib/cssthema/" || s.Delete || len(s.Exclude) != 1 || s.Exclude[0] != "/geinstalleerde-commit" {
 		t.Errorf("sync bestanden: %+v", s)
 	}
 
@@ -704,6 +704,10 @@ func TestCssthemaOvernemen(t *testing.T) {
 	}
 	if out, err := n.run("backup"); err != nil || !strings.Contains(out, "back-up klaar") {
 		t.Fatalf("backup: %v\n%s", err, out)
+	}
+	// Webcheck 13/12: het dashboard leest het tijdstip uit /var/lib/cssthema/laatste-backup.
+	if b, err := os.ReadFile(filepath.Join(n.dir, "data", "laatste-backup")); err != nil || !strings.HasPrefix(string(b), "20") {
+		t.Errorf("laatste-backup na de back-up: %v %q", err, b)
 	}
 	// Mislukt (back-upmap is een bestand): exit 1, zodat de unit faalt en ClusterForge meldt.
 	backups := filepath.Join(n.dir, "backups")
