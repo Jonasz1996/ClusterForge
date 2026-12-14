@@ -165,7 +165,7 @@ export function containerTone(
   )
     return "red";
   if (c.state === "exited")
-    return c.status?.startsWith(tr("l.stacks.exited_0")) ? "slate" : "red";
+    return c.status?.startsWith("Exited (0)") ? "slate" : "red";
   if (c.state === "paused" || c.health === "starting" || c.state === "created")
     return "amber";
   if (c.state === "running") return "green";

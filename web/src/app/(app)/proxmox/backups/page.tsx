@@ -54,7 +54,7 @@ function BackupsView({ dc }: { dc: Datacenter }) {
 
 function RestoreTests() {
   const jobs = useJobs({ limit: 200 });
-  const tests = (jobs.data ?? []).filter((j) => j.title.startsWith(tr("p.proxmox.backups.terugzettest")));
+  const tests = (jobs.data ?? []).filter((j) => j.title.startsWith("Terugzettest"));
   return (
     <Card title={tr("p.proxmox.backups.terugzettests")}>
       <p className="mb-3 text-sm text-slate-500">

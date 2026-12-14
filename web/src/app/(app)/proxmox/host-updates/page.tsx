@@ -213,7 +213,7 @@ function HostUpdatesView({ dc }: { dc: Datacenter }) {
       <RecentRounds />
 
       {confirm && (
-        <TypedConfirm title={tr("p.proxmox.host_updates.proxmox_hosts_bijwerken")} expect={dc.name} confirmLabel={tr("common.starten")} pending={busy} onConfirm={(t) => void start(t)} onClose={() => setConfirm(false)}>
+        <TypedConfirm title={"Proxmox-hosts bijwerken"} expect={dc.name} confirmLabel={tr("common.starten")} pending={busy} onConfirm={(t) => void start(t)} onClose={() => setConfirm(false)}>
           <p className="text-sm">
             {tr("p.proxmox.host_updates.clusterforge_werkt_na_elkaar_bij", { order: order.join(", ") })}{" "}{reboot === "never" ? tr("p.proxmox.host_updates.de_host_herstart_niet") : reboot === "always" ? tr("p.proxmox.host_updates.daarna_herstart_de_host") : tr("p.proxmox.host_updates.daarna_herstart_de_host_als")}.
           </p>
@@ -268,7 +268,7 @@ function PlanView({ plan }: { plan: HostUpdatePlan }) {
 
 function RecentRounds() {
   const jobs = useJobs({ limit: 200 });
-  const rounds = (jobs.data ?? []).filter((j) => j.title.startsWith(tr("p.proxmox.host_updates.proxmox_hosts_bijwerken"))).slice(0, 10);
+  const rounds = (jobs.data ?? []).filter((j) => j.title.startsWith("Proxmox-hosts bijwerken")).slice(0, 10);
   return (
     <Card title={tr("p.proxmox.host_updates.laatste_rondes")}>
       <QueryState q={jobs}>

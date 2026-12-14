@@ -404,10 +404,10 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
 
 // Statusfilter boven de tabel; "uit" zijn hosts die je uitzette.
 const filters = [
-  [tr("c.publish.cssthemalink.alle"), tr("common.alle_2")],
-  [tr("common.fout_2"), tr("c.publish.cssthemalink.fout")],
-  [tr("c.publish.cssthemalink.overgeslagen_2"), tr("c.publish.cssthemalink.overgeslagen")],
-  [tr("common.uit"), tr("common.uit_2")],
+  ["alle", tr("common.alle_2")],
+  ["fout", tr("c.publish.cssthemalink.fout")],
+  ["overgeslagen", tr("c.publish.cssthemalink.overgeslagen")],
+  ["uit", tr("common.uit_2")],
 ] as const;
 type Filter = (typeof filters)[number][0];
 
