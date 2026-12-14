@@ -14,7 +14,12 @@ package templates
 //   - een rkhunter-whitelist per template (bekende vals-positieven van
 //     Docker, PostgreSQL, keepalived en de app);
 //   - unattended-upgrades uit op een clusternode (keepalived): ClusterForge
-//     werkt die node per node bij, nooit alle leden tegelijk.
+//     werkt die node per node bij, nooit alle leden tegelijk;
+//   - nginx (webcheck 14/12, pentest: cipher_order niet afgedwongen): in
+//     http van /etc/nginx/nginx.conf alleen TLS 1.2/1.3, ECDHE-ciphers en
+//     ssl_prefer_server_ciphers on. Een site die zelf ssl_protocols of
+//     ssl_prefer_server_ciphers zet (zoals de TLS-config van een app),
+//     wint; dat hoort bij de app.
 //
 // De firewallregels (5432/3306/8008/514 alleen van clusternodes) staan in
 // internal/firewall (Templates).
@@ -68,7 +73,37 @@ type HardeningOptions struct {
 	Docker     bool
 	MariaDB    bool
 	Postfix    bool
+	Nginx      bool
 }
+
+// NginxCiphers is de cipherlijst voor nginx op de nodes en in NPM: Mozilla
+// "intermediate", alleen ECDHE, de sterkste eerst.
+const NginxCiphers = "ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256"
+
+// nginxTLSWant schrijft naar stdout hoe /etc/nginx/nginx.conf moet zijn:
+// de ssl_protocols-, ssl_ciphers- en ssl_prefer_server_ciphers-regels in
+// http vervangen door die van ClusterForge, direct na "http {".
+const nginxTLSWant = `nginx_tls_want() {
+  awk '
+    /# ClusterForge TLS/ { next }
+    /^[[:space:]]*ssl_(protocols|ciphers|prefer_server_ciphers)[[:space:]]/ && depth == 1 { next }
+    {
+      line = $0
+      sub(/#.*/, "", line)
+      print
+      if (!done && depth == 0 && line ~ /^[[:space:]]*http[[:space:]]*\{/) {
+        print "\t# ClusterForge TLS (webcheck 14/12): TLS 1.2/1.3, de server kiest de cipher."
+        print "\tssl_protocols TLSv1.2 TLSv1.3; # ClusterForge TLS"
+        print "\tssl_ciphers ` + NginxCiphers + `; # ClusterForge TLS"
+        print "\tssl_prefer_server_ciphers on; # ClusterForge TLS"
+        done = 1
+      }
+      n = gsub(/\{/, "{", line); m = gsub(/\}/, "}", line)
+      depth += n - m
+    }
+  ' "$1"
+}
+`
 
 // RkhunterWhitelist is de inhoud van /etc/rkhunter.conf.d/50-clusterforge.conf.
 func RkhunterWhitelist(o HardeningOptions) string {
@@ -141,6 +176,29 @@ if systemctl is-enabled -q apt-daily-upgrade.timer 2>/dev/null; then
 fi
 `)
 	}
+	if o.Nginx {
+		b.WriteString(nginxTLSWant)
+		b.WriteString(`# 6. nginx: TLS 1.2/1.3, ECDHE, de server kiest de cipher.
+f=/etc/nginx/nginx.conf
+if [ -f "$f" ] && command -v nginx >/dev/null 2>&1; then
+  tmp=$(mktemp "$f.cf-XXXXXX")
+  nginx_tls_want "$f" > "$tmp"
+  if cmp -s "$tmp" "$f"; then
+    rm -f "$tmp"
+  else
+    cp -p "$f" "$f.cf-bak"
+    cat "$tmp" > "$f" && rm -f "$tmp"
+    if nginx -t >/dev/null 2>&1; then
+      echo "nginx: TLS 1.2/1.3 en ssl_prefer_server_ciphers on in $f"
+      systemctl is-active -q nginx && systemctl reload nginx
+    else
+      cat "$f.cf-bak" > "$f"
+      echo "nginx: nginx -t weigert de TLS-regels; $f staat terug zoals het was"
+    fi
+  fi
+fi
+`)
+	}
 	b.WriteString("exit 0\n")
 	return b.String()
 }
@@ -163,6 +221,16 @@ if [ -d /etc/rkhunter.conf.d ] || command -v rkhunter >/dev/null 2>&1; then
 	b.WriteString("CF_RKHUNTER\nfi\n")
 	if o.Keepalived {
 		b.WriteString("systemctl is-enabled -q unattended-upgrades 2>/dev/null && exit 1\nsystemctl is-enabled -q apt-daily-upgrade.timer 2>/dev/null && exit 1\n")
+	}
+	if o.Nginx {
+		// Een vorige poging die nginx -t weigerde, staat in .cf-bak: niet
+		// elke Toepassen opnieuw proberen.
+		b.WriteString(nginxTLSWant)
+		b.WriteString(`f=/etc/nginx/nginx.conf
+if [ -f "$f" ] && command -v nginx >/dev/null 2>&1 && ! nginx_tls_want "$f" | cmp -s - "$f"; then
+  [ -f "$f.cf-bak" ] && cmp -s "$f.cf-bak" "$f" || exit 1
+fi
+`)
 	}
 	b.WriteString("exit 0\n")
 	return b.String()
@@ -201,6 +269,7 @@ func hardeningOptions(name string, steps []Step) HardeningOptions {
 	o.PostgreSQL = has("postgresql", "patroni")
 	o.MariaDB = has("mariadb")
 	o.Postfix = has("postfix")
+	o.Nginx = slices.ContainsFunc(steps, func(s Step) bool { return s.Package != nil && slices.Contains(s.Package.Names, "nginx") })
 	o.Docker = slices.ContainsFunc(steps, usesDocker)
 	return o
 }

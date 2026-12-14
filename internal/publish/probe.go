@@ -30,8 +30,11 @@ type Probe struct {
 	Error  string `json:"error,omitempty"`
 	// Refused: de agent weigerde de vraag zelf (zoals "ongeldig adres");
 	// dat zegt niets over het doel (8/12, media host 106).
-	Refused bool      `json:"refused,omitempty"`
-	At      time.Time `json:"at"`
+	Refused bool `json:"refused,omitempty"`
+	// Dup: de beveiligingsheaders die meer dan één keer kwamen (alleen bij
+	// een headerprobe, webcheck 14/12).
+	Dup []string  `json:"dup,omitempty"`
+	At  time.Time `json:"at"`
 }
 
 // Alive: het adres gaf een HTTP-antwoord (welke code ook).
@@ -71,7 +74,14 @@ type Probes map[string]Probe
 const (
 	probeFresh   = 10 * time.Minute
 	probePerTurn = 40
+	// Headerprobes: de voorkant van een host (https://<domein>/ via NPM),
+	// elk uur, hoogstens 20 per ronde.
+	headerFresh   = time.Hour
+	headerPerTurn = 20
 )
+
+// headerProbeKey is de sleutel van de headerprobe van een domein.
+func headerProbeKey(domain string) string { return "hdr:" + strings.ToLower(domain) }
 
 func targetURL(scheme, host string, port int) string {
 	if scheme == "" {
@@ -141,10 +151,28 @@ func (s *Service) ProbeTargets(ctx context.Context, st Settings) {
 			want[targetURL(h.guess.Scheme, h.guess.Host, h.guess.Port)] = true
 		}
 	}
+	// Headerprobes: elke host met een certificaat, op zijn eerste domein.
+	headers := map[string]string{}
+	for _, h := range ov.Hosts {
+		if !h.Enabled || h.CertID == 0 || len(h.Domains) == 0 {
+			continue
+		}
+		d := strings.ToLower(h.Domains[0])
+		if protocol.ValidDomain(d) && !strings.HasPrefix(d, "*") {
+			k := headerProbeKey(d)
+			want[k], headers[k] = true, d
+		}
+	}
 	now := s.Now()
-	var todo []string
+	var todo, todoHdr []string
 	for u := range want {
-		if p, ok := old[u]; !ok || now.Sub(p.At) > probeFresh {
+		p, ok := old[u]
+		switch {
+		case headers[u] != "":
+			if !ok || now.Sub(p.At) > headerFresh {
+				todoHdr = append(todoHdr, u)
+			}
+		case !ok || now.Sub(p.At) > probeFresh:
 			todo = append(todo, u)
 		}
 	}
@@ -152,27 +180,39 @@ func (s *Service) ProbeTargets(ctx context.Context, st Settings) {
 	if len(todo) > probePerTurn {
 		todo = todo[:probePerTurn]
 	}
+	sort.Strings(todoHdr)
+	if len(todoHdr) > headerPerTurn {
+		todoHdr = todoHdr[:headerPerTurn]
+	}
 	next := Probes{}
 	for u := range want {
 		if p, ok := old[u]; ok {
 			next[u] = p
 		}
 	}
-	if len(todo) > 0 {
+	if len(todo)+len(todoHdr) > 0 {
 		node, err := s.npmNode(ctx, st)
 		if err != nil {
 			return
 		}
-		for _, u := range todo {
-			res, err := s.web(ctx, node, protocol.WebRequest{Op: protocol.WebOpCheckURL, Check: probeCheck(u, names[u])})
+		probe := func(u string, c *protocol.WebCheck) {
+			res, err := s.web(ctx, node, protocol.WebRequest{Op: protocol.WebOpCheckURL, Check: c})
 			p := Probe{At: now}
 			switch {
 			case err != nil && res.Check == nil:
 				p.Error, p.Refused = trimText(err.Error(), 160), true
 			case res.Check != nil:
 				p.Status, p.Title, p.Error = res.Check.Status, trimText(res.Check.Title, 120), trimText(res.Check.Error, 160)
+				p.Dup = res.Check.DupHeaders
 			}
 			next[u] = p
+		}
+		for _, u := range todo {
+			probe(u, probeCheck(u, names[u]))
+		}
+		// De voorkant via NPM zelf (127.0.0.1 op de NPM-node).
+		for _, k := range todoHdr {
+			probe(k, &protocol.WebCheck{URL: "https://" + headers[k] + "/", Connect: "127.0.0.1"})
 		}
 	}
 	s.saveRead(ctx, "probes", next, nil)

@@ -58,6 +58,47 @@ params:
     default: 192.168.90.0/24 192.168.113.0/24 192.168.115.0/24
     optional: true
     pattern: '([0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?)( [0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?)*'
+  - name: security_headers
+    type: bool
+    label: Beveiligingsheaders centraal
+    help: >-
+      HSTS, Permissions-Policy en Content-Security-Policy-Report-Only op elke
+      proxy host en op de standaardpagina's van NPM, elk één keer (ook als de
+      dienst erachter hem twee keer stuurt). De HSTS-knop per proxy host in
+      NPM stuurt dan niets meer: deze waarde geldt overal.
+    default: true
+  - name: hsts
+    type: string
+    label: HSTS
+    help: Strict-Transport-Security, alleen over https. Preload pas als alle subdomeinen https hebben.
+    default: max-age=31536000; includeSubDomains
+    pattern: 'max-age=[0-9]{1,9}(; ?includeSubDomains)?(; ?preload)?'
+  - name: permissions_policy
+    type: string
+    label: Permissions-Policy
+    help: Alleen voor een dienst die zelf geen Permissions-Policy stuurt.
+    default: camera=(), microphone=(), geolocation=()
+    pattern: '[a-z-]+=\([a-z *.:/0-9-]*\)(, ?[a-z-]+=\([a-z *.:/0-9-]*\))*'
+  - name: permissions_allow
+    type: string
+    label: Geen Permissions-Policy voor
+    help: >-
+      Reguliere expressie op de hostnaam van hosts die camera, microfoon of
+      locatie nodig hebben (videogesprek, remote desktop, Home Assistant).
+      Leeg = alle hosts.
+    default: ^(media|rustdesk|remote|gaming|moonlight|homeassistant|ha)\.
+    optional: true
+    pattern: '[A-Za-z0-9.^$|()*+?\\-]{1,200}'
+  - name: csp_report_only
+    type: string
+    label: CSP (Report-Only)
+    help: >-
+      Content-Security-Policy-Report-Only voor een dienst die zelf geen CSP
+      stuurt. Report-Only blokkeert niets: de browser meldt alleen wat de
+      regel zou tegenhouden (console). Leeg = niet zetten.
+    default: "default-src 'self' https: data: blob: 'unsafe-inline' 'unsafe-eval'; connect-src 'self' https: wss:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https:"
+    optional: true
+    pattern: "[A-Za-z0-9 ;:'*./_+=-]{1,200}"
   - name: timezone
     type: string
     label: Tijdzone
@@ -98,8 +139,9 @@ params:
 roles:
   - name: node
     network:
-      # Let's Encrypt (ACME en OCSP); de backends komen uit publish_npm van de apps.
-      egress_fqdn: [acme-v02.api.letsencrypt.org, r10.o.lencr.org, r11.o.lencr.org]
+      # Let's Encrypt (ACME); de backends komen uit publish_npm van de apps.
+      # Let's Encrypt stopte in 2025 met OCSP: geen r10/r11.o.lencr.org meer.
+      egress_fqdn: [acme-v02.api.letsencrypt.org]
     count: "{{ .params.nodes }}"
     vm:
       cpu: "{{ .params.cpu }}"
@@ -126,6 +168,20 @@ roles:
           path: /usr/local/lib/clusterforge/npm-ctl.sh
           template: npm-ctl.sh.tmpl
           mode: "0755"
+      # TLS: de server kiest de cipher (pentest 14/12); compose.yaml zet dit
+      # bestand over dat van NPM.
+      - file:
+          path: /opt/cf-npm/ssl-ciphers.conf
+          template: ssl-ciphers.conf.tmpl
+      # Beveiligingsheaders voor alle proxy hosts (webcheck 14/12).
+      - file:
+          path: /usr/local/lib/clusterforge/npm-security.sh
+          template: npm-security.sh.tmpl
+          mode: "0755"
+      - command:
+          title: beveiligingsheaders van NPM
+          run: /usr/local/lib/clusterforge/npm-security.sh apply
+          unless: /usr/local/lib/clusterforge/npm-security.sh ok
       # De beheer-UI alleen vanaf admin_allow, in DOCKER-USER (Docker
       # omzeilt ufw; pentest 13/12).
       - file:

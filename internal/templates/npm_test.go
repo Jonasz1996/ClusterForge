@@ -663,3 +663,119 @@ case $op in
 esac
 `
 }
+
+// Beveiligingsheaders en ciphers (webcheck 14/12): het blok in
+// custom/http.conf, zonder de rest van dat bestand aan te raken.
+func TestNPMSecurity(t *testing.T) {
+	tpl, c := npmContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	ciphers := files["/opt/cf-npm/ssl-ciphers.conf"]
+	for _, w := range []string{"ssl_prefer_server_ciphers on;", "ssl_protocols TLSv1.2 TLSv1.3;", "ECDHE-ECDSA-AES256-GCM-SHA384"} {
+		if !strings.Contains(ciphers, w) {
+			t.Errorf("ssl-ciphers.conf mist %q:\n%s", w, ciphers)
+		}
+	}
+	if strings.Contains(ciphers, "DHE-RSA") && !strings.Contains(ciphers, "ECDHE-RSA") || strings.Contains(ciphers, ":DHE-") {
+		t.Errorf("geen DHE zonder EC: %s", ciphers)
+	}
+	if !strings.Contains(files["/opt/cf-npm/compose.yaml"], "/opt/cf-npm/ssl-ciphers.conf:/etc/nginx/conf.d/include/ssl-ciphers.conf:ro") {
+		t.Errorf("compose.yaml zet ssl-ciphers.conf niet:\n%s", files["/opt/cf-npm/compose.yaml"])
+	}
+	script := files["/usr/local/lib/clusterforge/npm-security.sh"]
+	for _, w := range []string{
+		`map $scheme $hsts_header_plain { default ""; }`, `map $scheme $hsts_header_subdomains { default ""; }`,
+		`https "max-age=31536000; includeSubDomains"`, `more_set_headers "Strict-Transport-Security: $cf_hsts";`,
+		`"~*^(media|rustdesk|remote|gaming|moonlight|homeassistant|ha)\." "";`, `default "camera=(), microphone=(), geolocation=()";`,
+		`more_set_headers "Permissions-Policy: $cf_pp";`, `"" "default-src 'self' https:`, `more_set_headers "Content-Security-Policy-Report-Only: $cf_csp_ro";`,
+	} {
+		if !strings.Contains(script, w) {
+			t.Errorf("npm-security.sh mist %q", w)
+		}
+	}
+	for _, bad := range []map[string]any{
+		{"permissions_policy": `camera=(self "https://x")`}, {"csp_report_only": `default-src "self"`},
+		{"hsts": "max-age=1; foo"}, {"permissions_allow": `a"b`}, {"csp_report_only": "a\nb"},
+	} {
+		in := map[string]any{"vip": "192.0.2.50"}
+		for k, v := range bad {
+			in[k] = v
+		}
+		if _, err := tpl.Validate(in); err == nil {
+			t.Errorf("aanvaard: %v", bad)
+		}
+	}
+
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "bin")
+	base := filepath.Join(dir, "opt")
+	custom := filepath.Join(base, "data", "nginx", "custom")
+	for _, d := range []string{bin, custom} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// NPM draait niet (docker ps leeg): alleen schrijven.
+	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte("#!/bin/sh\necho \"docker $*\" >> \""+dir+"/log\"\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	run := func(script string, args ...string) (string, error) {
+		p := filepath.Join(dir, "npm-security.sh")
+		if err := os.WriteFile(p, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command("/bin/sh", append([]string{p}, args...)...)
+		cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "CF_NPM_BASE="+base)
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	conf := filepath.Join(custom, "http.conf")
+	own := "# eigen regel van Jonas\nmap $host $x { default 1; }\n"
+	if err := os.WriteFile(conf, []byte(own), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(script, "ok"); err == nil {
+		t.Fatal("ok zonder blok")
+	}
+	if out, err := run(script, "apply"); err != nil || !strings.Contains(out, "NPM draait hier niet") {
+		t.Fatalf("apply: %v %s", err, out)
+	}
+	got, _ := os.ReadFile(conf)
+	if !strings.HasPrefix(string(got), own) || strings.Count(string(got), "# >>> ClusterForge beveiligingsheaders") != 1 {
+		t.Fatalf("http.conf:\n%s", got)
+	}
+	if out, err := run(script, "ok"); err != nil {
+		t.Fatalf("ok na apply: %v %s", err, out)
+	}
+	if out, _ := run(script, "apply"); !strings.Contains(out, "ongewijzigd") {
+		t.Errorf("tweede apply: %s", out)
+	}
+	// Uit: het blok weg, de eigen regels blijven.
+	tpl, c = npmContext(t, map[string]any{"security_headers": false})
+	files, _ = npmFiles(t, tpl, c)
+	if _, err := run(files["/usr/local/lib/clusterforge/npm-security.sh"], "apply"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(conf); string(got) != own {
+		t.Fatalf("na uit:\n%s", got)
+	}
+	// Zonder eigen regels: geen leeg bestand achterlaten.
+	_ = os.Remove(conf)
+	if out, err := run(files["/usr/local/lib/clusterforge/npm-security.sh"], "ok"); err != nil {
+		t.Errorf("ok zonder bestand en uit: %v %s", err, out)
+	}
+	if log, _ := os.ReadFile(filepath.Join(dir, "log")); strings.Contains(string(log), "exec") {
+		t.Errorf("docker exec terwijl NPM niet draait: %s", log)
+	}
+	if _, err := exec.LookPath("shellcheck"); err == nil {
+		p := filepath.Join(t.TempDir(), "npm-security.sh")
+		_ = os.WriteFile(p, []byte(script), 0o755)
+		if out, err := exec.Command("shellcheck", "-s", "sh", "-S", "warning", p).CombinedOutput(); err != nil {
+			t.Errorf("shellcheck:\n%s", out)
+		}
+	}
+	if d := os.Getenv("CF_NPM_DUMP"); d != "" {
+		for p, s := range map[string]string{"npm-security.sh": script, "ssl-ciphers.conf": ciphers} {
+			_ = os.WriteFile(filepath.Join(d, p), []byte(s), 0o755)
+		}
+	}
+}

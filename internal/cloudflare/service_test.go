@@ -39,6 +39,9 @@ type fakeCF struct {
 	mu      sync.Mutex
 	records []Record
 	posts   int
+	minTLS  string
+	// tlsDenied: het token mag de zone-instellingen niet wijzigen.
+	tlsDenied bool
 }
 
 func (f *fakeCF) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -65,6 +68,21 @@ func (f *fakeCF) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.records = append(f.records, x)
 		f.posts++
 		ok(x)
+	case r.URL.Path == "/zones/z1/settings/min_tls_version" && r.Method == http.MethodGet:
+		if f.minTLS == "" {
+			f.minTLS = "1.0"
+		}
+		ok(map[string]any{"id": "min_tls_version", "value": f.minTLS})
+	case r.URL.Path == "/zones/z1/settings/min_tls_version" && r.Method == http.MethodPatch:
+		if f.tlsDenied {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"success":false,"errors":[{"code":9109,"message":"Unauthorized to access requested resource"}]}`))
+			return
+		}
+		var x struct{ Value string }
+		_ = json.NewDecoder(r.Body).Decode(&x)
+		f.minTLS = x.Value
+		ok(map[string]any{"id": "min_tls_version", "value": f.minTLS})
 	case strings.HasPrefix(r.URL.Path, "/zones/z1/dns_records/") && r.Method == http.MethodPatch:
 		id := strings.TrimPrefix(r.URL.Path, "/zones/z1/dns_records/")
 		for i := range f.records {
@@ -144,14 +162,30 @@ func TestService(t *testing.T) {
 	}
 	s.Tick(ctx, true)
 	ns := s.Notices(ctx)
-	if len(ns) != 1 || ns[0].ID != "cloudflare-not-proxied" || ns[0].Names[0] != "oud.jbogaert.be" {
+	if len(ns) != 2 || ns[0].ID != "cloudflare-min-tls" || ns[1].ID != "cloudflare-not-proxied" || ns[1].Names[0] != "oud.jbogaert.be" {
 		t.Fatalf("melding: %+v", ns)
 	}
-	if cf.records[0].Proxied {
+	if cf.records[0].Proxied || cf.minTLS != "1.0" {
 		t.Fatal("nakijken mag niets veranderen")
 	}
-	if n, err := s.CheckRecords(ctx, events.System(), true); err != nil || n != 1 || !cf.records[0].Proxied {
-		t.Fatalf("proxied zetten: %v %d %+v", err, n, cf.records[0])
+	// Herstellen: oranje wolk en minimum TLS 1.2 (webcheck 14/12).
+	if n, err := s.CheckRecords(ctx, events.System(), true); err != nil || n != 2 || !cf.records[0].Proxied || cf.minTLS != "1.2" {
+		t.Fatalf("proxied zetten: %v %d %+v %s", err, n, cf.records[0], cf.minTLS)
+	}
+	if ns := s.Notices(ctx); len(ns) != 0 {
+		t.Errorf("na herstel: %+v", ns)
+	}
+	// Een token zonder Zone Settings: Edit: een melding met wat je zelf doet.
+	cf.minTLS, cf.tlsDenied = "1.0", true
+	if _, err := s.CheckRecords(ctx, events.System(), true); err != nil {
+		t.Fatal(err)
+	}
+	if ns := s.Notices(ctx); len(ns) != 1 || !strings.Contains(strings.Join(ns[0].Names, " "), "Zone Settings: Edit") {
+		t.Errorf("token zonder recht: %+v", ns)
+	}
+	cf.tlsDenied = false
+	if _, err := s.CheckRecords(ctx, events.System(), true); err != nil {
+		t.Fatal(err)
 	}
 	if ns := s.Notices(ctx); len(ns) != 0 {
 		t.Errorf("na herstel: %+v", ns)

@@ -159,6 +159,9 @@ func TestWebCheckURL(t *testing.T) {
 			return
 		}
 		w.Header().Set("Location", "https://auth.jbogaert.be/application/o/authorize/")
+		w.Header().Add("Strict-Transport-Security", "max-age=1")
+		w.Header().Add("Strict-Transport-Security", "max-age=2")
+		w.Header().Set("Permissions-Policy", "camera=()")
 		w.WriteHeader(http.StatusFound)
 	}))
 	defer srv.Close()
@@ -171,6 +174,9 @@ func TestWebCheckURL(t *testing.T) {
 	c := res.Check
 	if c == nil || c.Status != 302 || !strings.Contains(c.Location, "authorize") {
 		t.Fatalf("%+v", res)
+	}
+	if !c.HeadersChecked || len(c.DupHeaders) != 1 || c.DupHeaders[0] != "Strict-Transport-Security" {
+		t.Errorf("dubbele headers: %v %v", c.HeadersChecked, c.DupHeaders)
 	}
 	// Het testcertificaat is niet voor deze naam en niet vertrouwd.
 	if c.CertOK || c.CertError == "" || c.CertNotAfter == nil {

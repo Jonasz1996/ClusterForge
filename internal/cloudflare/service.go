@@ -368,12 +368,56 @@ func (s *Service) CheckRecords(ctx context.Context, actor events.Actor, fix bool
 		}
 	}
 	// Namen die niet meer gepubliceerd zijn, vallen weg.
-	_, _ = s.pool.Exec(ctx, `DELETE FROM cloudflare_records WHERE NOT (name = ANY($1))`, names)
+	_, _ = s.pool.Exec(ctx, `DELETE FROM cloudflare_records WHERE NOT (name = ANY($1)) AND name <> $2`, names, MinTLSName)
 	_, _ = s.pool.Exec(ctx, `UPDATE cloudflare_settings SET records_at = now()`)
 	if fix {
 		s.event(ctx, actor, "cloudflare.records_fixed", map[string]any{"fixed": fixed})
 	}
+	if s.checkMinTLS(ctx, actor, c, zid, fix) {
+		fixed++
+	}
 	return fixed, nil
+}
+
+// MinTLS is de minimale TLS-versie die ClusterForge op de zone zet
+// (webcheck 14/12: SSL Labs gaf B, Cloudflare liet TLS 1.0/1.1 toe).
+const MinTLS = "1.2"
+
+// MinTLSName is de regel in de lijst van records met de stand van de zone.
+const MinTLSName = "Minimum TLS-versie (zone)"
+
+// checkMinTLS kijkt de minimale TLS-versie van de zone na; met fix zet het
+// haar op MinTLS als ze lager staat (true = gezet). Een token zonder Zone
+// Settings: Edit geeft een melding: dan zet je het zelf in Cloudflare
+// (SSL/TLS → Edge Certificates → Minimum TLS Version).
+func (s *Service) checkMinTLS(ctx context.Context, actor events.Actor, c *Client, zid string, fix bool) bool {
+	cur, err := c.MinTLS(ctx, zid)
+	switch {
+	case err != nil:
+		s.saveRecord(ctx, MinTLSName, "error", minTLSHelp(err), nil)
+		return false
+	case cur >= MinTLS:
+		s.saveRecord(ctx, MinTLSName, "ok", "TLS "+cur+" of hoger", nil)
+		return false
+	case !fix:
+		s.saveRecord(ctx, MinTLSName, "tls_low", "staat op TLS "+cur+"; Herstellen zet "+MinTLS+" (SSL Labs geeft hoogstens B zolang TLS 1.0/1.1 aan staat)", nil)
+		return false
+	}
+	if err := c.SetMinTLS(ctx, zid, MinTLS); err != nil {
+		s.saveRecord(ctx, MinTLSName, "error", "staat op TLS "+cur+"; "+minTLSHelp(err), nil)
+		return false
+	}
+	s.event(ctx, actor, "cloudflare.min_tls_set", map[string]any{"from": cur, "to": MinTLS})
+	s.saveRecord(ctx, MinTLSName, "ok", "van TLS "+cur+" naar "+MinTLS+" gezet", nil)
+	return true
+}
+
+func minTLSHelp(err error) string {
+	var ae *APIError
+	if errors.As(err, &ae) && (ae.Status == http.StatusForbidden || ae.Status == http.StatusUnauthorized) {
+		return "het token mag de zone-instellingen niet lezen of wijzigen (Zone: Zone Settings: Edit ontbreekt); zet Minimum TLS Version op " + MinTLS + " in Cloudflare (SSL/TLS → Edge Certificates) of geef het token dat recht"
+	}
+	return "minimale TLS-versie niet te controleren: " + err.Error()
 }
 
 // --- Reeksen ----------------------------------------------------------------
@@ -727,6 +771,8 @@ func (s *Service) Notices(ctx context.Context) []Notice {
 	var off, miss, bad []string
 	for _, r := range v.Records {
 		switch r.State {
+		case "tls_low":
+			out = append(out, Notice{ID: "cloudflare-min-tls", Title: "Cloudflare laat TLS 1.0/1.1 toe", Detail: r.Detail + ". Publicatie → Cloudflare → Herstellen."})
 		case "not_proxied":
 			off = append(off, r.Name)
 		case "missing":

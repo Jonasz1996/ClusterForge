@@ -13,7 +13,7 @@
 #   npm-ctl.sh master | backup  keepalived: deze node kreeg of verloor het VIP
 #   npm-ctl.sh status           wat er op deze node staat
 #   npm-ctl.sh pull | pulled    het image van NPM halen / staat het er?
-#   npm-ctl.sh unchanged        draait NPM hier met de huidige image en compose.yaml?
+#   npm-ctl.sh unchanged        draait NPM hier met de huidige image, compose.yaml en ssl-ciphers.conf?
 #   npm-ctl.sh restart-if-changed
 #   npm-ctl.sh overnemen [<map> [letsencrypt-map]]
 #                               een bestaande NPM naar het cluster; zonder map die
@@ -55,6 +55,9 @@ IFACE='{{ .node.interface }}'
 # geeft deze node het af: zie better_has_vip en check.
 BETTER='{{ range .peers }}{{ if lt .index $.node.index }}{{ .address }} {{ end }}{{ end }}'
 YIELD=$STATE/yielded
+# De beveiligingsheaders (npm-security.sh): vóór NPM start, ook na een
+# failover met een oudere kopie.
+SECURITY=${CF_NPM_SECURITY:-/usr/local/lib/clusterforge/npm-security.sh}
 
 compose() { docker compose -p cf-npm --project-directory "$BASE" -f "$BASE/compose.yaml" "$@"; }
 has_vip() { ip -o addr show | grep -q " $VIP/"; }
@@ -104,7 +107,7 @@ foreign() {
     awk '$2 ~ /nginx-proxy-manager/ && $3 != "cf-npm" {print $1}'
 }
 fingerprint() {
-  { cat "$BASE/compose.yaml"; docker image inspect -f '{{"{{"}}.Id{{"}}"}}' "$IMAGE" 2>/dev/null; } | sha256sum | cut -d' ' -f1
+  { cat "$BASE/compose.yaml" "$BASE/ssl-ciphers.conf" 2>/dev/null; docker image inspect -f '{{"{{"}}.Id{{"}}"}}' "$IMAGE" 2>/dev/null; } | sha256sum | cut -d' ' -f1
 }
 
 # De ontvangen kopie op zijn plaats zetten, als ze nieuwer is dan wat hier
@@ -243,6 +246,7 @@ case "${1:-}" in
     if [ ! -f "$DB" ] && [ "$INDEX" != 1 ] && [ ! -f "$STATE/allow-empty" ]; then
       fail "hier staat nog geen configuratie (geen kopie ontvangen); NPM start niet leeg op deze node. Wil je toch een lege NPM hier: touch $STATE/allow-empty"
     fi
+    if [ -x "$SECURITY" ]; then "$SECURITY" install; fi
     fingerprint > "$HASH"
     date +%s > "$STARTED"
     rm -f "$UNHEALTHY"

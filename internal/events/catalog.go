@@ -302,6 +302,7 @@ var Known = map[string]Spec{
 	"cloudflare.record_created":          {CategorySecurity, "DNS-record bij Cloudflare gemaakt (proxied)"},
 	"cloudflare.record_proxied":          {CategorySecurity, "DNS-record bij Cloudflare op proxied gezet"},
 	"cloudflare.records_fixed":           {CategorySecurity, "DNS-records bij Cloudflare rechtgezet"},
+	"cloudflare.min_tls_set":             {CategorySecurity, "Minimum TLS-versie bij Cloudflare op 1.2 gezet"},
 	"cloudflare.ranges_changed":          {CategorySecurity, "IP-reeksen van Cloudflare gewijzigd"},
 	"cloudflare.realip_applied":          {CategorySecurity, "Echt bezoekers-IP achter Cloudflare toegepast op een node"},
 	"clusterforge.update_failed":         {CategoryJobs, "ClusterForge bijwerken mislukt (teruggedraaid)"},

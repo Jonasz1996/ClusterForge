@@ -142,6 +142,12 @@ func securityHeaders(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("X-Frame-Options", "DENY")
+		// Webcheck 14/12 (securityheaders B): HSTS en Permissions-Policy.
+		// HSTS telt alleen over https (achter NPM); een browser negeert het
+		// over http.
+		h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		// Zonder inline scripts; de pagina's van de webinterface krijgen
 		// van webui hun eigen beleid met de hashes van hun scripts.
 		h.Set("Content-Security-Policy", webui.BaseCSP)

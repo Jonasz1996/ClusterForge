@@ -133,3 +133,22 @@ func TestBuildHostsClusterVIP(t *testing.T) {
 		t.Errorf("storing: cleanup=%v %+v", hosts[0].Cleanup, hosts[0].Problems)
 	}
 }
+
+// Webcheck 14/12: dubbele beveiligingsheaders aan de voorkant (media
+// stuurde HSTS twee keer).
+func TestDupHeaders(t *testing.T) {
+	hosts := []HostView{
+		{ID: 1, Enabled: true, Domains: []string{"Media.jbogaert.be"}, Problems: []Problem{}},
+		{ID: 2, Enabled: true, Domains: []string{"home.jbogaert.be"}, Problems: []Problem{}},
+		{ID: 3, Enabled: false, Domains: []string{"oud.jbogaert.be"}, Problems: []Problem{}},
+	}
+	now := time.Now()
+	dupHeaders(hosts, Probes{
+		"hdr:media.jbogaert.be": {Status: 200, Dup: []string{"Strict-Transport-Security"}, At: now},
+		"hdr:home.jbogaert.be":  {Status: 200, At: now},
+		"hdr:oud.jbogaert.be":   {Status: 200, Dup: []string{"Permissions-Policy"}, At: now},
+	})
+	if len(hosts[0].Problems) != 1 || hosts[0].Problems[0].Code != "dubbele_header" || len(hosts[1].Problems) != 0 || len(hosts[2].Problems) != 0 {
+		t.Fatalf("%+v", hosts)
+	}
+}

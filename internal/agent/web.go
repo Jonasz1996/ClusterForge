@@ -199,6 +199,18 @@ func unwrapURLError(err error) error {
 // checkURL vraagt een adres op zoals een browser, zonder doorverwijzingen
 // te volgen. Een ongeldig certificaat komt in CertError; daarna probeert
 // hij zonder controle om toch de status te zien.
+// dupHeaders geeft de beveiligingsheaders die meer dan één keer in het
+// antwoord stonden (webcheck 14/12: media stuurde HSTS twee keer).
+func dupHeaders(h http.Header) []string {
+	var out []string
+	for _, name := range protocol.SecurityHeaders {
+		if len(h.Values(name)) > 1 {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
 func checkURL(ctx context.Context, dial dialFunc, c *protocol.WebCheck) protocol.WebCheckResult {
 	u, _ := url.Parse(c.URL)
 	port := u.Port()
@@ -256,6 +268,8 @@ func checkURL(ctx context.Context, dial dialFunc, c *protocol.WebCheck) protocol
 	out.Status = res.StatusCode
 	out.Location = res.Header.Get("Location")
 	out.Server = res.Header.Get("Server")
+	out.HeadersChecked = true
+	out.DupHeaders = dupHeaders(res.Header)
 	if res.TLS != nil && len(res.TLS.PeerCertificates) > 0 {
 		cert := res.TLS.PeerCertificates[0]
 		out.CertSubject = cert.Subject.CommonName
