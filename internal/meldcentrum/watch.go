@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/Jonasz1996/clusterforge/internal/mailrelay"
 	"github.com/Jonasz1996/clusterforge/internal/notify"
 )
@@ -58,6 +60,11 @@ func (s *Service) Tick(ctx context.Context) error {
 	if _, err := s.pool.Exec(ctx, `DELETE FROM notify_problems WHERE coalesce(resolved_at, last_at) < $1`, s.Now().Add(-30*24*time.Hour)); err != nil {
 		s.log.Warn("centrale meldingen: opruimen", "err", err)
 	}
+	exp, err := s.expired(ctx)
+	if err != nil {
+		s.log.Warn("centrale meldingen: verlopen problemen", "err", err)
+	}
+	msgs = append(msgs, exp...)
 	if len(msgs) == 0 || s.Notify == nil {
 		return nil
 	}
@@ -191,4 +198,34 @@ func (s *Service) ntfyHealthy() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.ntfyOK
+}
+
+// expiredBatch is het grootste aantal verlopen problemen dat één ronde sluit
+// (de eerste ronde na de update mag de gsm niet overspoelen).
+const expiredBatch = 25
+
+// expired sluit een alarm zonder eigen "voorbij"-melding dat Expire lang
+// niet terugkwam, met een "Opgelost" onder dezelfde probleem-ID. Webcheck
+// 14/12: ClusterForge zag zo'n probleem na 6 uur als voorbij, maar zei het
+// niet; het meldingscentrum van media hield er 89 open.
+func (s *Service) expired(ctx context.Context) ([]notify.Message, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+problemCols+` FROM notify_problems
+		WHERE resolved_at IS NULL AND NOT resolvable AND last_at < $1 ORDER BY last_at LIMIT $2`, s.Now().Add(-Expire), expiredBatch)
+	if err != nil {
+		return nil, err
+	}
+	ps, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (Problem, error) { return scanProblem(r) })
+	if err != nil {
+		return nil, err
+	}
+	var out []notify.Message
+	for _, p := range ps {
+		cluster := ""
+		if p.Cluster != nil {
+			cluster = p.Cluster.String()
+		}
+		out = append(out, notify.Message{Title: "Verlopen", Event: p.Event, Key: p.Key, Resolvable: true, Resolve: true, Cluster: cluster,
+			Body: "Niet meer gezien sinds " + p.LastAt.In(s.Loc).Format("02/01 15:04") + "; vanzelf gesloten."})
+	}
+	return out, nil
 }

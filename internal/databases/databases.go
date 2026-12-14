@@ -168,6 +168,12 @@ func expected(n store.ListDBCandidateNodesRow) []string {
 	return slices.Compact(set)
 }
 
+// expectedOn zijn de engines met een unit die volgens de facts draait of bij
+// het opstarten start (zonder de vorige sync).
+func expectedOn(n store.ListDBCandidateNodesRow) []string {
+	return expected(store.ListDBCandidateNodesRow{DbUnits: n.DbUnits})
+}
+
 func (s *Service) syncNode(ctx context.Context, n store.ListDBCandidateNodesRow) error {
 	now := s.Now()
 	mark := func(kind, msg string) error {
@@ -200,8 +206,15 @@ func (s *Service) syncNode(ctx context.Context, n store.ListDBCandidateNodesRow)
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		engines := []string{}
+		on := expectedOn(n)
 		for _, srv := range res.Servers {
 			if srv.Engine != protocol.DBMariaDB && srv.Engine != protocol.DBPostgreSQL {
+				continue
+			}
+			// Geïnstalleerd maar uit (niet actief, niet enabled): geen
+			// databaseserver, dus geen "socket ontbreekt" elke ronde
+			// (webcheck 14/12: kali).
+			if !srv.Running && srv.Active != "active" && srv.Active != "failed" && !slices.Contains(on, srv.Engine) {
 				continue
 			}
 			engines = append(engines, srv.Engine)

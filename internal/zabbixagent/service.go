@@ -274,7 +274,7 @@ func (s *Service) Enable(ctx context.Context, actor events.Actor, ids []uuid.UUI
 			return nil, err
 		}
 		if !n.Supported {
-			skipped = append(skipped, n.Hostname+": agent te oud (Nodes → Agents bijwerken)")
+			skipped = append(skipped, n.Hostname+": "+n.Unsupported)
 			continue
 		}
 		if err := s.enable(ctx, n); err != nil {
@@ -357,7 +357,7 @@ func (s *Service) Apply(ctx context.Context, actor events.Actor, id uuid.UUID) (
 	case !set.Ready():
 		return uuid.Nil, &FieldError{"vul eerst Server, het adres van de Zabbix API en het API-token in"}
 	case !n.Supported:
-		return uuid.Nil, &FieldError{n.Hostname + ": agent te oud (Nodes → Agents bijwerken)"}
+		return uuid.Nil, &FieldError{n.Hostname + ": " + n.Unsupported}
 	case !n.Online:
 		return uuid.Nil, &FieldError{n.Hostname + " is offline"}
 	case n.ApplyRunning:

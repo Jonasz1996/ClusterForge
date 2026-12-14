@@ -1438,10 +1438,11 @@ zabbix_export:
       - tag: component
         value: health
     - uuid: a2a7b6733867472a8fde1cd19dc74ee7
-      name: 'Media: DB-VIP bereikbaar (5432)'
-      type: SIMPLE
-      key: net.tcp.service[tcp,{$MD.DB.VIP},5432]
-      delay: 30s
+      name: 'Media: DB-VIP bereikbaar vanaf de nodes (5432)'
+      type: CALCULATED
+      key: media.cluster.dbvipready
+      delay: 1m
+      params: max(last_foreach(/*/media.db.vipready?[group="Media"]))
       value_type: UNSIGNED
       valuemap:
         name: MD ja/nee
@@ -1450,13 +1451,13 @@ zabbix_export:
         value: database
       triggers:
       - uuid: 08d0993f07b040dfb427a84eca255f45
-        expression: max(/Media platform cluster/net.tcp.service[tcp,{$MD.DB.VIP},5432],1m)=0
+        expression: max(/Media platform cluster/media.cluster.dbvipready,3m)=0
         name: 'Media: DB-VIP {$MD.DB.VIP}:5432 niet bereikbaar'
         priority: DISASTER
         tags:
         - tag: scope
           value: availability
-        description: De DB-VIP antwoordt niet .
+        description: Geen enkele node bereikt de database via de DB-VIP (pg_isready op de nodes). De Zabbix-server meet 5432 niet zelf; de firewall laat 5432 alleen voor de clusternodes toe.
     - uuid: d8fab7ffeb5143d5b11466504776254c
       name: 'Cluster: nodes met app-VIP'
       type: CALCULATED
@@ -1514,7 +1515,7 @@ zabbix_export:
         description: Zie keepalived conf.d-include en script cf_pg.
         dependencies:
         - name: 'Media: DB-VIP {$MD.DB.VIP}:5432 niet bereikbaar'
-          expression: max(/Media platform cluster/net.tcp.service[tcp,{$MD.DB.VIP},5432],1m)=0
+          expression: max(/Media platform cluster/media.cluster.dbvipready,3m)=0
     - uuid: 3471a88ca2664613a1556ad32f1ab59d
       name: 'Cluster: Patroni-leiders'
       type: CALCULATED

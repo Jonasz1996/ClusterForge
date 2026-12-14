@@ -1029,10 +1029,11 @@ zabbix_export:
       - tag: component
         value: health
     - uuid: a7d0d1366e0949049f3670ab3792bd4f
-      name: 'Vault-X: DB-VIP bereikbaar (5432)'
-      type: SIMPLE
-      key: net.tcp.service[tcp,{$VX.DB.VIP},5432]
-      delay: 30s
+      name: 'Vault-X: DB-VIP bereikbaar vanaf de nodes (5432)'
+      type: CALCULATED
+      key: vaultx.cluster.dbvipready
+      delay: 1m
+      params: max(last_foreach(/*/vaultx.db.vipready?[group="Vault-X"]))
       value_type: UNSIGNED
       valuemap:
         name: VX ja/nee
@@ -1041,13 +1042,13 @@ zabbix_export:
         value: database
       triggers:
       - uuid: be06d79ddda8423b8d45035176fdc7aa
-        expression: max(/Vault-X cluster/net.tcp.service[tcp,{$VX.DB.VIP},5432],1m)=0
+        expression: max(/Vault-X cluster/vaultx.cluster.dbvipready,3m)=0
         name: 'Vault-X: DB-VIP {$VX.DB.VIP}:5432 niet bereikbaar'
         priority: DISASTER
         tags:
         - tag: scope
           value: availability
-        description: De DB-VIP antwoordt niet .
+        description: Geen enkele node bereikt de database via de DB-VIP (pg_isready op de nodes). De Zabbix-server meet 5432 niet zelf; de firewall laat 5432 alleen voor de clusternodes toe.
     - uuid: 41e2a176766c47e786e8f9b4f7cefba5
       name: 'Cluster: nodes met app-VIP'
       type: CALCULATED
@@ -1105,7 +1106,7 @@ zabbix_export:
         description: Zie keepalived conf.d-include en script cf_pg.
         dependencies:
         - name: 'Vault-X: DB-VIP {$VX.DB.VIP}:5432 niet bereikbaar'
-          expression: max(/Vault-X cluster/net.tcp.service[tcp,{$VX.DB.VIP},5432],1m)=0
+          expression: max(/Vault-X cluster/vaultx.cluster.dbvipready,3m)=0
     - uuid: 8585306ff433490c95301624e773ca6d
       name: 'Cluster: Patroni-leiders'
       type: CALCULATED

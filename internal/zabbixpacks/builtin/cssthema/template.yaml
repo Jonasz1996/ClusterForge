@@ -1089,10 +1089,11 @@ zabbix_export:
       - tag: component
         value: health
     - uuid: 4e998a976a064834a21a07f222711683
-      name: 'cssthema: DB-VIP bereikbaar (5432)'
-      type: SIMPLE
-      key: net.tcp.service[tcp,{$CT.DB.VIP},5432]
-      delay: 30s
+      name: 'cssthema: DB-VIP bereikbaar vanaf de nodes (5432)'
+      type: CALCULATED
+      key: cssthema.cluster.dbvipready
+      delay: 1m
+      params: max(last_foreach(/*/cssthema.db.vipready?[group="cssthema"]))
       value_type: UNSIGNED
       valuemap:
         name: CT ja/nee
@@ -1101,13 +1102,13 @@ zabbix_export:
         value: database
       triggers:
       - uuid: 99ae826fe3164a6ea87c9481162287e2
-        expression: max(/cssthema cluster/net.tcp.service[tcp,{$CT.DB.VIP},5432],1m)=0
+        expression: max(/cssthema cluster/cssthema.cluster.dbvipready,3m)=0
         name: 'cssthema: DB-VIP {$CT.DB.VIP}:5432 niet bereikbaar'
         priority: DISASTER
         tags:
         - tag: scope
           value: availability
-        description: De DB-VIP antwoordt niet .
+        description: Geen enkele node bereikt de database via de DB-VIP (pg_isready op de nodes). De Zabbix-server meet 5432 niet zelf; de firewall laat 5432 alleen voor de clusternodes toe.
     - uuid: cdf3be9e43594334962701043f82ca29
       name: 'Cluster: nodes met app-VIP'
       type: CALCULATED
@@ -1165,7 +1166,7 @@ zabbix_export:
         description: Zie keepalived conf.d-include en script cf_pg.
         dependencies:
         - name: 'cssthema: DB-VIP {$CT.DB.VIP}:5432 niet bereikbaar'
-          expression: max(/cssthema cluster/net.tcp.service[tcp,{$CT.DB.VIP},5432],1m)=0
+          expression: max(/cssthema cluster/cssthema.cluster.dbvipready,3m)=0
     - uuid: 410b75c1f598497f88d93615819ea4ba
       name: 'Cluster: Patroni-leiders'
       type: CALCULATED

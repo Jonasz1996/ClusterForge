@@ -1,10 +1,14 @@
 -- name: ListDBCandidateNodes :many
 -- De nodes met een agent waarvan de facts een databaseserver tonen, of die
--- al een rij in db_servers hebben. db_units zijn die units uit de facts.
+-- al een rij in db_servers hebben. db_units zijn die units uit de facts,
+-- alleen als ze draaien of bij het opstarten starten: een geïnstalleerde maar
+-- uitgezette server (Kali: mariadb en postgresql staan er standaard op) is
+-- geen databasenode (webcheck 14/12).
 SELECT n.id, n.hostname, a.protocol_version AS agent_protocol, s.heartbeat_at,
        coalesce((SELECT array_agg(DISTINCT x ->> 'name' ORDER BY x ->> 'name')
                  FROM jsonb_array_elements(CASE WHEN jsonb_typeof(f.facts -> 'services') = 'array' THEN f.facts -> 'services' ELSE '[]'::jsonb END) x
-                 WHERE x ->> 'name' IN ('mariadb', 'mysql', 'postgresql', 'patroni') OR x ->> 'name' LIKE 'postgresql@%'),
+                 WHERE (x ->> 'name' IN ('mariadb', 'mysql', 'postgresql', 'patroni') OR x ->> 'name' LIKE 'postgresql@%')
+                   AND (x ->> 'active' IN ('active', 'activating', 'reloading', 'failed') OR x ->> 'enabled' = 'enabled')),
                 '{}')::text[] AS db_units,
        coalesce((SELECT array_agg(d.engine ORDER BY d.engine) FROM db_servers d WHERE d.node_id = n.id), '{}')::text[] AS known_engines
 FROM nodes n
@@ -13,7 +17,8 @@ LEFT JOIN node_status s ON s.node_id = n.id
 LEFT JOIN node_facts f ON f.node_id = n.id
 WHERE EXISTS (SELECT 1
               FROM jsonb_array_elements(CASE WHEN jsonb_typeof(f.facts -> 'services') = 'array' THEN f.facts -> 'services' ELSE '[]'::jsonb END) x
-              WHERE x ->> 'name' IN ('mariadb', 'mysql', 'postgresql', 'patroni') OR x ->> 'name' LIKE 'postgresql@%')
+              WHERE (x ->> 'name' IN ('mariadb', 'mysql', 'postgresql', 'patroni') OR x ->> 'name' LIKE 'postgresql@%')
+                AND (x ->> 'active' IN ('active', 'activating', 'reloading', 'failed') OR x ->> 'enabled' = 'enabled'))
    OR EXISTS (SELECT 1 FROM db_servers d WHERE d.node_id = n.id)
 ORDER BY lower(n.hostname);
 

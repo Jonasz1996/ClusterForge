@@ -246,6 +246,20 @@ func TestCentral(t *testing.T) {
 	if len(got) != 1 || !strings.HasPrefix(got[0]["message"].(string), "Nog steeds: 4 keer") {
 		t.Fatalf("na renotify: %+v", got)
 	}
+	// Webcheck 14/12: komt het alarm Expire lang niet terug, dan sluit
+	// ClusterForge het zelf met een Opgelost onder dezelfde ID.
+	clock = clock.Add(Expire + time.Minute)
+	if err := mc.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got = fake.take()
+	if len(got) != 1 || got[0]["topic"] != "databases" || !strings.HasPrefix(got[0]["title"].(string), "Opgelost: ") ||
+		!strings.Contains(got[0]["message"].(string), "vanzelf gesloten") {
+		t.Fatalf("verlopen: %+v", got)
+	}
+	if err := mc.Tick(ctx); err != nil || len(fake.take()) != 0 {
+		t.Fatalf("verlopen twee keer gesloten: %v", err)
+	}
 
 	// 3. Zabbix: wat ClusterForge zelf ziet (agent weg op een CF-node) gaat
 	// niet; een UPS zonder agent wel (hoog = 4, kanaal infra); een oud

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -52,7 +53,9 @@ type Node struct {
 	ClusterEnv  string     `json:"cluster_environment"`
 	Online      bool       `json:"online"`
 	Supported   bool       `json:"supported"`
-	Docker      bool       `json:"docker"`
+	// Unsupported: waarom niet (agent te oud, geen Linux, appliance).
+	Unsupported string `json:"unsupported,omitempty"`
+	Docker      bool   `json:"docker"`
 	// AgentService is de stand van zabbix-agent2 uit de heartbeat.
 	AgentService string `json:"agent_service"`
 	// Enabled: er is een rij (ClusterForge kent een sleutel voor de node).
@@ -169,12 +172,25 @@ func (s *Service) nodes(ctx context.Context, set Settings, sql string, args ...a
 			return nil, err
 		}
 		n.Supported = int(proto) >= protocol.RunSince
+		if !n.Supported {
+			n.Unsupported = "agent te oud (Nodes → Agents bijwerken)"
+		}
 		n.Online = hb != nil && now.Sub(*hb) <= status.HeartbeatLate
 		if len(facts) > 0 {
 			var f protocol.Facts
 			if json.Unmarshal(facts, &f) == nil {
 				n.Docker = f.Docker != nil
+				// Webcheck 14/12: "Zabbix-agent toepassen" mislukte elk uur
+				// op TrueNAS, OPNsense en een FreeBSD-agent ("beheerde
+				// cronjobs draaien alleen op Linux"); daar zet ClusterForge
+				// geen zabbix-agent2.
+				if why := NotManageable(f); why != "" {
+					n.Supported, n.Unsupported = false, why
+				}
 			}
+		}
+		if n.Supported && permanentError(n.ApplyError) {
+			n.Supported, n.Unsupported = false, "de agent op deze node draait geen Linux: ClusterForge zet daar geen zabbix-agent2"
 		}
 		if len(services) > 0 {
 			var m map[string]string
@@ -188,4 +204,20 @@ func (s *Service) nodes(ctx context.Context, set Settings, sql string, args ...a
 		out = append(out, n)
 	}
 	return out, rows.Err()
+}
+
+// NotManageable zegt waarom ClusterForge op een node geen zabbix-agent2
+// zet: een appliance (TrueNAS, OPNsense) of een node zonder Linux. Leeg =
+// het kan.
+func NotManageable(f protocol.Facts) string {
+	if app := f.Appliance(); app != "" {
+		return app + ": ClusterForge zet daar geen zabbix-agent2 (gebruik de Zabbix-agent of SNMP van het systeem zelf)"
+	}
+	return ""
+}
+
+// permanentError: de agent kan dit nooit (geen Linux-build); opnieuw
+// proberen heeft geen zin.
+func permanentError(e string) bool {
+	return strings.Contains(e, "alleen op Linux")
 }
