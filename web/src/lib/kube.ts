@@ -5,6 +5,7 @@ import { api, unwrap, type Me } from "./api/client";
 import type { components } from "./api/schema";
 import { meQueryKey, useMe } from "./auth";
 import { liveInterval, type MetricsRange } from "./inventory";
+import { tr } from "@/lib/tr";
 
 export type KubeClusterSummary = components["schemas"]["KubeClusterSummary"];
 export type KubeOverview = components["schemas"]["KubeOverview"];
@@ -678,14 +679,14 @@ export function useKubeLearning() {
 }
 
 export const stateInfo: Record<KubeWorkload["state"], { label: string; tone: Tone }> = {
-  ready: { label: "Klaar", tone: "green" },
-  rolling: { label: "Wordt bijgewerkt", tone: "blue" },
-  degraded: { label: "Niet alles draait", tone: "amber" },
-  stopped: { label: "Gestopt", tone: "slate" },
-  failed: { label: "Mislukt", tone: "red" },
-  running: { label: "Bezig", tone: "blue" },
-  suspended: { label: "Gepauzeerd", tone: "slate" },
-  scheduled: { label: "Ingepland", tone: "green" },
+  ready: { label: tr("common.klaar"), tone: "green" },
+  rolling: { label: tr("l.kube.wordt_bijgewerkt"), tone: "blue" },
+  degraded: { label: tr("l.kube.niet_alles_draait"), tone: "amber" },
+  stopped: { label: tr("common.gestopt"), tone: "slate" },
+  failed: { label: tr("common.mislukt_2"), tone: "red" },
+  running: { label: tr("common.bezig_2"), tone: "blue" },
+  suspended: { label: tr("common.gepauzeerd"), tone: "slate" },
+  scheduled: { label: tr("l.kube.ingepland"), tone: "green" },
 };
 
 // podTone kleurt de status van een pod zoals kubectl hem toont.
@@ -721,26 +722,26 @@ export function nsFlag(namespace: string) {
 
 // Uitleg over de statussen die een beginner het vaakst ziet.
 export const podStatusHelp: Record<string, string> = {
-  Running: "De containers draaien.",
-  Pending: "De pod wacht op een node met genoeg plaats, of het image wordt nog gedownload.",
-  ContainerCreating: "Het image wordt gedownload en de container gemaakt.",
+  Running: tr("l.kube.de_containers_draaien"),
+  Pending: tr("l.kube.de_pod_wacht_op_een"),
+  ContainerCreating: tr("l.kube.het_image_wordt_gedownload_en"),
   CrashLoopBackOff:
-    "De container start, crasht en Kubernetes probeert het steeds later opnieuw. Kijk in de logs waarom hij stopt.",
-  ImagePullBackOff: "Het image kan niet gedownload worden: een tikfout in de naam, een tag die niet bestaat of geen toegang.",
-  ErrImagePull: "Het image kan niet gedownload worden: een tikfout in de naam, een tag die niet bestaat of geen toegang.",
-  Completed: "De pod deed zijn werk en stopte netjes, zoals een Job hoort te doen.",
-  Error: "De container stopte met een fout.",
-  OOMKilled: "De container gebruikte meer geheugen dan zijn limiet en werd gestopt.",
-  Terminating: "De pod wordt gestopt.",
-  Unknown: "De node van de pod antwoordt niet; Kubernetes weet niet hoe het met de pod gaat.",
+    tr("l.kube.de_container_start_crasht_en"),
+  ImagePullBackOff: tr("l.kube.het_image_kan_niet_gedownload"),
+  ErrImagePull: tr("l.kube.het_image_kan_niet_gedownload"),
+  Completed: tr("l.kube.de_pod_deed_zijn_werk"),
+  Error: tr("l.kube.de_container_stopte_met_een"),
+  OOMKilled: tr("l.kube.de_container_gebruikte_meer_geheugen"),
+  Terminating: tr("l.kube.de_pod_wordt_gestopt"),
+  Unknown: tr("l.kube.de_node_van_de_pod"),
 };
 
 export const kindHelp: Record<KubeWorkload["kind"], string> = {
-  Deployment: "Houdt een aantal gelijke pods draaiend en vervangt ze stap voor stap bij een nieuwe versie. Voor de meeste apps.",
-  StatefulSet: "Zoals een Deployment, maar elke pod houdt zijn naam en eigen opslag. Voor databanken.",
-  DaemonSet: "Eén pod op elke node, zoals een agent voor logs of netwerk.",
-  CronJob: "Start volgens een schema een Job, zoals een back-up elke nacht.",
-  Job: "Draait een pod tot zijn werk af is en stopt dan.",
+  Deployment: tr("l.kube.houdt_een_aantal_gelijke_pods"),
+  StatefulSet: tr("l.kube.zoals_een_deployment_maar_elke"),
+  DaemonSet: tr("l.kube.een_pod_op_elke_node"),
+  CronJob: tr("l.kube.start_volgens_een_schema_een"),
+  Job: tr("l.kube.draait_een_pod_tot_zijn"),
 };
 
 // Namespaces van Kubernetes zelf; ze staan standaard verborgen.
@@ -764,40 +765,40 @@ export function roleLabel(roles: string[]) {
 
 // objectHelp legt een soort object uit, op de pagina van dat object.
 export const objectHelp: Record<string, string> = {
-  Pod: "Een pod is één of meer containers die samen op een node draaien, met een eigen IP-adres. Meestal maakt een ReplicaSet of een andere app hem; verdwijnt hij, dan komt er een nieuwe.",
+  Pod: tr("l.kube.een_pod_is_een_of"),
   Deployment:
-    "Een Deployment houdt een aantal gelijke pods draaiend. Bij een nieuwe versie maakt hij een nieuwe ReplicaSet en vervangt hij de pods stap voor stap.",
+    tr("l.kube.een_deployment_houdt_een_aantal"),
   ReplicaSet:
-    "Een ReplicaSet houdt een vast aantal pods van één versie draaiend. Je maakt hem zelden zelf: een Deployment doet dat, met een nieuwe per versie.",
+    tr("l.kube.een_replicaset_houdt_een_vast"),
   StatefulSet:
-    "Een StatefulSet is zoals een Deployment, maar elke pod houdt zijn naam (web-0, web-1) en zijn eigen volume. Voor databanken.",
-  DaemonSet: "Een DaemonSet draait één pod op elke node, zoals ServiceLB van k3s of een agent voor logs.",
-  Job: "Een Job draait pods tot hun werk af is. Lukt het niet, dan probeert hij het een paar keer opnieuw.",
-  CronJob: "Een CronJob maakt volgens een schema een Job, zoals een back-up elke nacht.",
-  Node: "Een node is een machine in het cluster. De kubelet daarop start de containers van de pods die Kubernetes er neerzet.",
+    tr("l.kube.een_statefulset_is_zoals_een"),
+  DaemonSet: tr("l.kube.een_daemonset_draait_een_pod"),
+  Job: tr("l.kube.een_job_draait_pods_tot"),
+  CronJob: tr("l.kube.een_cronjob_maakt_volgens_een"),
+  Node: tr("l.kube.een_node_is_een_machine"),
   Service:
-    "Een Service geeft een groep pods één vast adres en een naam in DNS. Hij kiest de pods op hun labels en verdeelt het verkeer over de pods die klaar zijn.",
+    tr("l.kube.een_service_geeft_een_groep"),
   Ingress:
-    "Een Ingress stuurt webverkeer op hostnaam en pad naar een Service. In k3s doet Traefik dat, op poort 80 en 443 van de nodes en dus van het VIP.",
+    tr("l.kube.een_ingress_stuurt_webverkeer_op"),
   PersistentVolumeClaim:
-    "Een PersistentVolumeClaim vraagt opslag voor een pod, zoals 1 GiB. Kubernetes bindt hem aan een volume; met local-path is dat een map op de schijf van één node.",
+    tr("l.kube.een_persistentvolumeclaim_vraagt_opslag"),
   PersistentVolume:
-    "Een PersistentVolume is echte opslag. Met local-path is het een map op één node: een pod met dit volume kan alleen op die node draaien.",
-  StorageClass: "Een StorageClass zegt hoe Kubernetes volumes maakt. In k3s is local-path de standaard: een map op de node.",
+    tr("l.kube.een_persistentvolume_is_echte_opslag"),
+  StorageClass: tr("l.kube.een_storageclass_zegt_hoe_kubernetes"),
   ConfigMap:
-    "Een ConfigMap bewaart instellingen als sleutels en waarden; een pod leest ze als omgevingsvariabelen of als bestanden.",
+    tr("l.kube.een_configmap_bewaart_instellingen_als"),
   Secret:
-    "Een Secret is zoals een ConfigMap, maar voor wachtwoorden en sleutels. ClusterForge toont nooit de waarden, alleen de sleutels en hoe lang ze zijn.",
+    tr("l.kube.een_secret_is_zoals_een"),
   Namespace:
-    "Een namespace is een map voor objecten. Namen zijn uniek per namespace, en je kunt rechten en quota per namespace zetten.",
+    tr("l.kube.een_namespace_is_een_map"),
 };
 
 // serviceTypeHelp legt de soorten Services uit.
 export const serviceTypeHelp: Record<string, string> = {
-  ClusterIP: "Alleen bereikbaar binnen het cluster, op een vast intern adres en een naam in DNS.",
-  NodePort: "Ook bereikbaar op een vaste poort (30000 tot 32767) van elke node.",
-  LoadBalancer: "Krijgt een adres buiten het cluster. In k3s doet ServiceLB dat met de adressen van de nodes.",
-  ExternalName: "Een naam in DNS die naar iets buiten het cluster wijst.",
+  ClusterIP: tr("l.kube.alleen_bereikbaar_binnen_het_cluster"),
+  NodePort: tr("l.kube.ook_bereikbaar_op_een_vaste"),
+  LoadBalancer: tr("l.kube.krijgt_een_adres_buiten_het"),
+  ExternalName: tr("l.kube.een_naam_in_dns_die"),
 };
 
 // useKubeUpgrade zegt welke k3s het cluster draait, wat de nodes melden en

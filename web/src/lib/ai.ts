@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 // De AI met het lokale model (plugin ai, Jonas 7/12): de assistent bij Wat
 // moet ik doen, de AI-scan, de voorstellen en het auditlog. ClusterForge
@@ -271,39 +272,39 @@ export const severities = ["kritiek", "hoog", "middel", "laag", "info"] as const
 export const severityOrder: Record<string, number> = { kritiek: 0, hoog: 1, middel: 2, laag: 3, info: 4 };
 
 export const actionStatusLabel: Record<string, string> = {
-  pending: "wacht op bevestiging",
-  running: "loopt",
-  done: "uitgevoerd",
-  failed: "mislukt",
-  rejected: "geweigerd",
-  expired: "verlopen",
+  pending: tr("l.ai.wacht_op_bevestiging"),
+  running: tr("common.loopt"),
+  done: tr("l.ai.uitgevoerd"),
+  failed: tr("common.mislukt"),
+  rejected: tr("l.ai.geweigerd"),
+  expired: tr("common.verlopen"),
 };
 
 export const jobStatusLabel: Record<string, string> = {
-  queued: "in de wachtrij",
-  running: "bezig",
-  done: "klaar",
-  failed: "mislukt",
-  timeout: "te lang gewacht",
-  canceled: "geannuleerd",
+  queued: tr("l.ai.in_de_wachtrij"),
+  running: tr("common.bezig"),
+  done: tr("l.ai.klaar"),
+  failed: tr("common.mislukt"),
+  timeout: tr("l.ai.te_lang_gewacht"),
+  canceled: tr("l.ai.geannuleerd"),
 };
 
 export const sourceLabel: Record<string, string> = {
-  assistant: "AI-assistent",
-  scan: "AI-scan",
-  diagnose: "AI-diagnose",
-  cve: "AI-CVE-check",
+  assistant: tr("l.ai.ai_assistent"),
+  scan: tr("l.ai.ai_scan"),
+  diagnose: tr("l.ai.ai_diagnose"),
+  cve: tr("l.ai.ai_cve_check"),
   api: "AI-API",
-  gui: "webinterface",
+  gui: tr("l.ai.webinterface"),
 };
 
 export const auditKindLabel: Record<string, string> = {
-  read: "gelezen",
-  model: "model gevraagd",
-  propose: "voorgesteld",
-  execute: "uitgevoerd",
-  reject: "geweigerd",
-  guard: "tegengehouden",
+  read: tr("l.ai.gelezen"),
+  model: tr("l.ai.model_gevraagd"),
+  propose: tr("l.ai.voorgesteld"),
+  execute: tr("l.ai.uitgevoerd"),
+  reject: tr("l.ai.geweigerd"),
+  guard: tr("l.ai.tegengehouden"),
   killswitch: "kill-switch",
 };
 

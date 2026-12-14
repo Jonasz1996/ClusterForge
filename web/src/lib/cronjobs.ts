@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 export type CronGroup = components["schemas"]["CronGroup"];
 export type CronJob = components["schemas"]["CronJob"];
@@ -13,11 +14,11 @@ export type CronWarning = components["schemas"]["CronWarning"];
 type Tone = "slate" | "green" | "amber" | "red" | "blue";
 
 export const resultInfo: Record<CronJobNode["last_result"], { label: string; tone: Tone }> = {
-  "": { label: "Nog niet gedraaid", tone: "slate" },
-  ok: { label: "Gelukt", tone: "green" },
-  failed: { label: "Mislukt", tone: "red" },
-  running: { label: "Loopt", tone: "blue" },
-  started: { label: "Gestart", tone: "slate" },
+  "": { label: tr("l.cronjobs.nog_niet_gedraaid"), tone: "slate" },
+  ok: { label: tr("common.gelukt"), tone: "green" },
+  failed: { label: tr("common.mislukt_2"), tone: "red" },
+  running: { label: tr("common.loopt_2"), tone: "blue" },
+  started: { label: tr("common.gestart"), tone: "slate" },
 };
 
 export const sourceLabel: Record<CronJob["source"], string> = {
@@ -45,7 +46,7 @@ export function useRefreshCronjobs() {
   return useMutation({
     mutationFn: async () => {
       const res = await api.POST("/cronjobs/refresh");
-      if (res.error) throw new Error("Opnieuw lezen mislukt");
+      if (res.error) throw new Error(tr("l.cronjobs.opnieuw_lezen_mislukt"));
     },
     onSuccess: () => {
       setTimeout(() => void qc.invalidateQueries({ queryKey: ["cronjobs"] }), 3_000);
@@ -88,24 +89,24 @@ export type ManagedCronJobInput = components["schemas"]["ManagedCronJobInput"];
 export type CronRunSummary = components["schemas"]["CronRunSummary"];
 
 export const runResultInfo: Record<CronRunSummary["result"], { label: string; tone: Tone }> = {
-  running: { label: "Loopt", tone: "blue" },
-  ok: { label: "Gelukt", tone: "green" },
-  failed: { label: "Mislukt", tone: "red" },
-  skipped: { label: "Overgeslagen", tone: "amber" },
-  timeout: { label: "Tijdslimiet", tone: "red" },
-  stopped: { label: "Gestopt", tone: "amber" },
+  running: { label: tr("common.loopt_2"), tone: "blue" },
+  ok: { label: tr("common.gelukt"), tone: "green" },
+  failed: { label: tr("common.mislukt_2"), tone: "red" },
+  skipped: { label: tr("common.overgeslagen"), tone: "amber" },
+  timeout: { label: tr("l.cronjobs.tijdslimiet"), tone: "red" },
+  stopped: { label: tr("common.gestopt"), tone: "amber" },
 };
 
 export const runReasonLabel: Record<CronRunSummary["reason"], string> = {
-  schedule: "volgens schema",
-  manual: "met de hand",
-  retry: "herhaling",
+  schedule: tr("l.cronjobs.volgens_schema"),
+  manual: tr("common.met_de_hand"),
+  retry: tr("l.cronjobs.herhaling"),
 };
 
 export const runOnLabel: Record<ManagedCronJob["run_on"], string> = {
-  vip: "Op de node met het VIP",
-  node: "Op één node",
-  all: "Op alle nodes",
+  vip: tr("l.cronjobs.op_de_node_met_het"),
+  node: tr("l.cronjobs.op_een_node"),
+  all: tr("l.cronjobs.op_alle_nodes"),
 };
 
 const managedKey = ["cron-jobs"] as const;
@@ -316,9 +317,9 @@ export type CronSyncResult = components["schemas"]["CronSyncResult"];
 export type ManagedCronSyncInput = components["schemas"]["ManagedCronSyncInput"];
 
 export const syncResultInfo: Record<CronSyncResult["result"], { label: string; tone: Tone }> = {
-  ok: { label: "Gelukt", tone: "green" },
-  failed: { label: "Mislukt", tone: "red" },
-  refused: { label: "Geweigerd", tone: "amber" },
+  ok: { label: tr("common.gelukt"), tone: "green" },
+  failed: { label: tr("common.mislukt_2"), tone: "red" },
+  refused: { label: tr("common.geweigerd"), tone: "amber" },
 };
 
 // useCronSyncPlan vraagt bij elke node van een sync na of hij klaar is.

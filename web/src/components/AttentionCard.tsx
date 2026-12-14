@@ -32,6 +32,7 @@ import {
 } from "@/lib/attentionGroup";
 import { copyText } from "@/lib/clipboard";
 import { usePluginOn } from "@/lib/plugins";
+import { tr } from "@/lib/tr";
 
 // Zoeken en groeperen verschijnen pas vanaf zoveel regels (backlog 48).
 const toolsFrom = 6;
@@ -183,7 +184,7 @@ export function AttentionCard() {
       <div className="flex items-start gap-3">
         <span
           role="img"
-          aria-label={it.tone === "red" ? "ernstig" : "waarschuwing"}
+          aria-label={it.tone === "red" ? tr("c.attentioncard.ernstig") : tr("common.waarschuwing_2")}
           className={cx(
             "mt-1.5 size-2.5 shrink-0 rounded-full",
             it.tone === "red" ? "bg-red-500" : "bg-amber-400",
@@ -198,18 +199,17 @@ export function AttentionCard() {
               {it.title}
             </Link>
             {it.impact === "service_ok" && (
-              <Badge tone="green">dienst werkt</Badge>
+              <Badge tone="green">{tr("c.attentioncard.dienst_werkt")}</Badge>
             )}
             {it.impact === "service_down" && (
-              <Badge tone="red">dienst plat</Badge>
+              <Badge tone="red">{tr("c.attentioncard.dienst_plat")}</Badge>
             )}
             {it.since && (
               <span
                 className="text-xs text-slate-400"
-                title={`Sinds ${new Date(it.since).toLocaleString("nl-BE")}`}
+                title={tr("c.attentioncard.sinds", { v: new Date(it.since).toLocaleString("nl-BE") })}
               >
-                sinds {since(it.since)}
-              </span>
+                {tr("c.attentioncard.sinds_2", { since: since(it.since) })}</span>
             )}
           </div>
           {it.detail && (
@@ -221,15 +221,13 @@ export function AttentionCard() {
               href={it.href}
               className="rounded-md px-1.5 py-0.5 text-xs text-brand-700 hover:bg-brand-50 dark:text-sky-300 dark:hover:bg-slate-700"
             >
-              Openen ›
-            </Link>
+              {tr("c.attentioncard.openen")}</Link>
             {ai && (
               <Link
                 href={`/ai?vraag=${encodeURIComponent(aiQuestion(it))}`}
                 className="rounded-md px-1.5 py-0.5 text-xs text-brand-700 hover:bg-brand-50 dark:text-sky-300 dark:hover:bg-slate-700"
               >
-                Vraag de AI
-              </Link>
+                {tr("c.attentioncard.vraag_de_ai")}</Link>
             )}
             {isAdmin && (
               <button
@@ -237,8 +235,7 @@ export function AttentionCard() {
                 onClick={() => setSnooze(it)}
                 className="rounded-md px-1.5 py-0.5 text-xs text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700"
               >
-                Wegzetten…
-              </button>
+                {tr("c.attentioncard.wegzetten")}</button>
             )}
             {it.help && (
               <button
@@ -247,8 +244,7 @@ export function AttentionCard() {
                 aria-expanded={open === it.id}
                 className="rounded-md px-1.5 py-0.5 text-xs text-brand-700 hover:bg-brand-50 dark:text-sky-300 dark:hover:bg-slate-700"
               >
-                Uitleg
-              </button>
+                {tr("common.uitleg")}</button>
             )}
           </div>
           {it.help && open === it.id && (
@@ -262,19 +258,16 @@ export function AttentionCard() {
   );
 
   return (
-    <Card title="Wat moet ik doen">
-      {q.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
+    <Card title={tr("c.attentioncard.wat_moet_ik_doen")}>
+      {q.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
       {q.isError && (
         <Alert>
-          Kon niet nagaan wat aandacht vraagt. Ververs de pagina; lukt het dan
-          nog niet, kijk of de server draait.
-        </Alert>
+          {tr("c.attentioncard.kon_niet_nagaan_wat_aandacht")}</Alert>
       )}
       {q.data && items.length === 0 && (
         <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-300">
           <span className="size-2 rounded-full bg-emerald-500" aria-hidden />
-          Niets dat nu een actie vraagt.
-        </p>
+          {tr("c.attentioncard.niets_dat_nu_een_actie")}</p>
       )}
       {tools && (
         <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -289,8 +282,8 @@ export function AttentionCard() {
                 e.currentTarget.blur();
               }
             }}
-            placeholder="Zoeken in de lijst… (z)"
-            aria-label="Zoeken in Wat moet ik doen"
+            placeholder={tr("c.attentioncard.zoeken_in_de_lijst_z")}
+            aria-label={tr("c.attentioncard.zoeken_in_wat_moet_ik")}
             aria-keyshortcuts="z"
             aria-controls="attention-list"
             className="max-w-xs"
@@ -298,21 +291,20 @@ export function AttentionCard() {
           <Select
             value={group}
             onChange={(e) => pickGroup(e.target.value as "tone" | "topic")}
-            aria-label="Groeperen"
+            aria-label={tr("c.attentioncard.groeperen")}
             className="w-auto"
           >
-            <option value="tone">Op dringendheid</option>
-            <option value="topic">Op onderwerp</option>
+            <option value="tone">{tr("c.attentioncard.op_dringendheid")}</option>
+            <option value="topic">{tr("c.attentioncard.op_onderwerp")}</option>
           </Select>
           <span className="text-xs text-slate-500" aria-live="polite">
-            {query ? `${shown.length} van ${items.length}` : ""}
+            {query ? tr("c.attentioncard.van", { count: shown.length, count2: items.length }) : ""}
           </span>
         </div>
       )}
       {tools && shown.length === 0 && (
         <p className="text-sm text-slate-500">
-          Niets gevonden voor &quot;{query}&quot;.
-        </p>
+          {tr("c.attentioncard.niets_gevonden_voor", { query })}</p>
       )}
       <div id="attention-list">
         {tools && group === "topic" ? (
@@ -339,8 +331,7 @@ export function AttentionCard() {
                   id="attn-h-now"
                   className="mb-1 text-xs font-semibold tracking-wide text-red-700 uppercase dark:text-red-300"
                 >
-                  Nu doen
-                </h3>
+                  {tr("c.attentioncard.nu_doen")}</h3>
                 <ul className="-mx-2 space-y-0.5">{now.map(row)}</ul>
               </section>
             )}
@@ -353,8 +344,7 @@ export function AttentionCard() {
                   id="attn-h-later"
                   className="mb-1 text-xs font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-300"
                 >
-                  Mag even wachten
-                </h3>
+                  {tr("c.attentioncard.mag_even_wachten")}</h3>
                 <ul className="-mx-2 space-y-0.5">{later.map(row)}</ul>
               </section>
             )}
@@ -368,20 +358,18 @@ export function AttentionCard() {
             onClick={() =>
               void copyText(
                 attentionText(shown, window.location.origin),
-                "Lijst gekopieerd als tekst",
+                tr("c.attentioncard.lijst_gekopieerd_als_tekst"),
               )
             }
             className="rounded-md px-1.5 py-0.5 text-xs text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700"
           >
-            Kopieer als tekst
-          </button>
+            {tr("c.attentioncard.kopieer_als_tekst")}</button>
         </div>
       )}
       {away.length > 0 && (
         <details className="mt-4 text-sm">
           <summary className="cursor-pointer text-xs text-slate-500">
-            Weggezet ({away.length})
-          </summary>
+            {tr("c.attentioncard.weggezet", { count: away.length })}</summary>
           <ul className="mt-1 space-y-1">
             {away.map((z) => (
               <li
@@ -390,7 +378,7 @@ export function AttentionCard() {
               >
                 <span className="font-medium">{z.title}</span>
                 <span className="text-slate-500">
-                  tot{" "}
+                  {tr("common.tot_2")}{" "}
                   {new Date(z.until).toLocaleString("nl-BE", {
                     weekday: "short",
                     day: "numeric",
@@ -398,8 +386,7 @@ export function AttentionCard() {
                     hour: "2-digit",
                     minute: "2-digit",
                   })}
-                  , door {z.created_by || "?"}: {z.reason}
-                </span>
+                  {tr("c.attentioncard.door", { created_by: z.created_by || "?", reason: z.reason })}</span>
                 {isAdmin && (
                   <button
                     type="button"
@@ -408,15 +395,14 @@ export function AttentionCard() {
                     onClick={async () => {
                       if (
                         await askConfirm(
-                          `'${z.title}' terugzetten in Wat moet ik doen?`,
-                          { title: "Terugzetten", confirmLabel: "Terugzetten" },
+                          tr("c.attentioncard.terugzetten_in_wat_moet_ik", { title: z.title }),
+                          { title: tr("common.terugzetten"), confirmLabel: tr("common.terugzetten") },
                         )
                       )
                         unsnooze.mutate(z.item_id);
                     }}
                   >
-                    terugzetten
-                  </button>
+                    {tr("common.terugzetten_2")}</button>
                 )}
               </li>
             ))}
@@ -456,7 +442,7 @@ function SnoozeModal({
   const [days, setDays] = useState<1 | 7>(1);
   const [reason, setReason] = useState("");
   return (
-    <Modal title="Regel wegzetten" onClose={onClose}>
+    <Modal title={tr("c.attentioncard.regel_wegzetten")} onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -469,25 +455,21 @@ function SnoozeModal({
         }}
       >
         <p className="text-sm">
-          <span className="font-medium">{item.title}</span> verdwijnt uit Wat
-          moet ik doen en uit de tellers in het menu. Ze komt vanzelf terug na
-          de gekozen tijd, of meteen als er meer bij komt dan nu ({item.count}).
-          Wie wegzet en waarom, staat in het logboek.
-        </p>
-        <Field label="Hoe lang" htmlFor="snooze-days">
+          <span className="font-medium">{item.title}</span> {" "}{tr("c.attentioncard.verdwijnt_uit_wat_moet_ik", { count: item.count })}</p>
+        <Field label={tr("c.attentioncard.hoe_lang")} htmlFor="snooze-days">
           <Select
             id="snooze-days"
             value={days}
             onChange={(e) => setDays(Number(e.target.value) as 1 | 7)}
           >
-            <option value={1}>1 dag</option>
-            <option value={7}>1 week</option>
+            <option value={1}>{tr("c.attentioncard.n1_dag")}</option>
+            <option value={7}>{tr("c.attentioncard.n1_week")}</option>
           </Select>
         </Field>
         <Field
-          label="Reden"
+          label={tr("common.reden")}
           htmlFor="snooze-reason"
-          hint="Bv. nieuwe SSD besteld, levering vrijdag"
+          hint={tr("c.attentioncard.bv_nieuwe_ssd_besteld_levering")}
         >
           <Input
             id="snooze-reason"
@@ -500,11 +482,9 @@ function SnoozeModal({
         {m.isError && <Alert>{(m.error as Error).message}</Alert>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button type="submit" disabled={m.isPending || !reason.trim()}>
-            Wegzetten
-          </Button>
+            {tr("c.attentioncard.wegzetten_2")}</Button>
         </div>
       </form>
     </Modal>

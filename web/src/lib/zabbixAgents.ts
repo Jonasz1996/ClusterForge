@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 export type ZabbixAgentsOverview =
   components["schemas"]["ZabbixAgentsOverview"];
@@ -58,17 +59,17 @@ export function zabbixAgentState(n: ZabbixAgentNode): {
   label: string;
   tone: Tone;
 } {
-  if (n.apply_running) return { label: "Bezig", tone: "blue" };
+  if (n.apply_running) return { label: tr("common.bezig_2"), tone: "blue" };
   if (!n.enabled)
     return n.agent_service
-      ? { label: "Niet beheerd", tone: "slate" }
-      : { label: "Geen agent", tone: "slate" };
-  if (!n.managed) return { label: "Niet meer beheerd", tone: "slate" };
-  if (n.apply_failed_at && n.pending) return { label: "Mislukt", tone: "red" };
+      ? { label: tr("l.zabbixagents.niet_beheerd"), tone: "slate" }
+      : { label: tr("common.geen_agent"), tone: "slate" };
+  if (!n.managed) return { label: tr("l.zabbixagents.niet_meer_beheerd"), tone: "slate" };
+  if (n.apply_failed_at && n.pending) return { label: tr("common.mislukt_2"), tone: "red" };
   if (n.pending)
     return {
-      label: n.applied_at ? "Nog toe te passen" : "Nog te installeren",
+      label: n.applied_at ? tr("l.zabbixagents.nog_toe_te_passen") : tr("l.zabbixagents.nog_te_installeren"),
       tone: "amber",
     };
-  return { label: "In orde", tone: "green" };
+  return { label: tr("common.in_orde"), tone: "green" };
 }

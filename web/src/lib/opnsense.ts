@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { api, getCsrfToken, unwrap, apiFetch } from "./api/client";
 import type { Job } from "./proxmox";
+import { tr } from "@/lib/tr";
 
 // Fase 34: OPNsense-firewalls via de agent op elke firewall. Lezen gaat
 // langs de lokale OPNsense-API (/opnsense/firewalls/{id}/api); veranderen
@@ -342,8 +343,8 @@ export function useOpnKey(id: string) {
 export const roleLabel: Record<string, string> = {
   master: "MASTER",
   backup: "BACKUP",
-  mixed: "gemengd",
-  "": "geen CARP",
+  mixed: tr("l.opnsense.gemengd"),
+  "": tr("l.opnsense.geen_carp"),
 };
 
 export function revisionTime(t: number) {
@@ -466,9 +467,9 @@ export async function downloadOpnBackup(id: string, code: string) {
   });
   if (!res.ok) {
     const e = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(e?.message ?? `Downloaden mislukt (${res.status})`);
+    throw new Error(e?.message ?? tr("l.opnsense.downloaden_mislukt", { status: res.status }));
   }
-  const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "config.xml";
+  const name = /filename="([^"]+)"/.exec(res.headers.get(tr("l.opnsense.content_disposition")) ?? "")?.[1] ?? "config.xml";
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement("a");
   a.href = url;

@@ -3,6 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 export type ClusterComponent = components["schemas"]["ClusterComponent"];
 export type ComponentTemplate = components["schemas"]["ComponentTemplate"];
@@ -32,19 +33,19 @@ export type DatabaseBackup = components["schemas"]["DatabaseBackup"];
 type Tone = "slate" | "green" | "amber" | "red" | "blue";
 
 export const stateInfo: Record<string, { label: string; tone: Tone }> = {
-  installing: { label: "Wordt geïnstalleerd", tone: "blue" },
-  applying: { label: "Wordt toegepast", tone: "blue" },
-  ready: { label: "Klaar", tone: "green" },
-  failed: { label: "Mislukt", tone: "red" },
+  installing: { label: tr("l.components.wordt_geinstalleerd"), tone: "blue" },
+  applying: { label: tr("common.wordt_toegepast"), tone: "blue" },
+  ready: { label: tr("common.klaar"), tone: "green" },
+  failed: { label: tr("common.mislukt_2"), tone: "red" },
 };
 
-export const roleLabel: Record<string, string> = { data: "data", arbiter: "scheidsrechter" };
+export const roleLabel: Record<string, string> = { data: tr("l.components.data"), arbiter: tr("l.components.scheidsrechter") };
 
 // healthInfo is wat de bewaking laatst zag; leeg toont niets.
 export const healthInfo: Record<string, { label: string; tone: Tone }> = {
-  healthy: { label: "Gezond", tone: "green" },
-  degraded: { label: "Verminderd", tone: "amber" },
-  down: { label: "Down", tone: "red" },
+  healthy: { label: tr("common.gezond"), tone: "green" },
+  degraded: { label: tr("common.verminderd"), tone: "amber" },
+  down: { label: tr("common.down"), tone: "red" },
 };
 
 // useComponentMetrics haalt de grafieken van een database, met een lijn per
@@ -94,11 +95,11 @@ export function useClusterComponents(clusterId: string) {
 
 // Wat de taak met een node doet bij opnieuw starten.
 export const recoverAction: Record<string, string> = {
-  begin: "begint het cluster",
-  join: "sluit aan",
-  none: "doet al mee",
-  skip: "doet niet mee",
-  later: "na het lezen van de positie",
+  begin: tr("l.components.begint_het_cluster"),
+  join: tr("l.components.sluit_aan"),
+  none: tr("l.components.doet_al_mee"),
+  skip: tr("l.components.doet_niet_mee"),
+  later: tr("l.components.na_het_lezen_van_de"),
 };
 
 export const positionFrom: Record<string, string> = {
@@ -420,11 +421,11 @@ export function useDropUser(clusterId: string, componentId: string) {
 // connectionText is wat een app nodig heeft om te verbinden.
 export function connectionText(c: { address: string; port: number; database?: string; user: string; password: string }) {
   return [
-    `Host: ${c.address}`,
-    `Poort: ${c.port}`,
-    ...(c.database ? [`Database: ${c.database}`] : []),
-    `Gebruiker: ${c.user}`,
-    `Wachtwoord: ${c.password}`,
+    tr("l.components.host", { address: c.address }),
+    tr("l.components.poort", { port: c.port }),
+    ...(c.database ? [tr("l.components.database", { database: c.database })] : []),
+    tr("l.components.gebruiker", { user: c.user }),
+    tr("l.components.wachtwoord", { password: c.password }),
   ].join("\n");
 }
 
@@ -501,15 +502,15 @@ export function useDatabaseBackups() {
 }
 
 export const dumpStatus: Record<string, { label: string; tone: Tone }> = {
-  running: { label: "bezig", tone: "blue" },
-  ok: { label: "goed", tone: "green" },
-  suspect: { label: "verdacht", tone: "amber" },
-  failed: { label: "mislukt", tone: "red" },
+  running: { label: tr("common.bezig"), tone: "blue" },
+  ok: { label: tr("l.components.goed"), tone: "green" },
+  suspect: { label: tr("l.components.verdacht"), tone: "amber" },
+  failed: { label: tr("common.mislukt"), tone: "red" },
 };
 
 export const dumpFreshness: Record<string, { label: string; tone: Tone }> = {
-  ok: { label: "vers", tone: "green" },
-  stale: { label: "te oud", tone: "amber" },
-  missing: { label: "geen dump", tone: "red" },
-  off: { label: "uit", tone: "slate" },
+  ok: { label: tr("l.components.vers"), tone: "green" },
+  stale: { label: tr("l.components.te_oud"), tone: "amber" },
+  missing: { label: tr("l.components.geen_dump"), tone: "red" },
+  off: { label: tr("common.uit"), tone: "slate" },
 };

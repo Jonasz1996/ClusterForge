@@ -1,29 +1,30 @@
 import type { AttentionItem } from "@/lib/attention";
+import { tr } from "@/lib/tr";
 
 // Backlog 48: zoeken en groeperen in "Wat moet ik doen". Het onderwerp komt
 // uit de link van de regel: die wijst naar de pagina waar je het oplost.
 
 const topics: [prefix: string, label: string][] = [
-  ["/clusters", "Clusters"],
-  ["/nodes", "Nodes"],
-  ["/back-ups", "Back-ups"],
-  ["/pbs", "Back-ups"],
-  ["/databases", "Databases"],
-  ["/updates", "Updates"],
-  ["/onderhoud", "Onderhoud en capaciteit"],
-  ["/incidenten", "Incidenten"],
-  ["/kwetsbaarheden", "Beveiliging"],
-  ["/firewall", "Beveiliging"],
-  ["/logboek", "Beveiliging"],
-  ["/crowdsec", "Beveiliging"],
-  ["/soc", "Beveiliging"],
-  ["/certificaten", "Certificaten"],
-  ["/zabbix", "Bewaking"],
-  ["/monitoring", "Bewaking"],
-  ["/logs", "Bewaking"],
-  ["/proxmox", "Proxmox"],
-  ["/instellingen", "Instellingen"],
-  ["/taken", "Taken"],
+  ["/clusters", tr("common.clusters")],
+  ["/nodes", tr("common.nodes")],
+  ["/back-ups", tr("common.back_ups")],
+  ["/pbs", tr("common.back_ups")],
+  ["/databases", tr("common.databases")],
+  ["/updates", tr("common.updates")],
+  ["/onderhoud", tr("l.attentiongroup.onderhoud_en_capaciteit")],
+  ["/incidenten", tr("common.incidenten")],
+  ["/kwetsbaarheden", tr("common.beveiliging")],
+  ["/firewall", tr("common.beveiliging")],
+  ["/logboek", tr("common.beveiliging")],
+  ["/crowdsec", tr("common.beveiliging")],
+  ["/soc", tr("common.beveiliging")],
+  ["/certificaten", tr("common.certificaten")],
+  ["/zabbix", tr("l.attentiongroup.bewaking")],
+  ["/monitoring", tr("l.attentiongroup.bewaking")],
+  ["/logs", tr("l.attentiongroup.bewaking")],
+  ["/proxmox", tr("common.proxmox")],
+  ["/instellingen", tr("common.instellingen")],
+  ["/taken", tr("common.taken")],
 ];
 
 export function attentionTopic(it: AttentionItem): string {
@@ -31,7 +32,7 @@ export function attentionTopic(it: AttentionItem): string {
   for (const [p, label] of topics) {
     if (path === p || path.startsWith(p + "/")) return label;
   }
-  return "Overige";
+  return tr("l.attentiongroup.overige");
 }
 
 // matches zoekt in titel, detail en uitleg, zonder hoofdletters of accenten.
@@ -94,6 +95,6 @@ export function attentionText(
     if (extra.length) parts.push(`  ${extra.join(" · ")}`);
     return parts.join("\n");
   };
-  const head = `Wat moet ik doen (${new Date(now).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" })}): ${red.length} rood, ${rest.length} oranje`;
+  const head = tr("l.attentiongroup.wat_moet_ik_doen_rood", { v: new Date(now).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" }), count: red.length, count2: rest.length });
   return [head, "", ...[...red, ...rest].map(line)].join("\n");
 }

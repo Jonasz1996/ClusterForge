@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 export type FailoverTest = components["schemas"]["FailoverTest"];
 export type FailoverTestInput = components["schemas"]["FailoverTestInput"];
@@ -23,8 +24,8 @@ export const runResults: Record<TestRunResult, { label: string; tone: Tone }> = 
   warning: { label: "WAARSCHUWING", tone: "amber" },
   fail: { label: "FAIL", tone: "red" },
   error: { label: "ERROR", tone: "red" },
-  skipped: { label: "Overgeslagen", tone: "slate" },
-  canceled: { label: "Afgebroken", tone: "slate" },
+  skipped: { label: tr("common.overgeslagen"), tone: "slate" },
+  canceled: { label: tr("l.failover.afgebroken"), tone: "slate" },
 };
 
 // De tests horen bij het cluster, zodat de live stream ze met de rest van
@@ -128,15 +129,15 @@ export function useRestoreTestRun() {
 // unitOf is wat de test stopt: keepalived, de gekozen dienst of de VM. Bij
 // alles herstarten is het de dienst van de database.
 export function unitOf(t: Pick<FailoverTest, "scenario" | "service">) {
-  if (t.scenario === "vm_hard_stop") return "de VM";
+  if (t.scenario === "vm_hard_stop") return tr("l.failover.de_vm");
   return t.scenario === "keepalived_stop" ? "keepalived" : t.service;
 }
 
 // stillDown zegt wat er mogelijk nog uit staat als het herstel niet lukte.
 export function stillDown(def: Pick<FailoverDefinition, "scenario" | "unit"> | null | undefined, hostname: string) {
-  if (def?.scenario === "vm_hard_stop") return `de VM van ${hostname} staat mogelijk nog uit`;
-  if (def?.scenario === "restart_all") return "de database draait mogelijk nog niet weer op alle nodes";
-  return `${def?.unit || "de dienst"} staat mogelijk nog uit op ${hostname}`;
+  if (def?.scenario === "vm_hard_stop") return tr("l.failover.de_vm_van_staat_mogelijk", { hostname });
+  if (def?.scenario === "restart_all") return tr("l.failover.de_database_draait_mogelijk_nog");
+  return tr("l.failover.staat_mogelijk_nog_uit_op", { unit: def?.unit || "de dienst", hostname });
 }
 
 // windowSeconds is hoe lang de meting hoogstens duurt; zo lang kan het VIP
@@ -154,15 +155,15 @@ export function longAgo(at: string | null | undefined, now = Date.now()) {
 }
 
 export function probeText(p: FailoverProbe) {
-  if (p.tcp) return `TCP-poort ${p.tcp.port}`;
-  if (p.http) return `HTTP ${p.http.path} geeft ${p.http.expect}`;
+  if (p.tcp) return tr("l.failover.tcp_poort", { port: p.tcp.port });
+  if (p.http) return tr("l.failover.http_geeft", { path: p.http.path, expect: p.http.expect });
   return "";
 }
 
 // list maakt van ["a", "b", "c"] "a, b en c".
 export function list(items: string[]) {
   if (items.length <= 1) return items.join("");
-  return `${items.slice(0, -1).join(", ")} en ${items[items.length - 1]}`;
+  return tr("l.failover.en", { items: items.slice(0, -1).join(", "), v: items[items.length - 1] });
 }
 
 // seconds toont milliseconden zoals de server: "3,4 s", "20 s", "3 min" of
@@ -181,17 +182,17 @@ export function seconds(ms: number) {
 function restartConfirmText(t: FailoverTest, db: string) {
   const back =
     t.service === "mariadb"
-      ? "Galera komt na een herstart van alle nodes meestal niet vanzelf terug; ClusterForge begint het dan opnieuw op de node met de nieuwste data, zoals de bewaking. "
-      : "Patroni kiest daarna zelf weer een primary. ";
+      ? tr("l.failover.galera_komt_na_een_herstart")
+      : tr("l.failover.patroni_kiest_daarna_zelf_weer");
   return (
     `Alle nodes van ${db} herstarten tegelijk, zoals na een stroomonderbreking. Alles wat erop draait, ook de app, is weg tot ze terug zijn, ` +
     `en ${t.vip_address} is zo lang onbereikbaar. ` +
     back +
     `Verwacht: ${db} is binnen ${seconds(t.max_takeover_seconds * 1000)} weer gezond. ` +
     `Lukt dat niet, dan stopt de meting na ${seconds(windowSeconds(t.max_takeover_seconds, t.scenario) * 1000)}; ` +
-    "daarna wacht ClusterForge tot alles terug is en zet het de database recht. " +
+    tr("l.failover.daarna_wacht_clusterforge_tot_alles") +
     `Een datanode schrijft tot hij herstart elke halve seconde een rij in ${db} via ${t.vip_address}; ` +
-    "daarna kijkt ClusterForge na of elke bevestigde rij er nog is."
+    tr("l.failover.daarna_kijkt_clusterforge_na_of")
   );
 }
 
@@ -199,7 +200,7 @@ function restartConfirmText(t: FailoverTest, db: string) {
 // eigenaar nu heeft.
 export function confirmText(t: FailoverTest, options: FailoverOptions) {
   if (t.scenario === "restart_all") {
-    return restartConfirmText(t, options.vips.find((v) => v.id === t.vip_id)?.database || "de database");
+    return restartConfirmText(t, options.vips.find((v) => v.id === t.vip_id)?.database || tr("l.failover.de_database"));
   }
   const owner = t.vip_owner;
   const owned = owner ? options.vips.filter((v) => v.owner_hostname === owner).map((v) => v.address) : [t.vip_address];
@@ -209,13 +210,13 @@ export function confirmText(t: FailoverTest, options: FailoverOptions) {
       ? `De VM van ${owner ?? `de eigenaar van ${t.vip_address}`} wordt via Proxmox hard uitgezet, zoals bij een stroomonderbreking` +
         (owner ? `; hij heeft nu ${vips}. ` : ". ")
       : `${unitOf(t)} wordt gestopt ${owner ? `op ${owner}, nu eigenaar van ${vips}` : `op de eigenaar van ${t.vip_address}`}. `;
-  const back = t.scenario === "vm_hard_stop" ? "start ClusterForge de VM weer" : `zet ClusterForge ${unitOf(t)} weer aan`;
+  const back = t.scenario === "vm_hard_stop" ? tr("l.failover.start_clusterforge_de_vm_weer") : tr("l.failover.zet_clusterforge_weer_aan", { unitOf: unitOf(t) });
   const db = options.vips.find((v) => v.id === t.vip_id)?.database;
   return (
     fault +
-    `Verwacht: een andere node neemt binnen ${t.max_takeover_seconds} s over` +
+    tr("l.failover.verwacht_een_andere_node_neemt", { max_takeover_seconds: t.max_takeover_seconds }) +
     (t.expect_failback ? ` en daarna gaat het VIP terug naar ${owner ?? "de oorspronkelijke node"}. ` : ". ") +
-    `Lukt dat niet, dan is ${t.vip_address} hoogstens ${windowSeconds(t.max_takeover_seconds)} s onbereikbaar; daarna ${back}.` +
+    tr("l.failover.lukt_dat_niet_dan_is", { vip_address: t.vip_address, windowSeconds: windowSeconds(t.max_takeover_seconds), back }) +
     (db ? ` Een andere datanode schrijft ondertussen elke halve seconde een rij in ${db} via ${t.vip_address}.` : "")
   );
 }
@@ -225,16 +226,16 @@ export function confirmText(t: FailoverTest, options: FailoverOptions) {
 export function serverGoneText(t: FailoverTest) {
   if (t.scenario === "restart_all") {
     return (
-      "Valt ClusterForge tijdens de test weg, dan komen de nodes toch terug. " +
+      tr("l.failover.valt_clusterforge_tijdens_de_test") +
       (t.service === "mariadb"
-        ? "Galera begint dan pas opnieuw als ClusterForge terug is: de bewaking doet dat zodra ze weer draait."
-        : "Patroni kiest zelf weer een primary; de rijen worden dan niet nagekeken.")
+        ? tr("l.failover.galera_begint_dan_pas_opnieuw")
+        : tr("l.failover.patroni_kiest_zelf_weer_een"))
     );
   }
-  const owner = t.vip_owner ?? "de eigenaar";
-  const what = t.scenario === "vm_hard_stop" ? `de VM van ${owner}` : `${unitOf(t)} op ${owner}`;
+  const owner = t.vip_owner ?? tr("l.failover.de_eigenaar");
+  const what = t.scenario === "vm_hard_stop" ? tr("l.failover.de_vm_van", { owner }) : tr("l.failover.op", { unitOf: unitOf(t), owner });
   return (
     `Valt ClusterForge tijdens de test weg, dan blijft ${t.vip_address} bereikbaar op de andere node. ` +
-    `Alleen staat ${what} dan uit, dus er is geen reservenode tot ClusterForge terug is en herstelt.`
+    tr("l.failover.alleen_staat_dan_uit_dus", { what })
   );
 }

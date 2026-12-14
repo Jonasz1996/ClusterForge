@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { api, unwrap } from "./api/client";
 import type { Job } from "./proxmox";
+import { tr } from "@/lib/tr";
 
 // Fase 32: Proxmox Backup Server via de agent op de server. Lezen gaat met
 // proxmox-backup-debug api get langs /pbs/servers/{id}/api; veranderen als
@@ -211,36 +212,36 @@ export function pbsTaskFailed(t: PbsTask) {
 }
 
 const taskTypes: Record<string, string> = {
-  backup: "Back-up",
-  reader: "Terugzetten / lezen",
-  garbage_collection: "Garbage collection",
-  verify: "Verificatie",
-  verificationjob: "Verify-job",
-  verify_snapshot: "Verificatie snapshot",
-  verify_group: "Verificatie groep",
-  prune: "Prune",
-  prunejob: "Prune-job",
-  syncjob: "Sync-job",
-  sync: "Sync",
-  aptupdate: "Pakketlijsten verversen",
-  "create-datastore": "Datastore maken",
-  "delete-datastore": "Datastore verwijderen",
-  zfscreate: "ZFS-pool maken",
-  dircreate: "Map maken",
-  srvstart: "Dienst starten",
-  srvstop: "Dienst stoppen",
-  srvrestart: "Dienst herstarten",
-  srvreload: "Dienst herladen",
-  "acme-new-cert": "ACME-certificaat",
-  "acme-renew-cert": "ACME vernieuwen",
-  logrotate: "Logrotatie",
-  "mount-device": "Aankoppelen",
-  "unmount-device": "Loskoppelen",
-  tape_backup: "Tape-back-up",
-  tape_restore: "Tape terugzetten",
-  "load-media": "Tape laden",
-  diskinit: "Schijf initialiseren",
-  wipedisk: "Schijf wissen",
+  backup: tr("common.back_up"),
+  reader: tr("l.pbs.terugzetten_lezen"),
+  garbage_collection: tr("l.pbs.garbage_collection"),
+  verify: tr("l.pbs.verificatie"),
+  verificationjob: tr("l.pbs.verify_job"),
+  verify_snapshot: tr("l.pbs.verificatie_snapshot"),
+  verify_group: tr("l.pbs.verificatie_groep"),
+  prune: tr("l.pbs.prune"),
+  prunejob: tr("l.pbs.prune_job"),
+  syncjob: tr("l.pbs.sync_job"),
+  sync: tr("l.pbs.sync"),
+  aptupdate: tr("l.pbs.pakketlijsten_verversen"),
+  "create-datastore": tr("l.pbs.datastore_maken"),
+  "delete-datastore": tr("l.pbs.datastore_verwijderen"),
+  zfscreate: tr("common.zfs_pool_maken"),
+  dircreate: tr("l.pbs.map_maken"),
+  srvstart: tr("l.pbs.dienst_starten"),
+  srvstop: tr("l.pbs.dienst_stoppen"),
+  srvrestart: tr("l.pbs.dienst_herstarten"),
+  srvreload: tr("l.pbs.dienst_herladen"),
+  "acme-new-cert": tr("l.pbs.acme_certificaat"),
+  "acme-renew-cert": tr("l.pbs.acme_vernieuwen"),
+  logrotate: tr("l.pbs.logrotatie"),
+  "mount-device": tr("l.pbs.aankoppelen"),
+  "unmount-device": tr("l.pbs.loskoppelen"),
+  tape_backup: tr("l.pbs.tape_back_up"),
+  tape_restore: tr("l.pbs.tape_terugzetten"),
+  "load-media": tr("l.pbs.tape_laden"),
+  diskinit: tr("l.pbs.schijf_initialiseren"),
+  wipedisk: tr("l.pbs.schijf_wissen"),
 };
 
 export function pbsTaskLabel(t: string) {
@@ -258,10 +259,10 @@ export function pct(used: number, total: number) {
 }
 
 export const jobKindLabel: Record<PbsJob["kind"], string> = {
-  gc: "Garbage collection",
-  prune: "Prune",
-  verify: "Verify",
-  sync: "Sync",
+  gc: tr("l.pbs.garbage_collection"),
+  prune: tr("l.pbs.prune"),
+  verify: tr("l.pbs.verify"),
+  sync: tr("l.pbs.sync"),
 };
 
 // pbsCreateToken maakt of vernieuwt een API-token; de waarde komt één keer terug.

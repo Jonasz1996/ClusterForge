@@ -2,6 +2,7 @@
 
 import { cx, Input, Select } from "@/components/ui";
 import type { TemplateParam } from "@/lib/deploy";
+import { tr } from "@/lib/tr";
 
 // fieldId is het id van het invoerveld bij een veld uit een foutmelding.
 export const fieldId = (field: string) => `f-${field}`;
@@ -12,11 +13,11 @@ export function paramHint(p: TemplateParam) {
     p.choices.length > 0
       ? ""
       : p.min && p.max
-        ? `Van ${p.min} tot ${p.max}.`
+        ? tr("c.inventory.paraminput.van_tot", { min: p.min, max: p.max })
         : p.min
-          ? `Minstens ${p.min}.`
+          ? tr("c.inventory.paraminput.minstens", { min: p.min })
           : p.max
-            ? `Hoogstens ${p.max}.`
+            ? tr("c.inventory.paraminput.hoogstens", { max: p.max })
             : "";
   return [p.help, range].filter(Boolean).join(" ") || undefined;
 }
@@ -47,8 +48,7 @@ export function ParamInput({
             checked={value === "true"}
             onChange={(e) => onChange(e.target.checked ? "true" : "false")}
           />
-          Aan
-        </label>
+          {tr("common.aan")}</label>
       );
     case "int":
       if (p.choices.length > 0)
@@ -70,7 +70,7 @@ export function ParamInput({
           min={p.min ?? undefined}
           max={p.max ?? undefined}
           required={!p.optional}
-          placeholder={p.optional ? "automatisch" : undefined}
+          placeholder={p.optional ? tr("common.automatisch") : undefined}
           value={value}
           onChange={(e) => onChange(e.target.value)}
         />
@@ -82,7 +82,7 @@ export function ParamInput({
           className={cx("font-mono", className)}
           disabled={disabled}
           autoComplete="off"
-          placeholder="wordt gegenereerd"
+          placeholder={tr("c.inventory.paraminput.wordt_gegenereerd")}
           value={value}
           onChange={(e) => onChange(e.target.value)}
         />

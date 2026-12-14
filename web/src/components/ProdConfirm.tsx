@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Alert, Field, Input } from "@/components/ui";
 import { useMe, useProdAllowed } from "@/lib/auth";
+import { tr } from "@/lib/tr";
 
 // prodConfirmed zegt of de knop mag: de slug is ingetikt en
 // tweestapsverificatie staat aan (of de installatie vraagt die niet). De
@@ -18,17 +19,17 @@ export function ProdConfirm({ slug, value, onChange }: { slug: string; value: st
   const totp = useProdAllowed();
   return (
     <div className="space-y-3 rounded-md border border-red-200 bg-red-50/60 p-3 dark:border-red-900 dark:bg-red-950/40">
-      <p className="font-medium text-red-800 dark:text-red-200">Dit is een prodcluster.</p>
+      <p className="font-medium text-red-800 dark:text-red-200">{tr("c.prodconfirm.dit_is_een_prodcluster")}</p>
       {!totp && me.data && (
         <Alert>
-          Op prod kan dit alleen met tweestapsverificatie.{" "}
+          {tr("c.prodconfirm.op_prod_kan_dit_alleen")}{" "}
           <Link href="/instellingen" className="font-medium underline">
-            Zet het aan bij Instellingen
+            {tr("c.prodconfirm.zet_het_aan_bij_instellingen")}
           </Link>
           .
         </Alert>
       )}
-      <Field label={`Tik ${slug} om te bevestigen`} htmlFor="prod-confirm">
+      <Field label={tr("c.prodconfirm.tik_om_te_bevestigen", { slug })} htmlFor="prod-confirm">
         <Input
           id="prod-confirm"
           autoComplete="off"

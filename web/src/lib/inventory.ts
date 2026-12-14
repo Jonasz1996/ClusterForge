@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
 import { useMe } from "./auth";
+import { tr } from "@/lib/tr";
 
 export type Cluster = components["schemas"]["ClusterListItem"];
 export type ClusterDetail = components["schemas"]["ClusterDetail"];
@@ -33,51 +34,51 @@ export type MetricsRange = components["schemas"]["MetricsRange"];
 export type ServerInfo = components["schemas"]["ServerInfo"];
 
 export const clusterTypes: { value: ClusterType; label: string }[] = [
-  { value: "keepalived", label: "Keepalived" },
-  { value: "nginx", label: "Nginx" },
-  { value: "docker", label: "Docker" },
-  { value: "cron", label: "Cron" },
-  { value: "postgresql_ha", label: "PostgreSQL HA" },
-  { value: "mariadb_ha", label: "MariaDB HA" },
-  { value: "generic", label: "Algemeen" },
-  { value: "kubernetes", label: "Kubernetes" },
+  { value: "keepalived", label: tr("common.keepalived") },
+  { value: "nginx", label: tr("l.inventory.nginx") },
+  { value: "docker", label: tr("common.docker") },
+  { value: "cron", label: tr("l.inventory.cron") },
+  { value: "postgresql_ha", label: tr("l.inventory.postgresql_ha") },
+  { value: "mariadb_ha", label: tr("l.inventory.mariadb_ha") },
+  { value: "generic", label: tr("l.inventory.algemeen") },
+  { value: "kubernetes", label: tr("common.kubernetes") },
 ];
 
 export const environments: { value: Environment; label: string; tone: "green" | "amber" | "red" }[] = [
-  { value: "lab", label: "Lab", tone: "green" },
-  { value: "test", label: "Test", tone: "amber" },
-  { value: "prod", label: "Productie", tone: "red" },
+  { value: "lab", label: tr("common.lab"), tone: "green" },
+  { value: "test", label: tr("common.test"), tone: "amber" },
+  { value: "prod", label: tr("l.inventory.productie"), tone: "red" },
 ];
 
 export const lifecycles: { value: NodeLifecycle; label: string; tone: "slate" | "green" | "amber" | "red" | "blue" }[] = [
-  { value: "provisioning", label: "Wordt opgezet", tone: "blue" },
-  { value: "active", label: "Actief", tone: "green" },
-  { value: "maintenance", label: "Onderhoud", tone: "amber" },
-  { value: "draining", label: "Draining", tone: "amber" },
-  { value: "decommissioned", label: "Uit dienst", tone: "slate" },
+  { value: "provisioning", label: tr("l.inventory.wordt_opgezet"), tone: "blue" },
+  { value: "active", label: tr("common.actief"), tone: "green" },
+  { value: "maintenance", label: tr("common.onderhoud"), tone: "amber" },
+  { value: "draining", label: tr("l.inventory.draining"), tone: "amber" },
+  { value: "decommissioned", label: tr("l.inventory.uit_dienst"), tone: "slate" },
 ];
 
 export const connections: Record<AgentConnection, { label: string; tone: "green" | "amber" | "red" }> = {
-  online: { label: "Online", tone: "green" },
-  late: { label: "Vertraagd", tone: "amber" },
-  offline: { label: "Offline", tone: "red" },
+  online: { label: tr("common.online"), tone: "green" },
+  late: { label: tr("l.inventory.vertraagd"), tone: "amber" },
+  offline: { label: tr("common.offline_2"), tone: "red" },
 };
 
 // Status in gewone taal (fase 47): "verminderd" zei niet of gebruikers er
 // iets van merken. impact zegt het apart: werkt de dienst nog of niet.
 export const statuses: Record<Status, { label: string; tone: "slate" | "green" | "amber" | "red"; impact: string }> = {
-  healthy: { label: "Gezond", tone: "green", impact: "Dienst werkt" },
-  degraded: { label: "Werkt, met waarschuwing", tone: "amber", impact: "Dienst werkt" },
-  down: { label: "Plat", tone: "red", impact: "Dienst plat" },
-  split_brain: { label: "Split-brain (VIP dubbel)", tone: "red", impact: "Dienst onbetrouwbaar" },
-  unknown: { label: "Onbekend", tone: "slate", impact: "Onbekend" },
+  healthy: { label: tr("common.gezond"), tone: "green", impact: tr("l.inventory.dienst_werkt") },
+  degraded: { label: tr("l.inventory.werkt_met_waarschuwing"), tone: "amber", impact: tr("l.inventory.dienst_werkt") },
+  down: { label: tr("common.plat"), tone: "red", impact: tr("l.inventory.dienst_plat") },
+  split_brain: { label: tr("l.inventory.split_brain_vip_dubbel"), tone: "red", impact: tr("l.inventory.dienst_onbetrouwbaar") },
+  unknown: { label: tr("common.onbekend"), tone: "slate", impact: tr("common.onbekend") },
 };
 
 export const metricsRanges: { value: MetricsRange; label: string }[] = [
-  { value: "1h", label: "1 uur" },
-  { value: "6h", label: "6 uur" },
-  { value: "24h", label: "24 uur" },
-  { value: "7d", label: "7 dagen" },
+  { value: "1h", label: tr("common.n1_uur") },
+  { value: "6h", label: tr("l.inventory.n6_uur") },
+  { value: "24h", label: tr("common.n24_uur") },
+  { value: "7d", label: tr("common.n7_dagen") },
 ];
 
 export const typeLabel = (t: string) => clusterTypes.find((x) => x.value === t)?.label ?? t;

@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, getCsrfToken, unwrap, apiFetch } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 export type AssistantSettings = components["schemas"]["AssistantSettings"];
 export type AssistantSettingsInput = components["schemas"]["AssistantSettingsInput"];
@@ -177,7 +178,7 @@ async function streamPost(url: string, body: unknown, onEvent: (ev: StreamEvent)
   });
   if (!res.ok || !res.body) {
     const err = (await res.json().catch(() => null)) as { code?: string; message?: string } | null;
-    throw new ApiError(res.status, err?.code ?? "unknown", err?.message ?? `Onverwachte fout (${res.status})`);
+    throw new ApiError(res.status, err?.code ?? "unknown", err?.message ?? tr("common.onverwachte_fout", { status: res.status }));
   }
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buf = "";
@@ -229,7 +230,7 @@ export function modelLabel(id: string, models?: { id: string; label: string }[])
   if (parts[0] !== "claude" || parts.length < 3) return id;
   const name = parts[1].charAt(0).toUpperCase() + parts[1].slice(1);
   const version = parts.slice(2).filter((p) => /^\d{1,2}$/.test(p));
-  return `Claude ${name} ${version.join(".")}`.trim();
+  return tr("l.assistant.claude", { name, version: version.join(".") }).trim();
 }
 
 export const subjectLabels: Record<Subject, string> = { cluster: "cluster", node: "node", incident: "incident" };
@@ -237,7 +238,7 @@ export const subjectLabels: Record<Subject, string> = { cluster: "cluster", node
 // kindLabels zijn de soorten gesprekken; een gewone vraag heeft geen label.
 export const kindLabels: Record<ConversationKind, string> = {
   chat: "",
-  analysis: "Analyse",
-  explain: "Uitleg",
-  summary: "Samenvatting",
+  analysis: tr("l.assistant.analyse"),
+  explain: tr("common.uitleg"),
+  summary: tr("common.samenvatting"),
 };

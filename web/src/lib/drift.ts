@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 export type DriftReport = components["schemas"]["DriftReport"];
 export type DriftNode = components["schemas"]["DriftNode"];
@@ -21,11 +22,11 @@ export type RemediationPlan = components["schemas"]["RemediationPlan"];
 type Tone = "slate" | "green" | "amber" | "red" | "blue";
 
 export const driftStatuses: Record<DriftNode["status"], { label: string; tone: Tone }> = {
-  in_sync: { label: "In orde", tone: "green" },
-  drift: { label: "Drift", tone: "amber" },
-  error: { label: "Fout", tone: "red" },
-  none: { label: "Geen verwachte staat", tone: "slate" },
-  unknown: { label: "Nog niet gecontroleerd", tone: "slate" },
+  in_sync: { label: tr("common.in_orde"), tone: "green" },
+  drift: { label: tr("common.drift"), tone: "amber" },
+  error: { label: tr("common.fout"), tone: "red" },
+  none: { label: tr("l.drift.geen_verwachte_staat"), tone: "slate" },
+  unknown: { label: tr("l.drift.nog_niet_gecontroleerd"), tone: "slate" },
 };
 
 const keys = {

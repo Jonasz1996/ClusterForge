@@ -3,6 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 export type DocIndex = components["schemas"]["DocIndex"];
 export type DocMeta = components["schemas"]["DocMeta"];
@@ -23,16 +24,16 @@ export const downloadUrl = "/api/v1/docs/download";
 
 // kindLabels zijn de hoofdstukken in hun volgorde.
 export const kindLabels: Record<string, string> = {
-  overzicht: "Overzicht",
-  architectuur: "Architectuur",
-  draaiboek: "Draaiboek",
-  kubernetes: "Kubernetes",
-  database: "Database",
-  netwerk: "Netwerk",
-  configuratie: "Configuratie",
-  cronjobs: "Cronjobs",
-  herstel: "Herstel",
-  runbooks: "Runbooks",
+  overzicht: tr("common.overzicht"),
+  architectuur: tr("l.docs.architectuur"),
+  draaiboek: tr("l.docs.draaiboek"),
+  kubernetes: tr("common.kubernetes"),
+  database: tr("common.database"),
+  netwerk: tr("common.netwerk"),
+  configuratie: tr("common.configuratie"),
+  cronjobs: tr("common.cronjobs"),
+  herstel: tr("l.docs.herstel"),
+  runbooks: tr("l.docs.runbooks"),
 };
 
 const keys = {

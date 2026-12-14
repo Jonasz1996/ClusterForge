@@ -9,15 +9,16 @@ import { ApiError } from "@/lib/api/client";
 import { useCluster, type Node, type NodeRuntime } from "@/lib/inventory";
 import { useNodeAction, type NodeAction } from "@/lib/lifecycle";
 import { jobActive, type Job } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 type Dialog = Exclude<NodeAction, "refresh_facts">;
 
 const lifecycleText: Record<string, string> = {
-  active: "Actief: deze node telt mee voor de status van het cluster.",
-  maintenance: "In onderhoud: deze node telt niet mee voor het cluster. Keepalived staat uit tot je het onderhoud beëindigt.",
-  draining: "De VIP's worden naar een andere node verhuisd.",
-  provisioning: "Wordt opgezet: deze node telt nog niet mee voor het cluster.",
-  decommissioned: "Uit dienst.",
+  active: tr("c.inventory.nodelifecyclecard.actief_deze_node_telt_mee"),
+  maintenance: tr("c.inventory.nodelifecyclecard.in_onderhoud_deze_node_telt"),
+  draining: tr("c.inventory.nodelifecyclecard.de_vip_s_worden_naar"),
+  provisioning: tr("c.inventory.nodelifecyclecard.wordt_opgezet_deze_node_telt"),
+  decommissioned: tr("c.inventory.nodelifecyclecard.uit_dienst"),
 };
 
 // NodeLifecycleCard toont of een node actief of in onderhoud is, met de
@@ -47,34 +48,32 @@ export function NodeLifecycleCard({
   const inMaintenance = node.lifecycle === "maintenance" || node.lifecycle === "draining";
 
   let agentNote = "";
-  if (!a) agentNote = "Zonder agent kun je deze node hier alleen in onderhoud zetten; herstarten en afsluiten gaan via de agent.";
-  else if (!a.commands) agentNote = "De agent op deze node is te oud voor herstarten en onderhoud. Installeer hem opnieuw met het installatiescript.";
-  else if (a.connection === "offline") agentNote = "De agent is offline, dus herstarten en afsluiten kan nu niet.";
+  if (!a) agentNote = tr("c.inventory.nodelifecyclecard.zonder_agent_kun_je_deze");
+  else if (!a.commands) agentNote = tr("c.inventory.nodelifecyclecard.de_agent_op_deze_node");
+  else if (a.connection === "offline") agentNote = tr("c.inventory.nodelifecyclecard.de_agent_is_offline_dus");
 
   return (
-    <Card title="Beheer">
+    <Card title={tr("c.inventory.nodelifecyclecard.beheer")}>
       <div className="space-y-3 text-sm">
         <p className="text-slate-600 dark:text-slate-400">{lifecycleText[node.lifecycle] ?? node.lifecycle}</p>
         {held.length > 0 && (
           <p>
-            Deze node heeft nu {held.length === 1 ? "VIP" : "de VIP's"}{" "}
+            {tr("c.inventory.nodelifecyclecard.deze_node_heeft_nu")}{" "}{held.length === 1 ? "VIP" : tr("c.inventory.nodelifecyclecard.de_vip_s")}{" "}
             <span className="font-mono text-xs">{held.join(", ")}</span>.
           </p>
         )}
         {busy && (
           <Alert kind="info">
-            Bezig: {busy.title}.{" "}
+            {tr("c.inventory.nodelifecyclecard.bezig", { title: busy.title })}{" "}
             <Link href={`/taken/detail?id=${busy.id}`} className="font-medium underline">
-              Volgen
-            </Link>
+              {tr("common.volgen")}</Link>
           </Alert>
         )}
         {started && !startedSeen && (
           <Alert kind="success">
-            Taak gestart.{" "}
+            {tr("common.taak_gestart")}{" "}
             <Link href={`/taken/detail?id=${started.id}`} className="font-medium underline">
-              Bekijken
-            </Link>
+              {tr("common.bekijken_2")}</Link>
           </Alert>
         )}
         {isAdmin && agentNote && <p className="text-xs text-slate-500">{agentNote}</p>}
@@ -82,19 +81,15 @@ export function NodeLifecycleCard({
           <div className="flex flex-wrap gap-2">
             {inMaintenance ? (
               <Button variant="secondary" disabled={!!busy || (!!a && !usable)} onClick={() => setDialog("activate")}>
-                Onderhoud beëindigen…
-              </Button>
+                {tr("c.inventory.nodelifecyclecard.onderhoud_beeindigen")}</Button>
             ) : (
               <Button variant="secondary" disabled={!!busy || (!!a && !usable)} onClick={() => setDialog("maintenance")}>
-                Onderhoud…
-              </Button>
+                {tr("c.inventory.nodelifecyclecard.onderhoud")}</Button>
             )}
             <Button variant="secondary" disabled={!!busy || !usable} onClick={() => setDialog("reboot")}>
-              Herstarten…
-            </Button>
+              {tr("c.inventory.nodelifecyclecard.herstarten")}</Button>
             <Button variant="secondary-danger" disabled={!!busy || !usable} onClick={() => setDialog("shutdown")}>
-              Afsluiten…
-            </Button>
+              {tr("c.inventory.nodelifecyclecard.afsluiten")}</Button>
           </div>
         )}
       </div>
@@ -117,17 +112,17 @@ export function NodeLifecycleCard({
 
 // Fase 41: bij elke actie of je ze kunt terugdraaien.
 const undo: Record<Dialog, string> = {
-  maintenance: "Ja, met 'Onderhoud beëindigen'. Dan zet ClusterForge alles terug zoals het was.",
-  activate: "Ja, je kunt de node later opnieuw in onderhoud zetten.",
-  reboot: "Een herstart kun je niet tegenhouden als hij loopt, maar er gaat niets verloren: diensten starten vanzelf weer op.",
-  shutdown: "Ja, maar niet vanuit ClusterForge: start de machine opnieuw in Proxmox (Gasten → Starten) of met de aanknop, en beëindig daarna het onderhoud.",
+  maintenance: tr("c.inventory.nodelifecyclecard.ja_met_onderhoud_beeindigen_dan"),
+  activate: tr("c.inventory.nodelifecyclecard.ja_je_kunt_de_node"),
+  reboot: tr("c.inventory.nodelifecyclecard.een_herstart_kun_je_niet"),
+  shutdown: tr("c.inventory.nodelifecyclecard.ja_maar_niet_vanuit_clusterforge"),
 };
 
 const dialogs: Record<Dialog, { title: (h: string) => string; confirm: string; danger?: boolean; impact?: (h: string) => string }> = {
-  maintenance: { title: (h) => `${h} in onderhoud zetten`, confirm: "In onderhoud zetten", impact: (h) => `Wat raakt het onderhoud van ${h}?` },
-  activate: { title: (h) => `Onderhoud van ${h} beëindigen`, confirm: "Onderhoud beëindigen" },
-  reboot: { title: (h) => `${h} herstarten`, confirm: "Herstarten", danger: true, impact: (h) => `Wat raakt het herstarten van ${h}?` },
-  shutdown: { title: (h) => `${h} afsluiten`, confirm: "Afsluiten", danger: true, impact: (h) => `Wat raakt het afsluiten van ${h}?` },
+  maintenance: { title: (h) => `${h} in onderhoud zetten`, confirm: tr("c.inventory.nodelifecyclecard.in_onderhoud_zetten"), impact: (h) => tr("c.inventory.nodelifecyclecard.wat_raakt_het_onderhoud_van", { h }) },
+  activate: { title: (h) => tr("c.inventory.nodelifecyclecard.onderhoud_van_beeindigen", { h }), confirm: tr("c.inventory.nodelifecyclecard.onderhoud_beeindigen_2") },
+  reboot: { title: (h) => `${h} herstarten`, confirm: tr("common.herstarten"), danger: true, impact: (h) => tr("c.inventory.nodelifecyclecard.wat_raakt_het_herstarten_van", { h }) },
+  shutdown: { title: (h) => `${h} afsluiten`, confirm: tr("common.afsluiten"), danger: true, impact: (h) => tr("c.inventory.nodelifecyclecard.wat_raakt_het_afsluiten_van", { h }) },
 };
 
 function ActionDialog({
@@ -166,7 +161,7 @@ function ActionDialog({
       onStarted(j);
     } catch (e) {
       if (e instanceof ApiError) setError({ message: e.message, force: e.code === "needs_force" });
-      else setError({ message: "Actie mislukt", force: false });
+      else setError({ message: tr("common.actie_mislukt"), force: false });
     }
   };
 
@@ -174,21 +169,21 @@ function ActionDialog({
   switch (action) {
     case "maintenance":
       text = !hasAgent
-        ? `${host} heeft geen agent. ClusterForge zet hem alleen in onderhoud; haal eventuele VIP's zelf weg.`
+        ? tr("c.inventory.nodelifecyclecard.heeft_geen_agent_clusterforge_zet", { host })
         : keepalived
           ? `ClusterForge zet keepalived op ${host} uit${held.length ? `, wacht tot ${vips} op een andere node staat` : ""} en zet de node daarna in onderhoud. Keepalived blijft uit, ook na een herstart, tot je het onderhoud beëindigt.`
-          : `Er draait geen keepalived op ${host}; ClusterForge zet de node alleen in onderhoud.`;
+          : tr("c.inventory.nodelifecyclecard.er_draait_geen_keepalived_op", { host });
       break;
     case "activate":
       text = hasAgent
-        ? `ClusterForge zet keepalived terug zoals het voor het onderhoud stond en maakt ${host} weer actief. Heeft deze node de hoogste prioriteit, dan komt de VIP terug.`
-        : `${host} telt daarna weer mee voor de status van het cluster.`;
+        ? tr("c.inventory.nodelifecyclecard.clusterforge_zet_keepalived_terug_zoals", { host })
+        : tr("c.inventory.nodelifecyclecard.telt_daarna_weer_mee_voor", { host });
       break;
     case "reboot":
-      text = `${host} herstart en ClusterForge wacht tot de node terug is${inMaintenance ? "; hij blijft in onderhoud" : " en maakt hem daarna weer actief"}.`;
+      text = tr("c.inventory.nodelifecyclecard.herstart_en_clusterforge_wacht_tot", { host, v: inMaintenance ? "; hij blijft in onderhoud" : " en maakt hem daarna weer actief" });
       break;
     case "shutdown":
-      text = `${host} gaat uit en blijft in onderhoud. Start hem later in Proxmox of op de machine zelf en beëindig daarna het onderhoud.`;
+      text = tr("c.inventory.nodelifecyclecard.gaat_uit_en_blijft_in", { host });
       break;
   }
 
@@ -203,7 +198,7 @@ function ActionDialog({
       >
         <p className="text-sm">{text}</p>
         <p className="text-xs text-slate-500">
-          <strong>Kun je het terugdraaien?</strong> {undo[action]}
+          <strong>{tr("common.kun_je_het_terugdraaien")}</strong> {undo[action]}
         </p>
         {d.impact && <NodeImpact nodeId={node.id} title={d.impact(host)} />}
         {canDrain && (
@@ -218,23 +213,22 @@ function ActionDialog({
               }}
             />
             <span>
-              Eerst de VIP&apos;s weghalen
-              <span className="block text-xs text-slate-500">
+              {tr("c.inventory.nodelifecyclecard.eerst_de_vip_s_weghalen")}<span className="block text-xs text-slate-500">
                 {held.length
-                  ? `Keepalived gaat uit zodat ${vips} netjes naar een andere node gaat voor ${host} herstart.`
-                  : "Keepalived gaat netjes uit voor de node herstart."}
-                {action === "reboot" && " Als de node terug is, gaat het weer aan."}
+                  ? tr("c.inventory.nodelifecyclecard.keepalived_gaat_uit_zodat_netjes", { vips, host })
+                  : tr("c.inventory.nodelifecyclecard.keepalived_gaat_netjes_uit_voor")}
+                {action === "reboot" && tr("c.inventory.nodelifecyclecard.als_de_node_terug_is")}
               </span>
             </span>
           </label>
         )}
-        <Field label="Reden" htmlFor="node-action-reason" hint="Optioneel; komt in de activiteitenlog en in het systeemlog van de node.">
+        <Field label={tr("common.reden")} htmlFor="node-action-reason" hint={tr("c.inventory.nodelifecyclecard.optioneel_komt_in_de_activiteitenlog")}>
           <Input
             id="node-action-reason"
             value={reason}
             maxLength={200}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="bijvoorbeeld kernelupdate"
+            placeholder={tr("c.inventory.nodelifecyclecard.bijvoorbeeld_kernelupdate")}
           />
         </Field>
         {error && (
@@ -242,12 +236,10 @@ function ActionDialog({
         )}
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           {error?.force ? (
             <Button type="button" variant="danger" disabled={run.isPending} onClick={() => void submit(true)}>
-              Toch doorgaan
-            </Button>
+              {tr("common.toch_doorgaan")}</Button>
           ) : (
             <Button type="submit" variant={d.danger ? "danger" : "primary"} disabled={run.isPending}>
               {d.confirm}

@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 // CrowdSec (fase 14): ClusterForge installeert en beheert CrowdSec op de nodes.
 
@@ -126,21 +127,26 @@ export function useEnrollCrowdSecConsole() {
 /** De stand van CrowdSec op een node in een paar woorden. */
 export function crowdSecState(n: CrowdSecNode): { label: string; tone: "slate" | "green" | "amber" | "red" | "blue" } {
   if (!n.supported) return { label: `agent te oud (protocol ${n.protocol})`, tone: "amber" };
-  if (!n.enabled) return { label: "uit", tone: "slate" };
-  if (!n.managed) return { label: "niet beheerd", tone: "slate" };
-  if (n.apply_running) return { label: "wordt toegepast…", tone: "blue" };
-  if (!n.online) return { label: "offline", tone: "red" };
-  if (n.apply_error) return { label: "toepassen mislukt", tone: "red" };
+  if (!n.enabled) return { label: tr("common.uit"), tone: "slate" };
+  if (!n.managed) return { label: tr("common.niet_beheerd"), tone: "slate" };
+  if (n.apply_running) return { label: tr("l.crowdsec.wordt_toegepast"), tone: "blue" };
+  if (!n.online) return { label: tr("common.offline"), tone: "red" };
+  if (n.apply_error) return { label: tr("l.crowdsec.toepassen_mislukt"), tone: "red" };
   const st = n.status;
-  if (!st) return { label: "stand ophalen…", tone: "slate" };
-  if (!st.installed) return { label: "nog niet geïnstalleerd", tone: "amber" };
+  if (!st) return { label: tr("l.crowdsec.stand_ophalen"), tone: "slate" };
+  if (!st.installed) return { label: tr("l.crowdsec.nog_niet_geinstalleerd"), tone: "amber" };
   if (st.active !== "active") return { label: `CrowdSec ${st.active ?? "?"}`, tone: "red" };
-  if (n.bouncer && st.bouncer !== "active") return { label: "bouncer staat stil", tone: "red" };
-  if (n.plan_hash && n.plan_hash !== n.applied_hash) return { label: "wijziging klaar", tone: "amber" };
-  return { label: "beschermd", tone: "green" };
+  if (n.bouncer && st.bouncer !== "active") return { label: tr("l.crowdsec.bouncer_staat_stil"), tone: "red" };
+  if (n.plan_hash && n.plan_hash !== n.applied_hash) return { label: tr("l.crowdsec.wijziging_klaar"), tone: "amber" };
+  return { label: tr("common.beschermd"), tone: "green" };
 }
 
-export const originLabel: Record<string, string> = { auto: "herkend", cluster: "van het cluster", extra: "zelf aangezet", off: "uitgezet" };
+export const originLabel: Record<string, string> = {
+  auto: tr("l.crowdsec.herkend"),
+  cluster: tr("l.crowdsec.van_het_cluster"),
+  extra: tr("l.crowdsec.zelf_aangezet"),
+  off: tr("l.crowdsec.uitgezet"),
+};
 
 const flagBase = 0x1f1e6;
 /** Vlag-emoji van een landcode, zoals NL → 🇳🇱. */
@@ -274,7 +280,7 @@ export function useCrowdSecConsoleOff() {
 
 /** Minuten leesbaar: 60 → 1 uur, 1440 → 1 dag. */
 export function everyLabel(m: number) {
-  if (m % 1440 === 0) return m === 1440 ? "elke dag" : `elke ${m / 1440} dagen`;
-  if (m % 60 === 0) return m === 60 ? "elk uur" : `elke ${m / 60} uur`;
-  return `elke ${m} minuten`;
+  if (m % 1440 === 0) return m === 1440 ? tr("l.crowdsec.elke_dag") : tr("l.crowdsec.elke_dagen", { v: m / 1440 });
+  if (m % 60 === 0) return m === 60 ? tr("l.crowdsec.elk_uur") : tr("l.crowdsec.elke_uur", { v: m / 60 });
+  return tr("l.crowdsec.elke_minuten", { m });
 }

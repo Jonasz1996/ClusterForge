@@ -13,6 +13,7 @@ import { api, ApiError, unwrap } from "@/lib/api/client";
 import { useApplySnapshot, useApplySpec, useSpecEditForm, useSpecPlan, type SpecEditForm, type SpecEditInput } from "@/lib/deploy";
 import { agentServerURL } from "@/lib/agentEndpoints";
 import { PreCopyChoice, PreCopyList } from "@/components/inventory/PreCopy";
+import { tr } from "@/lib/tr";
 
 export type SpecCluster = { id: string; name: string; slug: string; environment: string };
 
@@ -25,7 +26,7 @@ export function SpecEditDialog({
   cluster,
   preset,
   version,
-  title = "Specificatie wijzigen",
+  title = tr("c.inventory.specedit.specificatie_wijzigen"),
   intro,
   onClose,
 }: {
@@ -93,8 +94,8 @@ function EditForm({
   const f = q.data;
   const [none, setNone] = useState(false);
 
-  if (q.isLoading) return <p className="text-slate-500">Laden…</p>;
-  if (q.isError) return <Alert>{q.error instanceof Error ? q.error.message : "Laden mislukt"}</Alert>;
+  if (q.isLoading) return <p className="text-slate-500">{tr("common.laden")}</p>;
+  if (q.isError) return <Alert>{q.error instanceof Error ? q.error.message : tr("common.laden_mislukt")}</Alert>;
   if (!f) return null;
 
   const current = version || f.version;
@@ -115,13 +116,11 @@ function EditForm({
         <Alert>{f.blocked}</Alert>
       ) : (
         <p className="text-slate-600 dark:text-slate-400">
-          Pas aan wat moet veranderen. Je ziet eerst het plan: wat er per node verandert en welke nodes erbij komen. Er gebeurt
-          niets tot je toepast.
-        </p>
+          {tr("c.inventory.specedit.pas_aan_wat_moet_veranderen")}</p>
       )}
       {f.versions.length > 1 && (
         <div>
-          <Label htmlFor="spec-version">Versie van {f.template}</Label>
+          <Label htmlFor="spec-version">{tr("c.inventory.specedit.versie_van", { template: f.template })}</Label>
           <Select id="spec-version" value={current} disabled={!!f.blocked} onChange={(e) => setVersion(e.target.value)}>
             {f.versions.map((v) => (
               <option key={v} value={v}>
@@ -155,17 +154,14 @@ function EditForm({
           ))}
       </div>
       <p className="text-xs text-slate-500">
-        Geheimen maakt ClusterForge zelf aan en bewaart het versleuteld; die staan hier niet.
-      </p>
+        {tr("c.inventory.specedit.geheimen_maakt_clusterforge_zelf_aan")}</p>
       {error && !error.field?.startsWith("params.") && <Alert>{error.message}</Alert>}
-      {none && <Alert kind="info">Er verandert niets: de specificatie is al zo.</Alert>}
+      {none && <Alert kind="info">{tr("c.inventory.specedit.er_verandert_niets_de_specificatie")}</Alert>}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onClose}>
-          Annuleren
-        </Button>
+          {tr("common.annuleren")}</Button>
         <Button type="submit" disabled={!!f.blocked}>
-          Plan bekijken
-        </Button>
+          {tr("common.plan_bekijken")}</Button>
       </div>
     </form>
   );
@@ -214,20 +210,18 @@ function PlanStep({
   const prod = p?.needs_confirmation ?? cluster.environment === "prod";
   const ok = !prod || prodConfirmed(cluster.slug, confirm, totp);
 
-  if (plan.isLoading) return <p className="text-slate-500">Plan maken…</p>;
+  if (plan.isLoading) return <p className="text-slate-500">{tr("c.inventory.specedit.plan_maken")}</p>;
   if (plan.isError) {
     const err = plan.error instanceof ApiError ? plan.error : null;
     return (
       <div className="space-y-4">
-        <Alert>{err ? sentence(err.message) : "Het plan maken mislukte."}</Alert>
+        <Alert>{err ? sentence(err.message) : tr("c.inventory.specedit.het_plan_maken_mislukte")}</Alert>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Sluiten
-          </Button>
+            {tr("common.sluiten")}</Button>
           {onBack && (
             <Button type="button" onClick={() => onBack(err)}>
-              Terug naar het formulier
-            </Button>
+              {tr("c.inventory.specedit.terug_naar_het_formulier")}</Button>
           )}
         </div>
       </div>
@@ -238,12 +232,10 @@ function PlanStep({
     return (
       <div className="space-y-4">
         <Alert kind="success">
-          Revisie {done} is opgeslagen. Op geen enkele node verandert een stap, dus ze geldt meteen als toegepast.
-        </Alert>
+          {tr("c.inventory.specedit.revisie_is_opgeslagen_op_geen", { done })}</Alert>
         <div className="flex justify-end">
           <Button type="button" onClick={onClose}>
-            Sluiten
-          </Button>
+            {tr("common.sluiten")}</Button>
         </div>
       </div>
     );
@@ -254,14 +246,11 @@ function PlanStep({
   return (
     <div className="space-y-4">
       <p>
-        <span className="font-medium">{pl.summary}.</span> Dit is een plan: er is nog niets veranderd.
-      </p>
+        <span className="font-medium">{pl.summary}.</span> {" "}{tr("c.inventory.specedit.dit_is_een_plan_er")}</p>
       {p.blocked && <Alert>{p.blocked}</Alert>}
       {p.full_apply && !p.blocked && (
         <Alert kind="info">
-          Een eerdere revisie staat nog niet op alle nodes. Toepassen past daarom op elke node alle stappen van de template
-          opnieuw toe.
-        </Alert>
+          {tr("c.inventory.specedit.een_eerdere_revisie_staat_nog")}</Alert>
       )}
       {pl.warnings.length > 0 && (
         <ul className="list-disc space-y-1 pl-5 text-amber-800 dark:text-amber-300">
@@ -288,8 +277,7 @@ function PlanStep({
           {p.snapshot !== undefined && (
             <details className="text-sm">
               <summary className="cursor-pointer text-slate-600 dark:text-slate-400">
-                Standaard van dit cluster zonder databasemigratie
-              </summary>
+                {tr("c.inventory.specedit.standaard_van_dit_cluster_zonder")}</summary>
               <SnapshotToggle clusterId={cluster.id} on={p.snapshot} />
             </details>
           )}
@@ -298,11 +286,11 @@ function PlanStep({
         p.snapshot !== undefined && <SnapshotToggle clusterId={cluster.id} on={p.snapshot} />
       )}
       <div className="rounded-md border border-slate-200 p-3 dark:border-slate-700">
-        <p className="font-medium">Back-up van de app vooraf</p>
+        <p className="font-medium">{tr("c.inventory.specedit.back_up_van_de_app")}</p>
         <p className="mt-1 text-slate-600 dark:text-slate-400">
           {preUpdate
-            ? `Bij een nieuwe versie: ${preUpdate}`
-            : "Dit recept maakt zelf geen back-up vóór een nieuwe versie; alleen de snapshot hierboven (als die aanstaat)."}
+            ? tr("c.inventory.specedit.bij_een_nieuwe_versie", { preUpdate })
+            : tr("c.inventory.specedit.dit_recept_maakt_zelf_geen")}
         </p>
       </div>
       {prod && <ProdConfirm slug={cluster.slug} value={confirm} onChange={setConfirm} />}
@@ -317,8 +305,7 @@ function PlanStep({
                 className="font-medium underline"
                 onClick={() => void plan.refetch().then(() => apply.reset())}
               >
-                Nieuw plan maken
-              </button>
+                {tr("c.inventory.specedit.nieuw_plan_maken")}</button>
             </>
           )}
         </Alert>
@@ -326,12 +313,10 @@ function PlanStep({
       <div className="flex justify-end gap-2">
         {onBack ? (
           <Button type="button" variant="secondary" onClick={() => onBack(null)}>
-            Terug
-          </Button>
+            {tr("common.terug")}</Button>
         ) : (
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
         )}
         <Button
           type="button"
@@ -357,7 +342,7 @@ function PlanStep({
             )
           }
         >
-          {apply.isPending ? "Toepassen…" : pl.new_nodes.length > 0 ? "Toepassen en nodes maken" : "Toepassen"}
+          {apply.isPending ? tr("c.inventory.specedit.toepassen") : pl.new_nodes.length > 0 ? tr("c.inventory.specedit.toepassen_en_nodes_maken") : tr("common.toepassen")}
         </Button>
       </div>
     </div>
@@ -384,11 +369,10 @@ function LastFailedApply({ clusterId }: { clusterId: string }) {
   const when = new Date(job.finished_at ?? job.created_at).toLocaleString("nl-BE");
   return (
     <Alert kind="info">
-      De vorige Toepassen op dit cluster ({when}) mislukte{step ? ` bij "${step.name}"` : ""}
-      {job.error ? `: ${job.error.slice(0, 200)}` : "."} Kijk eerst wat er misliep;{" "}
+      {tr("c.inventory.specedit.de_vorige_toepassen_op_dit", { when })}{step ? ` bij "${step.name}"` : ""}
+      {tr("c.inventory.specedit.kijk_eerst_wat_er_misliep", { v: job.error ? `: ${job.error.slice(0, 200)}` : "." })}{" "}
       <Link href={`/taken/detail?id=${job.id}`} className="underline">
-        de taak openen
-      </Link>
+        {tr("c.inventory.specedit.de_taak_openen")}</Link>
       .
     </Alert>
   );
@@ -412,16 +396,14 @@ function LastApplyDuration({ clusterId }: { clusterId: string }) {
   if (!job?.started_at || !job.finished_at) return null;
   const total = new Date(job.finished_at).getTime() - new Date(job.started_at).getTime();
   const nodes = (detail.data?.steps ?? [])
-    .filter((x) => x.name.startsWith("Toepassen op ") && x.started_at && x.finished_at)
+    .filter((x) => x.name.startsWith(tr("c.inventory.specedit.toepassen_op")) && x.started_at && x.finished_at)
     .map((x) => ({
       name: x.name.replace(/^Toepassen op /, ""),
       ms: new Date(x.finished_at!).getTime() - new Date(x.started_at!).getTime(),
     }));
   return (
     <p className="text-sm text-slate-600 dark:text-slate-400">
-      De vorige Toepassen ({new Date(job.finished_at).toLocaleDateString("nl-BE")}) duurde {duration(total)}
-      {nodes.length > 0 ? `: ${nodes.map((n) => `${n.name} ${duration(n.ms)}`).join(", ")}` : ""}. Reken op ongeveer evenveel.
-    </p>
+      {tr("c.inventory.specedit.de_vorige_toepassen")}{new Date(job.finished_at).toLocaleDateString("nl-BE")}{tr("c.inventory.specedit.duurde_reken_op_ongeveer_evenveel", { duration: duration(total), v: nodes.length > 0 ? `: ${nodes.map((n) => `${n.name} ${duration(n.ms)}`).join(", ")}` : "" })}</p>
   );
 }
 
@@ -448,10 +430,8 @@ function SnapshotToggle({ clusterId, on }: { clusterId: string; on: boolean }) {
           onChange={(e) => set.mutate(e.target.checked)}
         />
         <span>
-          Eerst een snapshot van elke node die verandert (Proxmox; terugzetten bij Updates → Snapshots).
-          <span className="block text-slate-500">
-            Geldt voor dit cluster, ook bij een volgende keer. Zet het uit bij een opslag of bind mounts zonder snapshots.
-          </span>
+          {tr("c.inventory.specedit.eerst_een_snapshot_van_elke")}<span className="block text-slate-500">
+            {tr("c.inventory.specedit.geldt_voor_dit_cluster_ook")}</span>
         </span>
       </label>
       {set.error && <p className="text-red-700 dark:text-red-400">{sentence(set.error.message)}</p>}

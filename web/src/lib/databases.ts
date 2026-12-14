@@ -3,6 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 export type DatabaseGroup = components["schemas"]["DatabaseGroup"];
 export type DatabaseServer = components["schemas"]["DatabaseServer"];
@@ -20,17 +21,17 @@ export type RetireRule = components["schemas"]["DatabaseRetireRule"];
 type Tone = "slate" | "green" | "amber" | "red" | "blue";
 
 export const healthInfo: Record<DatabaseGroup["health"], { label: string; tone: Tone }> = {
-  ok: { label: "Gezond", tone: "green" },
-  warning: { label: "Aandacht", tone: "amber" },
-  down: { label: "Plat", tone: "red" },
-  unknown: { label: "Onbekend", tone: "slate" },
+  ok: { label: tr("common.gezond"), tone: "green" },
+  warning: { label: tr("common.aandacht"), tone: "amber" },
+  down: { label: tr("common.plat"), tone: "red" },
+  unknown: { label: tr("common.onbekend"), tone: "slate" },
 };
 
 export const kindLabel: Record<DatabaseGroup["kind"], string> = {
-  galera: "Galera-cluster",
-  patroni: "Patroni",
-  replication: "Primary met replica's",
-  single: "Losse server",
+  galera: tr("l.databases.galera_cluster"),
+  patroni: tr("l.databases.patroni"),
+  replication: tr("l.databases.primary_met_replica_s"),
+  single: tr("l.databases.losse_server"),
 };
 
 export const engineLabel: Record<DatabaseGroup["engine"], string> = {

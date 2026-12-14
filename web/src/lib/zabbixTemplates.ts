@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 // Zabbix-templates per app (plugin zabbixtemplates, 7/12).
 export type ZabbixTemplateEntry = components["schemas"]["ZabbixTemplateEntry"];
@@ -56,11 +57,11 @@ export function useApplyZabbixTemplate() {
 type Tone = "slate" | "green" | "amber" | "red" | "blue";
 
 export function nodeState(n: ZabbixTemplateNode): { label: string; tone: Tone } {
-  if (n.running) return { label: "Bezig", tone: "blue" };
-  if (!n.wanted) return { label: "Wordt weggehaald", tone: "slate" };
-  if (n.error && n.pending) return { label: "Mislukt", tone: "red" };
-  if (n.pending) return { label: n.applied_at ? "Nog bij te werken" : "Nog te zetten", tone: "amber" };
-  return { label: "In orde", tone: "green" };
+  if (n.running) return { label: tr("common.bezig_2"), tone: "blue" };
+  if (!n.wanted) return { label: tr("l.zabbixtemplates.wordt_weggehaald"), tone: "slate" };
+  if (n.error && n.pending) return { label: tr("common.mislukt_2"), tone: "red" };
+  if (n.pending) return { label: n.applied_at ? tr("l.zabbixtemplates.nog_bij_te_werken") : tr("l.zabbixtemplates.nog_te_zetten"), tone: "amber" };
+  return { label: tr("common.in_orde"), tone: "green" };
 }
 
 export function toInput(p: ZabbixTemplateEntry): ZabbixTemplateInput {

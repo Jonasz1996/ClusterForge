@@ -3,6 +3,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 // Logs (fase 23): de agents lezen de logs op hun node (bestand onder
 // /var/log, journaal, container); de server legt meerdere bronnen op één
@@ -24,11 +25,11 @@ export const levels = ["error", "warn", "info", "debug", ""] as const;
 export type Level = (typeof levels)[number];
 
 export const levelLabel: Record<string, string> = {
-  error: "Fout",
-  warn: "Waarschuwing",
-  info: "Info",
-  debug: "Debug",
-  "": "Zonder niveau",
+  error: tr("common.fout"),
+  warn: tr("common.waarschuwing"),
+  info: tr("common.info"),
+  debug: tr("l.logs.debug"),
+  "": tr("l.logs.zonder_niveau"),
 };
 
 // Tijdvakken; "custom" gebruikt from/to.
@@ -91,7 +92,7 @@ export function sourceKey(s: LogSource) {
 }
 
 export function sourceLabel(kind: string, name: string) {
-  if (kind === "journal") return name ? `journaal: ${name}` : "journaal (alles)";
+  if (kind === "journal") return name ? `journaal: ${name}` : tr("l.logs.journaal_alles");
   if (kind === "docker") return `container: ${name}`;
   return name;
 }
@@ -179,7 +180,7 @@ export function compileParse(src: string): { re: RegExp | null; error: string } 
   if (!src.trim()) return { re: null, error: "" };
   try {
     const re = new RegExp(src);
-    if (!/\(\?<[A-Za-z]/.test(src)) return { re, error: "Geef benoemde groepen, zoals (?<status>\\d{3})." };
+    if (!/\(\?<[A-Za-z]/.test(src)) return { re, error: tr("l.logs.geef_benoemde_groepen_zoals_status") };
     return { re, error: "" };
   } catch (e) {
     return { re: null, error: e instanceof Error ? e.message : "ongeldige expressie" };

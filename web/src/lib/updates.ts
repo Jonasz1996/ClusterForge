@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 export type UpdateNode = components["schemas"]["UpdateNode"];
 export type UpdateInput = components["schemas"]["UpdateInput"];
@@ -96,10 +97,10 @@ export function proposalFile(text: string): { path: string; content: string } | 
 }
 
 export const resultLabels: Record<DockerReport["result"], { text: string; tone: "green" | "slate" | "amber" | "red" }> = {
-  up_to_date: { text: "al bij", tone: "slate" },
-  updated: { text: "bijgewerkt", tone: "green" },
-  rolled_back: { text: "teruggezet", tone: "amber" },
-  failed: { text: "mislukt", tone: "red" },
+  up_to_date: { text: tr("l.updates.al_bij"), tone: "slate" },
+  updated: { text: tr("common.bijgewerkt_2"), tone: "green" },
+  rolled_back: { text: tr("l.updates.teruggezet"), tone: "amber" },
+  failed: { text: tr("common.mislukt"), tone: "red" },
 };
 
 export function useCommands() {

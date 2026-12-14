@@ -12,6 +12,7 @@ import {
   type ClusterType,
   type Environment,
 } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 // slugify maakt een voorstel voor de slug op basis van de naam.
 export function slugify(s: string) {
@@ -67,7 +68,7 @@ export function ClusterForm({
         owner_ids: owners,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Opslaan mislukt");
+      setError(err instanceof Error ? err.message : tr("common.opslaan_mislukt"));
     } finally {
       setBusy(false);
     }
@@ -76,10 +77,10 @@ export function ClusterForm({
   return (
     <form onSubmit={submit} className="space-y-4">
       {error && <Alert>{error}</Alert>}
-      {gitManaged && <Alert kind="info">Dit cluster komt uit Git: wijzig naam, omgeving, beschrijving en tags in cluster.yaml.</Alert>}
+      {gitManaged && <Alert kind="info">{tr("c.inventory.clusterform.dit_cluster_komt_uit_git")}</Alert>}
       <fieldset disabled={gitManaged} className="space-y-4 disabled:opacity-60">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Naam" htmlFor="c-name">
+          <Field label={tr("common.naam")} htmlFor="c-name">
             <Input
               id="c-name"
               required
@@ -91,7 +92,7 @@ export function ClusterForm({
               }}
             />
           </Field>
-          <Field label="Slug" htmlFor="c-slug" hint="Korte naam voor URL's en de CLI">
+          <Field label={tr("c.inventory.clusterform.slug")} htmlFor="c-slug" hint={tr("c.inventory.clusterform.korte_naam_voor_url_s")}>
             <Input
               id="c-slug"
               required
@@ -103,7 +104,7 @@ export function ClusterForm({
               }}
             />
           </Field>
-          <Field label="Type" htmlFor="c-type">
+          <Field label={tr("common.type")} htmlFor="c-type">
             <Select id="c-type" value={type} onChange={(e) => setType(e.target.value as ClusterType)}>
               {clusterTypes.map((t) => (
                 <option key={t.value} value={t.value}>
@@ -112,7 +113,7 @@ export function ClusterForm({
               ))}
             </Select>
           </Field>
-          <Field label="Omgeving" htmlFor="c-env">
+          <Field label={tr("common.omgeving")} htmlFor="c-env">
             <Select id="c-env" value={environment} onChange={(e) => setEnvironment(e.target.value as Environment)}>
               {environments.map((t) => (
                 <option key={t.value} value={t.value}>
@@ -122,11 +123,11 @@ export function ClusterForm({
             </Select>
           </Field>
         </div>
-        <Field label="Beschrijving" htmlFor="c-desc">
+        <Field label={tr("common.beschrijving")} htmlFor="c-desc">
           <Textarea id="c-desc" rows={2} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Git-repository" htmlFor="c-git" hint={gitManaged ? "De link naar cluster.yaml" : "Optioneel; een link naar de code of configuratie"}>
+          <Field label={tr("c.inventory.clusterform.git_repository")} htmlFor="c-git" hint={gitManaged ? tr("c.inventory.clusterform.de_link_naar_cluster_yaml") : tr("c.inventory.clusterform.optioneel_een_link_naar_de")}>
             <Input
               id="c-git"
               placeholder="git@github.com:org/repo.git"
@@ -134,13 +135,13 @@ export function ClusterForm({
               onChange={(e) => setGitRepoUrl(e.target.value)}
             />
           </Field>
-          <Field label="Tags" htmlFor="c-tags" hint="Gescheiden door komma's of spaties">
-            <Input id="c-tags" placeholder="web, dc1" value={tags} onChange={(e) => setTags(e.target.value)} />
+          <Field label={tr("common.tags")} htmlFor="c-tags" hint={tr("c.inventory.clusterform.gescheiden_door_komma_s_of")}>
+            <Input id="c-tags" placeholder={tr("c.inventory.clusterform.web_dc1")} value={tags} onChange={(e) => setTags(e.target.value)} />
           </Field>
         </div>
       </fieldset>
       <fieldset>
-        <legend className="mb-1 text-sm font-medium text-slate-700 dark:text-slate-300">Owners</legend>
+        <legend className="mb-1 text-sm font-medium text-slate-700 dark:text-slate-300">{tr("c.inventory.clusterform.owners")}</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-2">
           {users.data?.map((u) => (
             <label key={u.id} className="flex items-center gap-2 text-sm">
@@ -157,12 +158,11 @@ export function ClusterForm({
       </fieldset>
       <div className="flex gap-2">
         <Button type="submit" disabled={busy}>
-          {busy ? "Opslaan…" : submitLabel}
+          {busy ? tr("common.opslaan_2") : submitLabel}
         </Button>
         {onCancel && (
           <Button type="button" variant="secondary" onClick={onCancel}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
         )}
       </div>
     </form>

@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 // Firewall (fase 16): ClusterForge beheert ufw op de nodes en telt het
 // verkeer naar dichte poorten. De types volgen internal/firewall.
@@ -290,45 +291,45 @@ export type Tone = "slate" | "green" | "amber" | "red" | "blue";
 /** De stand van de firewall op een node in een paar woorden. */
 export function firewallState(n: FirewallNode): { label: string; tone: Tone } {
   if (!n.supported) return { label: n.unsupported?.split(";")[0] ?? `agent te oud (protocol ${n.protocol})`, tone: n.unsupported?.includes("eigen firewall") ? "slate" : "amber" };
-  if (n.mode === "off") return { label: "niet beheerd", tone: "slate" };
-  if (n.apply_running) return { label: "wordt toegepast…", tone: "blue" };
-  if (!n.online) return { label: "offline", tone: "red" };
-  if (n.status?.pending) return { label: "wacht op bevestiging", tone: "blue" };
-  if (n.apply_error) return { label: "toepassen mislukt", tone: "red" };
+  if (n.mode === "off") return { label: tr("common.niet_beheerd"), tone: "slate" };
+  if (n.apply_running) return { label: tr("l.firewall.wordt_toegepast"), tone: "blue" };
+  if (!n.online) return { label: tr("common.offline"), tone: "red" };
+  if (n.status?.pending) return { label: tr("l.firewall.wacht_op_bevestiging"), tone: "blue" };
+  if (n.apply_error) return { label: tr("l.firewall.toepassen_mislukt"), tone: "red" };
   const st = n.status;
-  if (!st) return { label: "stand ophalen…", tone: "slate" };
+  if (!st) return { label: tr("l.firewall.stand_ophalen"), tone: "slate" };
   if (n.mode === "preview") {
     if (!st.installed) return { label: "voorbeeld · ufw ontbreekt", tone: "slate" };
-    return { label: st.active ? "voorbeeld · ufw aan" : "voorbeeld · ufw uit", tone: "slate" };
+    return { label: st.active ? tr("l.firewall.voorbeeld_ufw_aan") : tr("l.firewall.voorbeeld_ufw_uit"), tone: "slate" };
   }
   if (!st.active) return { label: "ufw staat uit", tone: "red" };
-  if (n.plan_hash && n.plan_hash !== n.applied_hash) return { label: "wijziging klaar", tone: "amber" };
-  return { label: "beschermd", tone: "green" };
+  if (n.plan_hash && n.plan_hash !== n.applied_hash) return { label: tr("l.firewall.wijziging_klaar"), tone: "amber" };
+  return { label: tr("common.beschermd"), tone: "green" };
 }
 
-export const modeLabel: Record<string, string> = { off: "uit", preview: "voorbeeld", managed: "beheerd" };
+export const modeLabel: Record<string, string> = { off: tr("common.uit"), preview: tr("common.voorbeeld"), managed: tr("common.beheerd") };
 
 export const classLabel: Record<string, string> = {
-  any: "iedereen",
-  lan: "eigen netwerk",
-  cluster: "clusterleden",
-  admin: "beheer",
-  containers: "containers",
+  any: tr("l.firewall.iedereen"),
+  lan: tr("l.firewall.eigen_netwerk"),
+  cluster: tr("l.firewall.clusterleden"),
+  admin: tr("l.firewall.beheer"),
+  containers: tr("l.firewall.containers"),
   ssh: "SSH",
-  zabbix: "Zabbix-server/proxy",
+  zabbix: tr("l.firewall.zabbix_server_proxy"),
   docker: "via Docker",
-  closed: "dicht",
+  closed: tr("l.firewall.dicht"),
 };
 
 export const originLabel: Record<string, string> = {
-  ssh: "SSH (altijd)",
-  listening: "luistert",
-  remembered: "onthouden",
+  ssh: tr("l.firewall.ssh_altijd"),
+  listening: tr("l.firewall.luistert"),
+  remembered: tr("l.firewall.onthouden"),
   unit: "systemd-unit",
   template: "clustertemplate",
   vrrp: "keepalived",
-  custom: "eigen regel",
-  docker: "Docker",
+  custom: tr("l.firewall.eigen_regel"),
+  docker: tr("common.docker"),
 };
 
 /** Een regel als korte tekst: 2379/tcp van 192.168.103.243. */

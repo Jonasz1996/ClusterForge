@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
 import { duration } from "./verify";
+import { tr } from "@/lib/tr";
 
 export type RecoveryReport = components["schemas"]["RecoveryReport"];
 export type RecoveryReportCluster = components["schemas"]["RecoveryReportCluster"];
@@ -22,10 +23,10 @@ export function useRecoveryReport(month: string) {
 }
 
 export const runKinds: Record<RecoveryReportRun["kind"], string> = {
-  "backup.verify": "Back-upcontrole",
-  "failover.test": "Failovertest",
-  "disaster.run": "Rampoefening",
-  "dr.rehearsal": "DR-repetitie",
+  "backup.verify": tr("l.reports.back_upcontrole"),
+  "failover.test": tr("common.failovertest"),
+  "disaster.run": tr("l.reports.rampoefening"),
+  "dr.rehearsal": tr("common.dr_repetitie"),
 };
 
 // monthKey is JJJJ-MM van een datum, in de tijdzone van de browser.
@@ -66,7 +67,7 @@ function ms(v: number) {
 
 // goalText schrijft een doel; 0 is geen doel.
 export function goalText(minutes: number) {
-  return minutes ? duration(minutes * 60) : "geen doel";
+  return minutes ? duration(minutes * 60) : tr("l.reports.geen_doel");
 }
 
 // tally telt de runs van een soort: hoeveel er waren en hoeveel slaagden.

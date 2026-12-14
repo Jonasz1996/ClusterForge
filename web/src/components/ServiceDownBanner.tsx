@@ -8,6 +8,7 @@ import { RestartService } from "@/components/RestartService";
 import { useIsAdmin } from "@/lib/inventory";
 import { useVmAction } from "@/lib/proxmox";
 import { useServiceDown, type ServiceDownItem } from "@/lib/servicedown";
+import { tr } from "@/lib/tr";
 
 // ServiceDownBanner is de rode balk bovenaan het overzicht (testronde
 // 30/11): alleen wat echt plat ligt, zodat het niet tussen de rest
@@ -22,7 +23,7 @@ export function ServiceDownBanner() {
       role="alert"
       className="rounded-lg border-2 border-red-600 bg-red-50 p-4 text-red-900 dark:border-red-500 dark:bg-red-950/60 dark:text-red-100"
     >
-      <h2 className="text-base font-semibold">Dienst plat ({items.length})</h2>
+      <h2 className="text-base font-semibold">{tr("c.servicedownbanner.dienst_plat", { count: items.length })}</h2>
       <ul className="mt-2 space-y-2 text-sm">
         {items.map((it) => (
           <Row key={it.key} it={it} />
@@ -44,12 +45,12 @@ function Row({ it }: { it: ServiceDownItem }) {
     if (!g) return;
     const what = g.type === "lxc" ? "container" : "VM";
     const ok = await askConfirm(
-      `${what} ${g.name} (${g.vmid}) starten op ${g.host}?`,
+      tr("c.servicedownbanner.starten_op", { what, name: g.name, vmid: g.vmid, host: g.host }),
       {
-        title: "Starten",
-        confirmLabel: "Starten",
-        what: `Proxmox start de ${what}. Staat hij bewust uit, zet dan "Start at boot" uit in Proxmox in plaats van hem te starten.`,
-        undo: "Je kunt hem daarna weer stoppen.",
+        title: tr("common.starten"),
+        confirmLabel: tr("common.starten"),
+        what: tr("c.servicedownbanner.proxmox_start_de_staat_hij", { what }),
+        undo: tr("c.servicedownbanner.je_kunt_hem_daarna_weer"),
       },
     );
     if (!ok) return;
@@ -58,7 +59,7 @@ function Row({ it }: { it: ServiceDownItem }) {
       {
         onSuccess: () => {
           setMsg(
-            "Start aangevraagd; de balk verdwijnt zodra Proxmox hem als draaiend ziet.",
+            tr("c.servicedownbanner.start_aangevraagd_de_balk_verdwijnt"),
           );
           void qc.invalidateQueries({ queryKey: ["service-down"] });
         },
@@ -71,8 +72,7 @@ function Row({ it }: { it: ServiceDownItem }) {
       <span className="font-medium">{it.title}</span>
       {it.lab && (
         <span className="rounded bg-red-200 px-1.5 text-xs dark:bg-red-900">
-          lab
-        </span>
+          {tr("c.servicedownbanner.lab")}</span>
       )}
       {it.detail && <span className="text-xs opacity-80">{it.detail}</span>}
       <span className="ml-auto flex gap-2">
@@ -83,25 +83,22 @@ function Row({ it }: { it: ServiceDownItem }) {
             onClick={onStart}
             className="rounded-md bg-red-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-60"
           >
-            Starten
-          </button>
+            {tr("common.starten")}</button>
         )}
         {m?.unit && isAdmin && (
           <button
             type="button"
             onClick={() => setRestart(true)}
-            title="Herstart de dienst die de mount bedient. Hangt de daemon, dan doodt systemd hem na de stoptijd; de processen die wachten krijgen dan een fout en komen los."
+            title={tr("c.servicedownbanner.herstart_de_dienst_die_de")}
             className="rounded-md bg-red-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-800"
           >
-            Mount herstarten
-          </button>
+            {tr("c.servicedownbanner.mount_herstarten")}</button>
         )}
         <Link
           href={it.href}
           className="rounded-md border border-red-400 px-2.5 py-1 text-xs font-medium hover:bg-red-100 dark:hover:bg-red-900"
         >
-          Bekijken
-        </Link>
+          {tr("common.bekijken_2")}</Link>
       </span>
       {msg && <span className="w-full text-xs">{msg}</span>}
       {restart && m?.unit && <RestartService unit={m.unit} nodeIds={[m.node_id]} onClose={() => setRestart(false)} />}

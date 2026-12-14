@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 export type AgentUpgradeOverview =
   components["schemas"]["AgentUpgradeOverview"];
@@ -102,12 +103,12 @@ export const upgradeStates: Record<
   AgentUpgradeAgent["state"],
   { label: string; tone: Tone }
 > = {
-  current: { label: "Bijgewerkt", tone: "green" },
-  outdated: { label: "Verouderd", tone: "amber" },
-  failed: { label: "Teruggezet", tone: "red" },
-  manual: { label: "Met de hand bijwerken", tone: "amber" },
-  newer: { label: "Nieuwer dan de server", tone: "slate" },
-  unknown: { label: "Onbekend", tone: "slate" },
+  current: { label: tr("common.bijgewerkt"), tone: "green" },
+  outdated: { label: tr("l.agentupgrades.verouderd"), tone: "amber" },
+  failed: { label: tr("l.agentupgrades.teruggezet"), tone: "red" },
+  manual: { label: tr("l.agentupgrades.met_de_hand_bijwerken"), tone: "amber" },
+  newer: { label: tr("l.agentupgrades.nieuwer_dan_de_server"), tone: "slate" },
+  unknown: { label: tr("common.onbekend"), tone: "slate" },
 };
 
 // upgradable: de knop werkt deze agent nu bij.

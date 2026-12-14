@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { useEffect, useState } from "react";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 export type RecipeSummary = components["schemas"]["RecipeSummary"];
 export type RecipeVersion = components["schemas"]["RecipeVersion"];
@@ -76,23 +77,23 @@ export function useDeleteRecipeVersion() {
 }
 
 export const stepKinds: Record<string, string> = {
-  package: "Pakketten",
-  file: "Bestand",
-  ini_set: "Instelling",
+  package: tr("common.pakketten"),
+  file: tr("common.bestand_2"),
+  ini_set: tr("l.recipes.instelling"),
   service: "Dienst",
-  user: "Gebruiker",
-  directory: "Map",
+  user: tr("common.gebruiker"),
+  directory: tr("common.map"),
   command: "Commando",
-  repo_deb: "Repository",
-  repo: "Repository",
-  db_database: "Database",
-  db_user: "Databasegebruiker",
-  db_import: "Schema laden",
+  repo_deb: tr("common.repository"),
+  repo: tr("common.repository"),
+  db_database: tr("common.database"),
+  db_user: tr("l.recipes.databasegebruiker"),
+  db_import: tr("l.recipes.schema_laden"),
 };
 
 export function needLabel(n: RecipeParsed["needs"][number]) {
   if (n.service === "vip") return "VIP";
-  if (n.service === "database") return n.engine === "postgresql" ? "PostgreSQL Patroni" : "MariaDB Galera";
+  if (n.service === "database") return n.engine === "postgresql" ? tr("l.recipes.postgresql_patroni") : tr("l.recipes.mariadb_galera");
   return n.service;
 }
 
@@ -105,7 +106,7 @@ export const healthLabel = (h: RecipeParsed["roles"][number]["health"][number]) 
     case "port":
       return `poort ${h.target} luistert`;
     case "db":
-      return "de database mag schrijven";
+      return tr("l.recipes.de_database_mag_schrijven");
   }
   return h.kind;
 };

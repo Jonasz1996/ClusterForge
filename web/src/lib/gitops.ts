@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 export type GitRepoStatus = components["schemas"]["GitRepoStatus"];
 export type GitRepo = components["schemas"]["GitRepo"];
@@ -19,24 +20,24 @@ export type GitDecision = components["schemas"]["GitDecision"];
 type Tone = "slate" | "green" | "amber" | "red" | "blue";
 
 export const fileStates: Record<GitFileState, { label: string; tone: Tone }> = {
-  in_sync: { label: "In sync", tone: "green" },
-  pending: { label: "Wijziging wacht", tone: "blue" },
-  applying: { label: "Wordt toegepast", tone: "blue" },
-  not_applied: { label: "Niet toegepast", tone: "red" },
-  rejected: { label: "Afgewezen", tone: "slate" },
-  invalid: { label: "Ongeldig", tone: "red" },
-  new: { label: "Nieuw", tone: "blue" },
-  unlinked: { label: "Niet gekoppeld", tone: "slate" },
-  missing: { label: "Ontbreekt", tone: "amber" },
+  in_sync: { label: tr("l.gitops.in_sync"), tone: "green" },
+  pending: { label: tr("l.gitops.wijziging_wacht"), tone: "blue" },
+  applying: { label: tr("common.wordt_toegepast"), tone: "blue" },
+  not_applied: { label: tr("common.niet_toegepast"), tone: "red" },
+  rejected: { label: tr("l.gitops.afgewezen"), tone: "slate" },
+  invalid: { label: tr("l.gitops.ongeldig"), tone: "red" },
+  new: { label: tr("common.nieuw"), tone: "blue" },
+  unlinked: { label: tr("l.gitops.niet_gekoppeld"), tone: "slate" },
+  missing: { label: tr("l.gitops.ontbreekt"), tone: "amber" },
 };
 
 export const changeStatuses: Record<GitChangeStatus, { label: string; tone: Tone }> = {
-  pending: { label: "Wacht op goedkeuring", tone: "blue" },
-  applying: { label: "Wordt toegepast", tone: "blue" },
-  applied: { label: "Toegepast", tone: "green" },
-  failed: { label: "Mislukt", tone: "red" },
-  rejected: { label: "Afgewezen", tone: "slate" },
-  superseded: { label: "Vervangen", tone: "slate" },
+  pending: { label: tr("l.gitops.wacht_op_goedkeuring"), tone: "blue" },
+  applying: { label: tr("common.wordt_toegepast"), tone: "blue" },
+  applied: { label: tr("l.gitops.toegepast"), tone: "green" },
+  failed: { label: tr("common.mislukt_2"), tone: "red" },
+  rejected: { label: tr("l.gitops.afgewezen"), tone: "slate" },
+  superseded: { label: tr("l.gitops.vervangen"), tone: "slate" },
 };
 
 // shortSha is de korte vorm van een commit, zoals GitHub hem toont.

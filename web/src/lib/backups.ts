@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 export type BackupOverview = components["schemas"]["BackupOverview"];
 export type BackupItem = components["schemas"]["BackupItem"];
@@ -16,10 +17,10 @@ export type BackupWatchEntry = components["schemas"]["BackupWatchEntry"];
 type Tone = "slate" | "green" | "amber" | "red" | "blue";
 
 export const freshnessInfo: Record<BackupFreshness, { label: string; tone: Tone }> = {
-  ok: { label: "Vers", tone: "green" },
-  stale: { label: "Te oud", tone: "amber" },
-  missing: { label: "Geen back-up", tone: "red" },
-  unknown: { label: "Onbekend", tone: "slate" },
+  ok: { label: tr("l.backups.vers"), tone: "green" },
+  stale: { label: tr("l.backups.te_oud"), tone: "amber" },
+  missing: { label: tr("l.backups.geen_back_up"), tone: "red" },
+  unknown: { label: tr("common.onbekend"), tone: "slate" },
 };
 
 const keys = {
@@ -91,7 +92,7 @@ export function useRefreshBackups() {
 // backupAge zegt hoe oud een back-up is, in uren of dagen.
 export function backupAge(iso: string, now = Date.now()) {
   const h = Math.max(0, (now - new Date(iso).getTime()) / 3_600_000);
-  if (h < 1) return "minder dan een uur";
+  if (h < 1) return tr("l.backups.minder_dan_een_uur");
   if (h < 48) return `${Math.floor(h)} uur`;
   return `${Math.floor(h / 24)} dagen`;
 }

@@ -9,6 +9,7 @@ import { useMe } from "@/lib/auth";
 import { useClusters, useNodes } from "@/lib/inventory";
 import { useProxmoxConnections } from "@/lib/proxmox";
 import type { ReactNode } from "react";
+import { tr } from "@/lib/tr";
 
 // Aan de slag (fase 41): de gewone taken stap voor stap, met per stap wat er
 // gebeurt en, waar ClusterForge het kan nagaan, of hij al gedaan is.
@@ -39,232 +40,224 @@ export default function GettingStartedPage() {
   const tasks: Task[] = [
     {
       id: "eerste-keer",
-      title: "De eerste keer instellen",
-      wanneer: "Eén keer, als je ClusterForge net hebt.",
+      title: tr("p.aan_de_slag.de_eerste_keer_instellen"),
+      wanneer: tr("p.aan_de_slag.een_keer_als_je_clusterforge"),
       steps: [
         {
-          title: "Zet tweestapsverificatie aan",
+          title: tr("p.aan_de_slag.zet_tweestapsverificatie_aan"),
           uitleg: (
             <>
-              Naast je wachtwoord een code uit een app op je gsm. Zo kan niemand binnen met alleen je wachtwoord. Nodig voor acties op
-              productie. <Term id="totp">Wat is dat?</Term>
+              {tr("p.aan_de_slag.naast_je_wachtwoord_een_code")}{" "}<Term id="totp">{tr("p.aan_de_slag.wat_is_dat")}</Term>
             </>
           ),
           href: "/instellingen#tweestap",
-          link: "Naar Instellingen",
+          link: tr("p.aan_de_slag.naar_instellingen"),
           done: me.data ? me.data.user.totp_enabled : undefined,
         },
         {
-          title: "Koppel Proxmox",
-          uitleg: "Met een token van Proxmox kan ClusterForge je machines zien, maken, starten en back-uppen.",
+          title: tr("common.koppel_proxmox"),
+          uitleg: tr("p.aan_de_slag.met_een_token_van_proxmox"),
           href: "/proxmox",
-          link: "Proxmox koppelen",
+          link: tr("common.proxmox_koppelen"),
           done: pve.data ? pve.data.items.length > 0 : undefined,
         },
         {
-          title: "Installeer de agent op je eerste server",
+          title: tr("p.aan_de_slag.installeer_de_agent_op_je"),
           uitleg: (
             <>
-              Bij Nodes → Agent installeren krijg je één commando. Plak het één keer op de server; daarna gaat alles via deze website.{" "}
-              <Term id="agent">Wat is een agent?</Term>
+              {tr("p.aan_de_slag.bij_nodes_agent_installeren_krijg")}{" "}
+              <Term id="agent">{tr("p.aan_de_slag.wat_is_een_agent")}</Term>
             </>
           ),
           href: "/nodes",
-          link: "Naar Nodes",
+          link: tr("p.aan_de_slag.naar_nodes"),
           done: nodes.data ? withAgent.length > 0 : undefined,
         },
         {
-          title: "Kies wanneer een schijf 'te vol' is",
-          uitleg: "Standaard krijg je een melding vanaf 80 % en een rode vanaf 90 %. Pas dat aan als je wilt.",
+          title: tr("p.aan_de_slag.kies_wanneer_een_schijf_te"),
+          uitleg: tr("p.aan_de_slag.standaard_krijg_je_een_melding"),
           href: "/instellingen#schijfbewaking",
-          link: "Schijfbewaking",
+          link: tr("common.schijfbewaking"),
         },
       ],
     },
     {
       id: "server-toevoegen",
-      title: "Een server toevoegen",
-      wanneer: "Als je een nieuwe machine wilt laten beheren.",
+      title: tr("p.aan_de_slag.een_server_toevoegen"),
+      wanneer: tr("p.aan_de_slag.als_je_een_nieuwe_machine"),
       steps: [
         {
-          title: "Maak de machine in Proxmox (of gebruik een bestaande)",
+          title: tr("p.aan_de_slag.maak_de_machine_in_proxmox"),
           uitleg: (
             <>
-              Een <Term id="lxc">container (CT)</Term> is licht en snel; een <Term id="vm">VM</Term> is een volledige computer. Voor de meeste
-              diensten volstaat een container met Debian.
-            </>
+              {tr("common.een")}{" "}<Term id="lxc">{tr("p.aan_de_slag.container_ct")}</Term> {" "}{tr("p.aan_de_slag.is_licht_en_snel_een")}{" "}<Term id="vm">VM</Term> {" "}{tr("p.aan_de_slag.is_een_volledige_computer_voor")}</>
           ),
           href: "/proxmox/gasten",
-          link: "Naar Gasten",
+          link: tr("p.aan_de_slag.naar_gasten"),
         },
         {
-          title: "Installeer de agent",
-          uitleg: "Nodes → Agent installeren. Kopieer het commando en plak het op de nieuwe server. Na een halve minuut staat hij in de lijst.",
+          title: tr("p.aan_de_slag.installeer_de_agent"),
+          uitleg: tr("p.aan_de_slag.nodes_agent_installeren_kopieer_het"),
           href: "/nodes",
-          link: "Agent installeren",
+          link: tr("common.agent_installeren"),
         },
         {
-          title: "Controleer dat hij online is",
-          uitleg: "Een groen bolletje bij de node betekent dat de agent verbonden is. Rood? Kijk of de server ClusterForge kan bereiken (poort 4222 en 8080).",
+          title: tr("p.aan_de_slag.controleer_dat_hij_online_is"),
+          uitleg: tr("p.aan_de_slag.een_groen_bolletje_bij_de"),
           href: "/nodes",
-          link: "Nodes bekijken",
+          link: tr("p.aan_de_slag.nodes_bekijken"),
           done: nodes.data ? online.length > 0 : undefined,
         },
         {
-          title: "Zet hem in een cluster (als dat nodig is)",
-          uitleg: "Open de node, klik Bewerken en kies het cluster. Hoort hij nergens bij, laat het dan leeg.",
+          title: tr("p.aan_de_slag.zet_hem_in_een_cluster"),
+          uitleg: tr("p.aan_de_slag.open_de_node_klik_bewerken"),
         },
       ],
     },
     {
       id: "cluster-maken",
-      title: "Een nieuw cluster maken",
-      wanneer: "Als je een dienst wilt die blijft werken als één server uitvalt.",
+      title: tr("p.aan_de_slag.een_nieuw_cluster_maken"),
+      wanneer: tr("p.aan_de_slag.als_je_een_dienst_wilt"),
       steps: [
         {
-          title: "Kies een template",
+          title: tr("p.aan_de_slag.kies_een_template"),
           uitleg: (
             <>
-              Een <Term id="template">template</Term> is een kant-en-klaar recept, zoals een MariaDB-cluster of een webcluster.
-            </>
+              {tr("common.een")}{" "}<Term id="template">{tr("p.aan_de_slag.template")}</Term> {" "}{tr("p.aan_de_slag.is_een_kant_en_klaar")}</>
           ),
           href: "/templates",
-          link: "Naar Templates",
+          link: tr("p.aan_de_slag.naar_templates"),
         },
         {
-          title: "Vul naam, aantal servers en het gedeelde adres in",
+          title: tr("p.aan_de_slag.vul_naam_aantal_servers_en"),
           uitleg: (
             <>
-              Het <Term id="vip">VIP</Term> is het adres dat gebruikers gebruiken; kies een vrij adres in hetzelfde netwerk, nooit .1 tot .3 (die
-              zijn voor de router).
-            </>
+              {tr("p.aan_de_slag.het")}{" "}<Term id="vip">VIP</Term> {" "}{tr("p.aan_de_slag.is_het_adres_dat_gebruikers")}</>
           ),
         },
         {
-          title: "Rol uit en volg de taak",
-          uitleg: "ClusterForge maakt de machines, installeert alles en zet het VIP op. Bij Taken zie je elke stap.",
+          title: tr("p.aan_de_slag.rol_uit_en_volg_de"),
+          uitleg: tr("p.aan_de_slag.clusterforge_maakt_de_machines_installee"),
           href: "/taken",
-          link: "Naar Taken",
+          link: tr("p.aan_de_slag.naar_taken"),
           done: clusters.data ? clusters.data.length > 0 : undefined,
         },
         {
-          title: "Test of overnemen werkt",
+          title: tr("p.aan_de_slag.test_of_overnemen_werkt"),
           uitleg: (
             <>
-              Met een <Term id="failover">failover</Term>-test zet ClusterForge de actieve server even uit en meet hoe snel een andere overneemt.
-            </>
+              {tr("p.aan_de_slag.met_een")}{" "}<Term id="failover">{tr("p.aan_de_slag.failover")}</Term>{tr("p.aan_de_slag.test_zet_clusterforge_de_actieve")}</>
           ),
           href: "/tests",
-          link: "Naar Tests",
+          link: tr("p.aan_de_slag.naar_tests"),
         },
       ],
     },
     {
       id: "herstarten",
-      title: "Een server veilig herstarten of onderhouden",
-      wanneer: "Voor een update, een kernel of als een server raar doet.",
+      title: tr("p.aan_de_slag.een_server_veilig_herstarten_of"),
+      wanneer: tr("p.aan_de_slag.voor_een_update_een_kernel"),
       steps: [
         {
-          title: "Zet de node in onderhoud",
+          title: tr("p.aan_de_slag.zet_de_node_in_onderhoud"),
           uitleg: (
             <>
-              Open de node → Levenscyclus → Onderhoud. In een cluster verhuist het werk (het VIP) eerst naar een andere node, en er komen geen
-              valse alarmen. <Term id="onderhoud">Meer uitleg</Term>
+              {tr("p.aan_de_slag.open_de_node_levenscyclus_onderhoud")}{" "}<Term id="onderhoud">{tr("p.aan_de_slag.meer_uitleg")}</Term>
             </>
           ),
           href: "/nodes",
-          link: "Kies een node",
+          link: tr("common.kies_een_node"),
         },
-        { title: "Herstart", uitleg: "Op dezelfde kaart: Herstarten. ClusterForge wacht tot de agent terug is." },
-        { title: "Zet onderhoud weer uit", uitleg: "Dan doet de node weer mee. Controleer dat het cluster groen staat." },
+        { title: tr("common.herstart"), uitleg: tr("p.aan_de_slag.op_dezelfde_kaart_herstarten_clusterforg") },
+        { title: tr("p.aan_de_slag.zet_onderhoud_weer_uit"), uitleg: tr("p.aan_de_slag.dan_doet_de_node_weer") },
       ],
     },
     {
       id: "updates",
-      title: "Updates installeren",
-      wanneer: "Elke week of twee, en meteen bij een lek dat actief misbruikt wordt.",
+      title: tr("p.aan_de_slag.updates_installeren"),
+      wanneer: tr("p.aan_de_slag.elke_week_of_twee_en"),
       steps: [
         {
-          title: "Bekijk welke updates er zijn",
-          uitleg: "Bij Updates staat per server wat er klaar staat. Rood zijn beveiligingsupdates.",
+          title: tr("p.aan_de_slag.bekijk_welke_updates_er_zijn"),
+          uitleg: tr("p.aan_de_slag.bij_updates_staat_per_server"),
           href: "/updates",
-          link: "Naar Updates",
+          link: tr("p.aan_de_slag.naar_updates"),
         },
         {
-          title: "Werk bij, cluster per cluster",
-          uitleg: "ClusterForge doet in een cluster één server tegelijk, zodat de dienst blijft draaien. Op productie vraagt hij een extra bevestiging.",
+          title: tr("p.aan_de_slag.werk_bij_cluster_per_cluster"),
+          uitleg: tr("p.aan_de_slag.clusterforge_doet_in_een_cluster"),
         },
         {
-          title: "Herstart waar het gevraagd wordt",
-          uitleg: "Na sommige updates (zoals de kernel) staat 'herstart nodig'. Volg dan 'Een server veilig herstarten'.",
+          title: tr("p.aan_de_slag.herstart_waar_het_gevraagd_wordt"),
+          uitleg: tr("p.aan_de_slag.na_sommige_updates_zoals_de"),
         },
       ],
     },
     {
       id: "schijf",
-      title: "De schijf raakt vol",
-      wanneer: "Als Aandacht nodig 'schijf raakt vol' of 'schijf vol' toont.",
+      title: tr("p.aan_de_slag.de_schijf_raakt_vol"),
+      wanneer: tr("p.aan_de_slag.als_aandacht_nodig_schijf_raakt"),
       steps: [
         {
-          title: "Open de node bij Schijfruimte",
-          uitleg: "Klik op de melding bij Aandacht nodig; je komt meteen op de goede plek.",
+          title: tr("p.aan_de_slag.open_de_node_bij_schijfruimte"),
+          uitleg: tr("p.aan_de_slag.klik_op_de_melding_bij"),
           href: "/",
-          link: "Naar het overzicht",
+          link: tr("p.aan_de_slag.naar_het_overzicht"),
           done: att.data ? !has("disk-") : undefined,
         },
-        { title: "Kijk wat ruimte inneemt", uitleg: "Dit meet alleen en verandert niets. Je ziet wat veilig weg kan en de grootste mappen." },
-        { title: "Maak ruimte vrij", uitleg: "Wat aangevinkt staat, is veilig: oude logboeken, gedownloade updates, crashbestanden." },
+        { title: tr("p.aan_de_slag.kijk_wat_ruimte_inneemt"), uitleg: tr("p.aan_de_slag.dit_meet_alleen_en_verandert") },
+        { title: tr("p.aan_de_slag.maak_ruimte_vrij"), uitleg: tr("p.aan_de_slag.wat_aangevinkt_staat_is_veilig") },
         {
-          title: "Nog te vol? Maak de schijf groter",
-          uitleg: "Is het je eigen data (zoals AI-modellen of een database), vergroot dan de schijf in Proxmox → Gasten.",
+          title: tr("p.aan_de_slag.nog_te_vol_maak_de"),
+          uitleg: tr("p.aan_de_slag.is_het_je_eigen_data"),
           href: "/proxmox/gasten",
-          link: "Naar Gasten",
+          link: tr("p.aan_de_slag.naar_gasten"),
         },
       ],
     },
     {
       id: "rood",
-      title: "Er staat iets in het rood: wat nu?",
-      wanneer: "Bij een melding of als een dienst niet werkt.",
+      title: tr("p.aan_de_slag.er_staat_iets_in_het"),
+      wanneer: tr("p.aan_de_slag.bij_een_melding_of_als"),
       steps: [
         {
-          title: "Kijk bij Aandacht nodig",
-          uitleg: "Op het overzicht. Klik op 'Wat doen?' naast de melding voor uitleg in gewone taal.",
+          title: tr("p.aan_de_slag.kijk_bij_aandacht_nodig"),
+          uitleg: tr("p.aan_de_slag.op_het_overzicht_klik_op"),
           href: "/",
-          link: "Naar het overzicht",
+          link: tr("p.aan_de_slag.naar_het_overzicht"),
           done: att.data ? !items.some((i) => i.tone === "red") : undefined,
         },
         {
-          title: "Open het incident",
-          uitleg: "ClusterForge toont wat er net voordien veranderde. De laatste wijziging is meestal de oorzaak.",
+          title: tr("p.aan_de_slag.open_het_incident"),
+          uitleg: tr("p.aan_de_slag.clusterforge_toont_wat_er_net"),
           href: "/incidenten",
-          link: "Naar Incidenten",
+          link: tr("p.aan_de_slag.naar_incidenten"),
         },
         {
-          title: "Vraag het de assistent",
-          uitleg: "Typ in gewone taal, zoals 'waarom ligt web plat?'. De assistent kijkt in de gegevens van ClusterForge.",
+          title: tr("p.aan_de_slag.vraag_het_de_assistent"),
+          uitleg: tr("p.aan_de_slag.typ_in_gewone_taal_zoals"),
           href: "/assistent",
-          link: "Naar de Assistent",
+          link: tr("p.aan_de_slag.naar_de_assistent"),
         },
       ],
     },
     {
       id: "backups",
-      title: "Back-ups controleren",
-      wanneer: "Elke maand, en zeker voor een grote wijziging.",
+      title: tr("p.aan_de_slag.back_ups_controleren"),
+      wanneer: tr("p.aan_de_slag.elke_maand_en_zeker_voor"),
       steps: [
         {
-          title: "Heeft elke machine een recente back-up?",
-          uitleg: "Bij Backup Server → Dekking zie je welke machines geen of een te oude back-up hebben.",
+          title: tr("p.aan_de_slag.heeft_elke_machine_een_recente"),
+          uitleg: tr("p.aan_de_slag.bij_backup_server_dekking_zie"),
           href: "/pbs/dekking",
-          link: "Naar Dekking",
+          link: tr("p.aan_de_slag.naar_dekking"),
           done: att.data ? !has("pbs-backup") : undefined,
         },
         {
-          title: "Zet een back-up proef terug",
-          uitleg: "Bij Back-ups → Controle zet ClusterForge een back-up terug in een afgeschermde proefomgeving en kijkt of hij werkt.",
+          title: tr("p.aan_de_slag.zet_een_back_up_proef"),
+          uitleg: tr("p.aan_de_slag.bij_back_ups_controle_zet"),
           href: "/back-ups",
-          link: "Naar Back-ups",
+          link: tr("p.aan_de_slag.naar_back_ups"),
         },
       ],
     },
@@ -273,8 +266,8 @@ export default function GettingStartedPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Aan de slag"
-        description="De gewone taken, stap voor stap. Bij elke stap staat wat er gebeurt; een vinkje betekent dat ClusterForge zag dat hij al gedaan is."
+        title={tr("common.aan_de_slag")}
+        description={tr("p.aan_de_slag.de_gewone_taken_stap_voor")}
       />
       <div className="space-y-3">
         {tasks.map((t, i) => (
@@ -282,10 +275,9 @@ export default function GettingStartedPage() {
         ))}
       </div>
       <p className="text-sm text-slate-500">
-        Een woord niet begrepen? Kijk in de{" "}
+        {tr("p.aan_de_slag.een_woord_niet_begrepen_kijk")}{" "}
         <Link href="/uitleg" className="underline">
-          woordenlijst
-        </Link>
+          {tr("p.aan_de_slag.woordenlijst")}</Link>
         .
       </p>
     </div>
@@ -304,7 +296,7 @@ function TaskCard({ task, defaultOpen }: { task: Task; defaultOpen: boolean }) {
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-base font-semibold">{task.title}</span>
             {checked.length > 0 && (
-              <Badge tone={allDone ? "green" : "amber"}>{allDone ? "klaar" : `${done} van ${checked.length} gedaan`}</Badge>
+              <Badge tone={allDone ? "green" : "amber"}>{allDone ? tr("p.aan_de_slag.klaar") : tr("p.aan_de_slag.van_gedaan", { done, count: checked.length })}</Badge>
             )}
           </span>
           <span className="mt-0.5 block text-sm text-slate-500">{task.wanneer}</span>
@@ -322,7 +314,7 @@ function TaskCard({ task, defaultOpen }: { task: Task; defaultOpen: boolean }) {
                   "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
                   s.done ? "bg-emerald-500 text-white" : "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200",
                 )}
-                aria-label={s.done ? "gedaan" : `stap ${i + 1}`}
+                aria-label={s.done ? tr("p.aan_de_slag.gedaan") : `stap ${i + 1}`}
               >
                 {s.done ? "✓" : i + 1}
               </span>
@@ -331,7 +323,7 @@ function TaskCard({ task, defaultOpen }: { task: Task; defaultOpen: boolean }) {
                 <p className="mt-0.5 text-slate-600 dark:text-slate-400">{s.uitleg}</p>
                 {s.href && (
                   <Link href={s.href} className="mt-1 inline-block text-brand-700 hover:underline dark:text-sky-300">
-                    {s.link ?? "Openen"} ›
+                    {s.link ?? tr("common.openen")} ›
                   </Link>
                 )}
               </div>

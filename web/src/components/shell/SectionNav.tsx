@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ViewToggle, openTileOf } from "@/components/Tiles";
+import { tr } from "@/lib/tr";
 
 function slug(s: string) {
   return (
@@ -58,7 +59,7 @@ export function SectionNav({ views = false }: { views?: boolean }) {
     return () => mo.disconnect();
   }, []);
   const nav = (
-    <nav ref={ref} aria-label="Op deze pagina" className={links.length < 4 ? "hidden" : "-mx-1 flex min-w-0 flex-1 gap-1 overflow-x-auto pb-1 text-sm print:hidden"}>
+    <nav ref={ref} aria-label={tr("c.shell.sectionnav.op_deze_pagina")} className={links.length < 4 ? "hidden" : "-mx-1 flex min-w-0 flex-1 gap-1 overflow-x-auto pb-1 text-sm print:hidden"}>
       {links.map((l) => (
         <a
           key={l.id}

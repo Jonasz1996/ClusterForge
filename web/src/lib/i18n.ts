@@ -5,8 +5,9 @@ import { useCallback, useEffect } from "react";
 import { api, unwrap } from "@/lib/api/client";
 import { meQueryKey, useMe } from "@/lib/auth";
 import { localizeNav } from "@/lib/nav";
-import en from "@/locales/en.json";
-import nl from "@/locales/nl.json";
+import { dictionaries, initialLocale, setCurrentLocale, storageKey, translate, type Vars } from "@/lib/tr";
+
+export { dictionaries, tr, translate, type Vars } from "@/lib/tr";
 
 // Meertaligheid (Jonas 13/12). Elke tekst staat in een vertaalbestand
 // (src/locales/<taal>.json, platte sleutels); de code gebruikt alleen
@@ -17,14 +18,9 @@ import nl from "@/locales/nl.json";
 // Welke taal: je eigen keuze (Instellingen → Taal), anders de standaardtaal
 // van de installatie, anders Engels. Op de loginpagina de standaardtaal.
 //
-// Pagina's die nog niet omgezet zijn, tonen hun Nederlandse tekst; ze gaan
-// scherm per scherm over naar sleutels.
+// Buiten een component (lijsten, hulpfuncties) gebruik je tr(sleutel).
 
-export const dictionaries: Record<string, Record<string, string>> = { en, nl };
 export const languageNames: Record<string, string> = { en: "English", nl: "Nederlands" };
-export type Vars = Record<string, string | number>;
-
-const storageKey = "cf-locale";
 const localeKey = ["locale"] as const;
 
 export function usePublicLocale(enabled = true) {
@@ -54,11 +50,6 @@ export function useLocale(): string {
   return dictionaries[chosen] ? chosen : "en";
 }
 
-export function translate(locale: string, key: string, vars?: Vars): string {
-  const s = dictionaries[locale]?.[key] ?? dictionaries.en[key] ?? key;
-  if (!vars) return s;
-  return s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
-}
 
 // useT geeft t(sleutel, variabelen) in de taal van deze gebruiker.
 export function useT(): (key: string, vars?: Vars) => string {
@@ -79,14 +70,21 @@ export function useTOr(): (key: string, fallback: string) => string {
 // vertaalt het menu (de lijst in nav.ts).
 export function useLocaleSync(): string {
   const locale = useLocale();
+  setCurrentLocale(locale);
   localizeNav((k) => dictionaries[locale]?.[k]);
   useEffect(() => {
     document.documentElement.lang = locale;
+    let saved = false;
     try {
       window.localStorage.setItem(storageKey, locale);
+      saved = window.localStorage.getItem(storageKey) === locale;
     } catch {
       // privévenster: niet onthouden
     }
+    // Teksten die al bij het laden berekend zijn, staan nog in de oude
+    // taal: één keer herladen (alleen als de keuze bewaard is, anders zou
+    // het blijven herladen).
+    if (saved && locale !== initialLocale) window.location.reload();
   }, [locale]);
   return locale;
 }

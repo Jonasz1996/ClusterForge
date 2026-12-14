@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { Job } from "./proxmox";
+import { tr } from "@/lib/tr";
 
 // Fase 35: diensten publiceren via Nginx Proxy Manager en beschermen met
 // Authentik. Alles gaat langs de API van NPM (database én config samen),
@@ -435,9 +436,9 @@ export function useReleaseHost() {
 
 export const akLabel: Record<AKState, string> = {
   beschermd: "achter Authentik",
-  half: "half ingesteld",
+  half: tr("l.publish.half_ingesteld"),
   open: "open",
-  "": "onbekend",
+  "": tr("common.onbekend_2"),
 };
 
 export const akTone = (s: AKState) => (s === "beschermd" ? "green" : s === "half" ? "amber" : "slate");
@@ -548,10 +549,10 @@ export function usePublishLogins(window: TrafficWindow) {
 }
 
 export const actionLabel: Record<string, string> = {
-  login: "aangemeld",
-  login_failed: "mislukt",
-  logout: "afgemeld",
-  authorize_application: "app geopend",
+  login: tr("l.publish.aangemeld"),
+  login_failed: tr("common.mislukt"),
+  logout: tr("l.publish.afgemeld"),
+  authorize_application: tr("l.publish.app_geopend"),
 };
 
 // Sjabloon voor Advanced (fase 42b): één algemeen sjabloon met en zonder

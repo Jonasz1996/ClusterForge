@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { cx } from "@/components/ui";
 import { explainError } from "@/lib/explainError";
+import { tr } from "@/lib/tr";
 
 // toast toont kort een melding rechtsonder, zoals "Gekopieerd" of
 // "Opgeslagen". Fouten die de gebruiker moet lezen horen in een Alert bij het
@@ -56,7 +57,9 @@ export function ToastHost() {
           )}
         >
           {t.text}
-          {t.kind === "error" && explainError(t.text) && <span className="mt-1 block text-xs opacity-90">Wat kun je doen? {explainError(t.text)!.doen}</span>}
+          {t.kind === "error" && explainError(t.text) && (
+            <span className="mt-1 block text-xs opacity-90">{tr("c.toast.wat_kun_je_doen", { doen: explainError(t.text)!.doen })}</span>
+          )}
         </div>
       ))}
     </div>
