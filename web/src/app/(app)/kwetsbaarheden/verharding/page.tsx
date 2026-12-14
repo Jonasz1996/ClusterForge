@@ -23,6 +23,7 @@ import {
   type HardeningRule,
   type Severity,
 } from "@/lib/security";
+import { tr } from "@/lib/tr";
 
 // Verharding (fase 27 M2): per node vaste regels op SSH, accounts, rechten,
 // kernel, netwerk en diensten, met een score en wat je eraan doet. M6:
@@ -54,18 +55,18 @@ function Hardening() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Verharding"
-        description="Hoe goed elke node dichtgezet is: SSH, accounts, rechten op gevoelige bestanden, kernel- en netwerkinstellingen en overbodige diensten. De agent leest alleen; de regels staan in ClusterForge. In een LXC-container slaat ClusterForge over wat de Proxmox-host regelt."
+        title={tr("common.verharding")}
+        description={tr("p.kwetsbaarheden.verharding.hoe_goed_elke_node_dichtgezet")}
         actions={
           isAdmin && (
             <Button variant="secondary" onClick={() => refresh.mutate({ nodes: true })} disabled={refresh.isPending}>
-              {refresh.isSuccess ? "Controle loopt…" : "Nu controleren"}
+              {refresh.isSuccess ? tr("p.kwetsbaarheden.verharding.controle_loopt") : tr("common.nu_controleren")}
             </Button>
           )
         }
       />
       <Tabs tabs={tabs} value={tab} onChange={(t) => router.replace(`/kwetsbaarheden/verharding?tab=${t}`)} />
-      {data.isError && <Alert>Verharding laden mislukte.</Alert>}
+      {data.isError && <Alert>{tr("p.kwetsbaarheden.verharding.verharding_laden_mislukte")}</Alert>}
       <WaitingFixes isAdmin={isAdmin} />
       {data.data && <Summary o={data.data} />}
       {data.data && tab === "nodes" && <NodesTab o={data.data} isAdmin={isAdmin} />}
@@ -91,20 +92,19 @@ function Summary({ o }: { o: HardeningOverview }) {
     <>
       {old > 0 && (
         <Alert kind="info">
-          {old} {old === 1 ? "node heeft" : "nodes hebben"} een agent ouder dan protocol {o.protocol}. Werk ze bij via{" "}
+          {old} {old === 1 ? "node heeft" : tr("common.nodes_hebben")} {" "}{tr("p.kwetsbaarheden.verharding.een_agent_ouder_dan_protocol", { protocol: o.protocol })}{" "}
           <Link href="/nodes" className="font-medium underline">
-            Nodes → Agents bijwerken
-          </Link>
+            {tr("common.nodes_agents_bijwerken")}</Link>
           .
         </Alert>
       )}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Tile label="Gemiddelde score" value={avg === null ? "–" : `${avg}%`} tone={avg === null ? undefined : toneClass(scoreTone(avg))} />
-        <Tile label="Gecontroleerd" value={`${checked.length}/${o.nodes.length}`} />
-        <Tile label="Kritiek" value={count.kritiek ?? 0} tone={(count.kritiek ?? 0) > 0 ? "red" : undefined} />
-        <Tile label="Hoog" value={count.hoog ?? 0} tone={(count.hoog ?? 0) > 0 ? "red" : undefined} />
-        <Tile label="Middel en laag" value={(count.middel ?? 0) + (count.laag ?? 0)} tone={(count.middel ?? 0) > 0 ? "amber" : undefined} />
-        <Tile label="Lynis-rapporten" value={lynis} hint="Nodes met /var/log/lynis-report.dat" />
+        <Tile label={tr("p.kwetsbaarheden.verharding.gemiddelde_score")} value={avg === null ? "–" : `${avg}%`} tone={avg === null ? undefined : toneClass(scoreTone(avg))} />
+        <Tile label={tr("common.gecontroleerd")} value={`${checked.length}/${o.nodes.length}`} />
+        <Tile label={tr("p.kwetsbaarheden.verharding.kritiek")} value={count.kritiek ?? 0} tone={(count.kritiek ?? 0) > 0 ? "red" : undefined} />
+        <Tile label={tr("common.hoog")} value={count.hoog ?? 0} tone={(count.hoog ?? 0) > 0 ? "red" : undefined} />
+        <Tile label={tr("p.kwetsbaarheden.verharding.middel_en_laag")} value={(count.middel ?? 0) + (count.laag ?? 0)} tone={(count.middel ?? 0) > 0 ? "amber" : undefined} />
+        <Tile label={tr("p.kwetsbaarheden.verharding.lynis_rapporten")} value={lynis} hint={tr("p.kwetsbaarheden.verharding.nodes_met_var_log_lynis")} />
       </div>
     </>
   );
@@ -167,7 +167,7 @@ function NodesTab({ o, isAdmin }: { o: HardeningOverview; isAdmin: boolean }) {
               <span className="min-w-40 flex-1">
                 <span className="font-medium">{n.hostname}</span>
                 <span className="block text-xs text-slate-500">
-                  {n.cluster_name || "geen cluster"}
+                  {n.cluster_name || tr("common.geen_cluster")}
                   {n.virtualization ? ` · ${n.virtualization}` : ""}
                   {n.audit_at && ` · ${ago(n.audit_at)}`}
                 </span>
@@ -182,19 +182,18 @@ function NodesTab({ o, isAdmin }: { o: HardeningOverview; isAdmin: boolean }) {
                     </Badge>
                   ) : null;
                 })}
-                {n.hardening_score !== null && fails.length === 0 && <Badge tone="green">alles in orde</Badge>}
+                {n.hardening_score !== null && fails.length === 0 && <Badge tone="green">{tr("p.kwetsbaarheden.verharding.alles_in_orde")}</Badge>}
                 {n.note && <span className="text-xs text-amber-700 dark:text-amber-400">{n.note}</span>}
               </span>
               <span className="text-xs text-slate-500">{isOpen ? "▲" : "▼"}</span>
             </button>
             {isOpen && (
               <div className="space-y-4 border-t border-slate-200 p-3 text-sm dark:border-slate-800">
-                {n.results.length === 0 ? <p className="text-slate-500">Nog geen controle.</p> : <NodeChecks o={o} n={n} isAdmin={isAdmin} />}
+                {n.results.length === 0 ? <p className="text-slate-500">{tr("p.kwetsbaarheden.verharding.nog_geen_controle")}</p> : <NodeChecks o={o} n={n} isAdmin={isAdmin} />}
                 {n.lynis && <Lynis n={n} />}
                 {isAdmin && n.audit_supported && n.online && (
                   <Button variant="secondary" onClick={() => refresh.mutate({ nodes: true, node_id: n.node_id })} disabled={refresh.isPending}>
-                    Deze node opnieuw controleren
-                  </Button>
+                    {tr("p.kwetsbaarheden.verharding.deze_node_opnieuw_controleren")}</Button>
                 )}
               </div>
             )}
@@ -221,24 +220,24 @@ function NodeChecks({ o, n, isAdmin }: { o: HardeningOverview; n: HardeningNode;
       {isAdmin && fixable.length > 0 && !canFix && (
         <p className="text-xs text-slate-500">
           {n.online
-            ? `Werk de agent bij naar protocol ${o.fix_protocol} om ${fixable.length} van deze punten hier met één klik op te lossen.`
-            : "De node is offline; oplossen kan pas als de agent weer verbonden is."}
+            ? tr("p.kwetsbaarheden.verharding.werk_de_agent_bij_naar", { fix_protocol: o.fix_protocol, count: fixable.length })
+            : tr("p.kwetsbaarheden.verharding.de_node_is_offline_oplossen")}
         </p>
       )}
       {canFix && fixable.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-md border border-sky-200 bg-sky-50 p-3 dark:border-sky-900 dark:bg-sky-950/30">
           <span className="flex-1 text-sm">
             {chosen.length === 0
-              ? `${fixable.length} ${fixable.length === 1 ? "punt kan" : "punten kunnen"} ClusterForge zelf oplossen. Vink aan wat je wil.`
+              ? tr("p.kwetsbaarheden.verharding.clusterforge_zelf_oplossen_vink_aan", { count: fixable.length, v: fixable.length === 1 ? "punt kan" : "punten kunnen" })
               : `${chosen.length} gekozen.`}
             {ssh && (
               <span className="mt-1 block text-xs text-slate-600 dark:text-slate-400">
-                SSH: de node zet de oude instellingen na{" "}
+                {tr("p.kwetsbaarheden.verharding.ssh_de_node_zet_de")}{" "}
                 <select
                   className="rounded border border-slate-300 bg-white px-1 dark:border-slate-700 dark:bg-slate-900"
                   value={minutes}
                   onChange={(e) => setMinutes(Number(e.target.value))}
-                  aria-label="Minuten tot terugdraaien"
+                  aria-label={tr("p.kwetsbaarheden.verharding.minuten_tot_terugdraaien")}
                 >
                   {[5, 10, 15, 30].map((m) => (
                     <option key={m} value={m}>
@@ -246,20 +245,18 @@ function NodeChecks({ o, n, isAdmin }: { o: HardeningOverview; n: HardeningNode;
                     </option>
                   ))}
                 </select>{" "}
-                minuten terug, tenzij je bevestigt dat je nog kan inloggen. Test in een nieuw venster voor je bevestigt.
-              </span>
+                {tr("p.kwetsbaarheden.verharding.minuten_terug_tenzij_je_bevestigt")}</span>
             )}
           </span>
           <Button variant="secondary" onClick={() => setSel(fixable)} disabled={chosen.length === fixable.length}>
-            Alles aanvinken
-          </Button>
+            {tr("p.kwetsbaarheden.verharding.alles_aanvinken")}</Button>
           <Button
             onClick={() =>
               apply.mutate({ node_id: n.node_id, rules: chosen, rollback_minutes: ssh ? minutes : undefined }, { onSuccess: () => setSel([]) })
             }
             disabled={chosen.length === 0 || apply.isPending}
           >
-            {apply.isPending ? "Bezig…" : "Oplossen"}
+            {apply.isPending ? tr("common.bezig_3") : tr("p.kwetsbaarheden.verharding.oplossen")}
           </Button>
         </div>
       )}
@@ -301,18 +298,14 @@ function WaitingFixes({ isAdmin }: { isAdmin: boolean }) {
         <div key={r.id} role="status" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
           <div className="flex flex-wrap items-center gap-3">
             <span className="flex-1">
-              <span className="font-medium">{r.hostname}: SSH-wijziging wacht op bevestiging.</span> Kun je nog inloggen met SSH? Bevestig dan; anders
-              zet de node om {r.rollback_at ? new Date(r.rollback_at).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" }) : "?"}{" "}
-              vanzelf de oude instellingen terug.
-            </span>
+              <span className="font-medium">{tr("p.kwetsbaarheden.verharding.ssh_wijziging_wacht_op_bevestiging", { hostname: r.hostname })}</span> {" "}{tr("p.kwetsbaarheden.verharding.kun_je_nog_inloggen_met")}{" "}{r.rollback_at ? new Date(r.rollback_at).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" }) : "?"}{" "}
+              {tr("p.kwetsbaarheden.verharding.vanzelf_de_oude_instellingen_terug")}</span>
             {isAdmin && (
               <>
                 <Button onClick={() => finish.mutate({ id: r.id, keep: true })} disabled={finish.isPending}>
-                  Ik kan nog inloggen, houden
-                </Button>
+                  {tr("p.kwetsbaarheden.verharding.ik_kan_nog_inloggen_houden")}</Button>
                 <Button variant="secondary" onClick={() => finish.mutate({ id: r.id, keep: false })} disabled={finish.isPending}>
-                  Nu terugdraaien
-                </Button>
+                  {tr("p.kwetsbaarheden.verharding.nu_terugdraaien")}</Button>
               </>
             )}
           </div>
@@ -331,9 +324,7 @@ function FixHistory({ o }: { o: HardeningOverview }) {
     return (
       <Card>
         <p className="text-sm text-slate-500">
-          Nog niets opgelost. Open een node onder Per node en vink aan wat ClusterForge zelf mag oplossen: SSH-instellingen (met terugdraaitimer),
-          kernel- en netwerkinstellingen, rechten op gevoelige bestanden, telnet en fail2ban naast CrowdSec.
-        </p>
+          {tr("p.kwetsbaarheden.verharding.nog_niets_opgelost_open_een")}</p>
       </Card>
     );
   return (
@@ -342,11 +333,11 @@ function FixHistory({ o }: { o: HardeningOverview }) {
         <table className={tableClass}>
           <thead>
             <tr>
-              <th className={thClass}>Wanneer</th>
-              <th className={thClass}>Node</th>
-              <th className={thClass}>Wat</th>
-              <th className={thClass}>Stand</th>
-              <th className={thClass}>Door</th>
+              <th className={thClass}>{tr("common.wanneer")}</th>
+              <th className={thClass}>{tr("common.node")}</th>
+              <th className={thClass}>{tr("common.wat")}</th>
+              <th className={thClass}>{tr("common.stand")}</th>
+              <th className={thClass}>{tr("common.door")}</th>
             </tr>
           </thead>
           <tbody>
@@ -371,7 +362,7 @@ function FixHistory({ o }: { o: HardeningOverview }) {
                 <td className={tdClass}>
                   <Badge tone={fixStatusTone[r.status]}>{r.status}</Badge>
                 </td>
-                <td className={tdClass}>{r.auto ? "baseline (automatisch)" : r.created_by || "–"}</td>
+                <td className={tdClass}>{r.auto ? tr("p.kwetsbaarheden.verharding.baseline_automatisch") : r.created_by || "–"}</td>
               </tr>
             ))}
           </tbody>
@@ -421,7 +412,7 @@ function Checks({
                         <span className={cx(x.result === "nvt" && "text-slate-500")}>{x.result === "ok" ? okTitle(r) : r.title}</span>
                         {x.result !== "ok" && (
                           <span className="block text-xs text-slate-500">
-                            {x.result === "nvt" ? x.value : `Nu: ${x.value} · verwacht: ${x.expected}`}
+                            {x.result === "nvt" ? x.value : tr("p.kwetsbaarheden.verharding.nu_verwacht", { value: x.value, expected: x.expected })}
                           </span>
                         )}
                         {x.result === "fout" && <span className="mt-1 block text-xs text-slate-700 dark:text-slate-300">{r.fix}</span>}
@@ -430,8 +421,7 @@ function Checks({
                       {x.result === "fout" && select?.fixable.includes(r.id) && (
                         <label className="flex shrink-0 items-center gap-1 text-xs text-slate-600 dark:text-slate-300">
                           <input type="checkbox" checked={select.sel.includes(r.id)} onChange={() => select.toggle(r.id)} />
-                          oplossen
-                        </label>
+                          {tr("p.kwetsbaarheden.verharding.oplossen_2")}</label>
                       )}
                     </div>
                   </li>
@@ -446,19 +436,18 @@ function Checks({
 
 /** okTitle: de regel zonder het woord van de fout, zoals "root mag inloggen…" → toon de titel gedimd. */
 function okTitle(r: HardeningRule) {
-  return <span className="text-slate-600 dark:text-slate-400">{r.title.replace(/^./, (c) => c.toUpperCase())} — in orde</span>;
+  return <span className="text-slate-600 dark:text-slate-400">{tr("p.kwetsbaarheden.verharding.in_orde", { v: r.title.replace(/^./, (c) => c.toUpperCase()) })}</span>;
 }
 
 function Lynis({ n }: { n: HardeningNode }) {
   const l = n.lynis!;
   return (
-    <Card title={`Lynis ${l.lynis_version}: hardening index ${l.hardening_index}`}>
+    <Card title={tr("p.kwetsbaarheden.verharding.lynis_hardening_index", { lynis_version: l.lynis_version, hardening_index: l.hardening_index })}>
       <p className="text-xs text-slate-500">
-        Rapport van {l.date || "?"}, {l.tests_done} tests. ClusterForge leest /var/log/lynis-report.dat; het draaien van Lynis zelf komt in M7.
-      </p>
+        {tr("p.kwetsbaarheden.verharding.rapport_van_tests_clusterforge_leest", { date: l.date || "?", tests_done: l.tests_done })}</p>
       {l.warnings.length > 0 && (
         <>
-          <div className="mt-2 font-medium">Waarschuwingen</div>
+          <div className="mt-2 font-medium">{tr("common.waarschuwingen")}</div>
           <ul className="list-disc pl-5">
             {l.warnings.map((w) => (
               <li key={w}>{w}</li>
@@ -468,7 +457,7 @@ function Lynis({ n }: { n: HardeningNode }) {
       )}
       {l.suggestions.length > 0 && (
         <details className="mt-2">
-          <summary className="cursor-pointer font-medium">{l.suggestions.length} suggesties</summary>
+          <summary className="cursor-pointer font-medium">{tr("p.kwetsbaarheden.verharding.suggesties", { count: l.suggestions.length })}</summary>
           <ul className="list-disc pl-5">
             {l.suggestions.map((w) => (
               <li key={w}>{w}</li>
@@ -494,10 +483,10 @@ function RulesTab({ o }: { o: HardeningOverview }) {
         <table className={tableClass}>
           <thead>
             <tr>
-              <th className={thClass}>Regel</th>
-              <th className={thClass}>Ernst</th>
-              <th className={thClass}>Faalt op</th>
-              <th className={thClass}>Oplossing</th>
+              <th className={thClass}>{tr("common.regel")}</th>
+              <th className={thClass}>{tr("common.ernst")}</th>
+              <th className={thClass}>{tr("p.kwetsbaarheden.verharding.faalt_op")}</th>
+              <th className={thClass}>{tr("common.oplossing")}</th>
             </tr>
           </thead>
           <tbody>
@@ -512,7 +501,7 @@ function RulesTab({ o }: { o: HardeningOverview }) {
                 </td>
                 <td className={tdClass}>
                   {failing.length === 0 ? (
-                    <span className="text-emerald-600">{checked > 0 ? "nergens" : "–"}</span>
+                    <span className="text-emerald-600">{checked > 0 ? tr("p.kwetsbaarheden.verharding.nergens") : "–"}</span>
                   ) : (
                     <span>
                       {failing.length}/{checked}: {failing.map((n) => n.hostname).join(", ")}

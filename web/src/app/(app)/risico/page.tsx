@@ -26,6 +26,7 @@ import {
   type RiskSPOF,
   type RiskWhatIf,
 } from "@/lib/risk";
+import { tr } from "@/lib/tr";
 
 const tabs = [
   { id: "bevindingen", label: "Bevindingen" },
@@ -69,8 +70,8 @@ function RiskInner() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Risico"
-        description="Wat de health score drukt, welke onderdelen alleen al productie down leggen, en wat er gebeurt als iets uitvalt."
+        title={tr("p.risico.risico")}
+        description={tr("p.risico.wat_de_health_score_drukt")}
       />
       <Tabs tabs={tabs.map((t) => ({ key: t.id, label: t.label }))} value={tab} onChange={(k) => go(k)} />
       {tab === "bevindingen" && <Findings isAdmin={isAdmin} />}
@@ -104,42 +105,40 @@ function Findings({ isAdmin }: { isAdmin: boolean }) {
             <GradeBadge score={d.score} grade={d.grade} />
             <span>
               {open === 1 ? "1 open bevinding" : `${open} open bevindingen`}
-              {all.length > open && `, ${all.length - open} geaccepteerd`}. De grootste winst voor de score staat bovenaan.
-            </span>
+              {all.length > open && `, ${all.length - open} geaccepteerd`}{tr("p.risico.de_grootste_winst_voor_de")}</span>
           </p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
             <Select
-              aria-label="Kaart"
+              aria-label={tr("common.kaart")}
               className="w-auto"
               value={card}
               onChange={(e) => setCard(e.target.value as RiskCardId | "")}
             >
-              <option value="">Alle kaarten</option>
+              <option value="">{tr("p.risico.alle_kaarten")}</option>
               {(Object.keys(cardLabels) as RiskCardId[]).map((c) => (
                 <option key={c} value={c}>
                   {cardLabels[c]}
                 </option>
               ))}
             </Select>
-            <Select aria-label="Omgeving" className="w-auto" value={env} onChange={(e) => setEnv(e.target.value)}>
-              <option value="">Alle omgevingen</option>
+            <Select aria-label={tr("common.omgeving")} className="w-auto" value={env} onChange={(e) => setEnv(e.target.value)}>
+              <option value="">{tr("common.alle_omgevingen")}</option>
               {environments.map((e) => (
                 <option key={e.value} value={e.value}>
                   {e.label}
                 </option>
               ))}
-              <option value="platform">ClusterForge zelf</option>
+              <option value="platform">{tr("p.risico.clusterforge_zelf")}</option>
             </Select>
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={showAccepted} onChange={(e) => setShowAccepted(e.target.checked)} />
-              Geaccepteerde tonen
-            </label>
+              {tr("p.risico.geaccepteerde_tonen")}</label>
           </div>
           {!d.computed_at ? (
-            <Empty>De score is nog niet berekend; dat gebeurt enkele minuten na de start.</Empty>
+            <Empty>{tr("p.risico.de_score_is_nog_niet")}</Empty>
           ) : list.length === 0 ? (
             <Empty>
-              {all.length === 0 ? "Geen bevindingen. Alles staat zoals het hoort." : "Geen bevindingen met deze filters."}
+              {all.length === 0 ? tr("p.risico.geen_bevindingen_alles_staat_zoals") : tr("p.risico.geen_bevindingen_met_deze_filters")}
             </Empty>
           ) : (
             <Card>
@@ -176,15 +175,11 @@ function SPOFs({ onOpen }: { onOpen: (key: string) => void }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-600 dark:text-slate-400">
-        Een single point of failure is een host, storage, bridge of node waarvan de uitval alleen al een productiecluster of een
-        bevestigde productiedienst down legt, ook nadat Proxmox HA herstart wat het kan. ClusterForge rekent elk onderdeel apart,
-        alsof de rest gezond is.
-      </p>
+        {tr("p.risico.een_single_point_of_failure")}</p>
       <QueryState q={q}>
         {q.data && spofs.length === 0 ? (
           <Empty>
-            Geen single points of failure in productie. Elk onderdeel kan alleen uitvallen zonder dat productie down gaat.
-          </Empty>
+            {tr("p.risico.geen_single_points_of_failure")}</Empty>
         ) : (
           <ul className="space-y-3">
             {spofs.map((s) => (
@@ -208,24 +203,22 @@ function SPOFItem({ s, onOpen }: { s: RiskSPOF; onOpen: (key: string) => void })
             <KindBadge kind={c.kind} />
             <span className="font-medium break-words">{c.name}</span>
             {c.group && <span className="text-sm text-slate-500">{c.group}</span>}
-            {s.self && <Badge tone="red">ook ClusterForge zelf</Badge>}
+            {s.self && <Badge tone="red">{tr("p.risico.ook_clusterforge_zelf")}</Badge>}
           </p>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Valt dit uit, dan {s.down === 1 ? "gaat 1 cluster of dienst" : `gaan ${s.down} clusters of diensten`} down
-            {s.down > prod && `, waarvan ${prod} in productie`}.
+            {tr("p.risico.valt_dit_uit_dan")}{" "}{s.down === 1 ? tr("p.risico.gaat_1_cluster_of_dienst") : tr("p.risico.gaan_clusters_of_diensten", { down: s.down })} {" "}{tr("p.risico.down")}{s.down > prod && `, waarvan ${prod} in productie`}.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <ExplainButton button input={{ spof: c.key }} title={`${c.name} als single point of failure`} />
+          <ExplainButton button input={{ spof: c.key }} title={tr("p.risico.als_single_point_of_failure", { name: c.name })} />
           <Button variant="secondary" onClick={() => onOpen(c.key)}>
-            Bekijk in wat-als
-          </Button>
+            {tr("p.risico.bekijk_in_wat_als")}</Button>
         </div>
       </div>
       <ul className="mt-3 space-y-1 text-sm">
         {s.clusters.map((cl) => (
           <li key={cl.id} className="flex flex-wrap items-baseline gap-x-2">
-            <Badge tone="red">Down</Badge>
+            <Badge tone="red">{tr("p.risico.down_2")}</Badge>
             <Link href={`/clusters/detail?id=${cl.id}`} className={linkClass}>
               {cl.name}
             </Link>
@@ -234,13 +227,12 @@ function SPOFItem({ s, onOpen }: { s: RiskSPOF; onOpen: (key: string) => void })
         ))}
         {s.services.map((sv) => (
           <li key={sv.id} className="flex flex-wrap items-baseline gap-x-2">
-            <Badge tone="red">Down</Badge>
+            <Badge tone="red">{tr("p.risico.down_2")}</Badge>
             <Link href={`/afhankelijkheden?dienst=${sv.id}`} className={linkClass}>
               {sv.name}
             </Link>
             <span className="text-slate-500">
-              in {sv.group}: {sv.reason}
-            </span>
+              {tr("p.risico.in", { group: sv.group, reason: sv.reason })}</span>
           </li>
         ))}
       </ul>
@@ -273,19 +265,17 @@ function WhatIf({ chosen, onChange }: { chosen: string[]; onChange: (keys: strin
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-600 dark:text-slate-400">
-        Kies wat er uitvalt en zie per cluster de voorspelde status, welke VM&apos;s Proxmox HA herstart en welke diensten geraakt
-        worden. De voorspelling gaat uit van de huidige toestand en de bekende afhankelijkheden; er gebeurt niets echt.
-      </p>
+        {tr("p.risico.kies_wat_er_uitvalt_en")}</p>
       <QueryState q={comps}>
         <div className="flex flex-wrap items-center gap-2">
           <Select
-            aria-label="Onderdeel toevoegen"
+            aria-label={tr("p.risico.onderdeel_toevoegen")}
             className="w-full sm:w-80"
             value=""
             disabled={full || all.length === 0}
             onChange={(e) => e.target.value && onChange([...chosen, e.target.value])}
           >
-            <option value="">{full ? `Hoogstens ${maxComponents} onderdelen` : "Onderdeel toevoegen…"}</option>
+            <option value="">{full ? tr("p.risico.hoogstens_onderdelen", { maxComponents }) : tr("p.risico.onderdeel_toevoegen_2")}</option>
             {kindOrder.map((k) => {
               const list = all.filter((c) => c.kind === k);
               if (list.length === 0) return null;
@@ -302,12 +292,11 @@ function WhatIf({ chosen, onChange }: { chosen: string[]; onChange: (keys: strin
           </Select>
           {chosen.length > 0 && (
             <Button variant="ghost" onClick={() => onChange([])}>
-              Alles wissen
-            </Button>
+              {tr("p.risico.alles_wissen")}</Button>
           )}
         </div>
         {chosen.length > 0 && (
-          <ul className="flex flex-wrap gap-2" aria-label="Valt uit">
+          <ul className="flex flex-wrap gap-2" aria-label={tr("p.risico.valt_uit")}>
             {chosen.map((key) => {
               const c = byKey.get(key);
               return (
@@ -339,13 +328,11 @@ function WhatIf({ chosen, onChange }: { chosen: string[]; onChange: (keys: strin
       </QueryState>
       {chosen.length === 0 ? (
         <Empty>
-          Kies hierboven een of meer onderdelen, zoals een Proxmox-host of een storage. Op het tabblad SPOF&apos;s staan de
-          onderdelen die alleen al productie down leggen.
-        </Empty>
+          {tr("p.risico.kies_hierboven_een_of_meer")}</Empty>
       ) : result.isError ? (
-        <Alert>{result.error instanceof Error ? result.error.message : "Rekenen mislukt"}</Alert>
+        <Alert>{result.error instanceof Error ? result.error.message : tr("p.risico.rekenen_mislukt")}</Alert>
       ) : !result.data ? (
-        <p className="text-sm text-slate-500">Rekenen…</p>
+        <p className="text-sm text-slate-500">{tr("p.risico.rekenen")}</p>
       ) : (
         <WhatIfResult r={result.data} stale={result.isFetching && result.isPlaceholderData} />
       )}
@@ -385,22 +372,18 @@ function WhatIfResult({ r, stale }: { r: RiskWhatIf; stale: boolean }) {
       {!nothing && (
         <div className="text-right text-sm">
           <Link href={`/kaart?${new URLSearchParams(r.components.map((c) => ["onderdeel", c.key]))}`} className={linkClass}>
-            Op de kaart tonen →
-          </Link>
+            {tr("p.risico.op_de_kaart_tonen")}</Link>
         </div>
       )}
       {r.self && (
         <Alert kind={r.self.outcome === "down" ? "error" : "info"}>
           {r.self.outcome === "down" ? (
             <>
-              <span className="font-medium">ClusterForge valt zelf uit</span>: {r.self.reason}. Tot hij terug is, zie je niets in
-              ClusterForge en draaien er geen failovers of taken.
-            </>
+              <span className="font-medium">{tr("p.risico.clusterforge_valt_zelf_uit")}</span>{tr("p.risico.tot_hij_terug_is_zie", { reason: r.self.reason })}</>
           ) : (
             <>
-              <span className="font-medium">ClusterForge valt even uit</span>: {r.self.reason}. Proxmox HA start hem opnieuw op{" "}
-              {r.self.restart_host}; tot dan zie je niets in ClusterForge.
-            </>
+              <span className="font-medium">{tr("p.risico.clusterforge_valt_even_uit")}</span>{tr("p.risico.proxmox_ha_start_hem_opnieuw", { reason: r.self.reason })}{" "}
+              {tr("p.risico.tot_dan_zie_je_niets", { restart_host: r.self.restart_host })}</>
           )}
         </Alert>
       )}
@@ -414,29 +397,29 @@ function WhatIfResult({ r, stale }: { r: RiskWhatIf; stale: boolean }) {
           </ul>
         </Alert>
       )}
-      {nothing && <Empty>Hier valt niets door uit: geen cluster, VM of dienst die ClusterForge kent.</Empty>}
+      {nothing && <Empty>{tr("p.risico.hier_valt_niets_door_uit")}</Empty>}
       {r.clusters.length > 0 && (
-        <Section title="Clusters" count={r.clusters.length}>
+        <Section title={tr("common.clusters")} count={r.clusters.length}>
           <ClusterTable clusters={r.clusters} />
         </Section>
       )}
       {r.guests.length > 0 && (
-        <Section title="VM's en containers" count={r.guests.length}>
+        <Section title={tr("p.risico.vm_s_en_containers")} count={r.guests.length}>
           <div className="space-y-4">
-            <GuestGroup title="Vallen uit" tone="red" guests={down} />
-            <GuestGroup title="Proxmox HA herstart ze" tone="green" guests={restarted} />
-            <GuestGroup title="Draaien door met minder netwerk" tone="amber" guests={partial} />
+            <GuestGroup title={tr("p.risico.vallen_uit")} tone="red" guests={down} />
+            <GuestGroup title={tr("p.risico.proxmox_ha_herstart_ze")} tone="green" guests={restarted} />
+            <GuestGroup title={tr("p.risico.draaien_door_met_minder_netwerk")} tone="amber" guests={partial} />
           </div>
         </Section>
       )}
       {r.services.length > 0 && (
-        <Section title="Diensten" count={r.services.length}>
+        <Section title={tr("common.diensten")} count={r.services.length}>
           <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
             {r.services.map((s) => (
               <li key={s.id} className="flex flex-col gap-1 py-2 sm:flex-row sm:items-baseline sm:gap-3">
                 <span className="flex shrink-0 flex-wrap items-center gap-1.5">
-                  <Badge tone={impacts[s.impact].tone}>{s.impact === "down" ? "Down" : "Verminderd"}</Badge>
-                  {s.recovers && <Badge tone="green">komt terug na HA</Badge>}
+                  <Badge tone={impacts[s.impact].tone}>{s.impact === "down" ? tr("p.risico.down_2") : tr("common.verminderd")}</Badge>
+                  {s.recovers && <Badge tone="green">{tr("p.risico.komt_terug_na_ha")}</Badge>}
                 </span>
                 <span className="min-w-0 break-words">
                   <Link href={`/afhankelijkheden?dienst=${s.id}`} className={linkClass}>
@@ -444,8 +427,7 @@ function WhatIfResult({ r, stale }: { r: RiskWhatIf; stale: boolean }) {
                   </Link>
                   <span className="text-slate-500">
                     {" "}
-                    in {s.group}
-                    {s.environment && <> · {envInfo(s.environment).label}</>}: {s.reason}
+                    {tr("p.risico.in_2", { group: s.group })}{s.environment && <> · {envInfo(s.environment).label}</>}: {s.reason}
                   </span>
                 </span>
               </li>
@@ -472,11 +454,11 @@ function ClusterTable({ clusters }: { clusters: RiskClusterOutcome[] }) {
       <table className={tableClass}>
         <thead>
           <tr className="border-b border-slate-200 dark:border-slate-800">
-            <th className={cx(thClass, "pl-5")}>Cluster</th>
-            <th className={thClass}>Nu</th>
-            <th className={thClass}>Bij uitval</th>
-            <th className={thClass}>Na HA</th>
-            <th className={cx(thClass, "pr-5")}>Nodes weg</th>
+            <th className={cx(thClass, "pl-5")}>{tr("common.cluster")}</th>
+            <th className={thClass}>{tr("common.nu")}</th>
+            <th className={thClass}>{tr("p.risico.bij_uitval")}</th>
+            <th className={thClass}>{tr("p.risico.na_ha")}</th>
+            <th className={cx(thClass, "pr-5")}>{tr("p.risico.nodes_weg")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -500,13 +482,13 @@ function ClusterTable({ clusters }: { clusters: RiskClusterOutcome[] }) {
                 {c.after_ha ? (
                   <Prediction p={c.after_ha} show={c.after_ha.reason !== c.during.reason} />
                 ) : (
-                  <span className="text-slate-400" title="HA herstart in dit cluster niets">
+                  <span className="text-slate-400" title={tr("p.risico.ha_herstart_in_dit_cluster")}>
                     –
                   </span>
                 )}
               </td>
               <td className={cx(tdClass, "pr-5 text-slate-600 dark:text-slate-400")}>
-                {c.nodes_down.length > 0 ? c.nodes_down.join(", ") : "geen"}
+                {c.nodes_down.length > 0 ? c.nodes_down.join(", ") : tr("common.geen_2")}
               </td>
             </tr>
           ))}
@@ -536,13 +518,12 @@ function GuestGroup({ title, tone, guests }: { title: string; tone: "red" | "gre
                 <span>{g.name || `VM ${g.vmid}`}</span>
               )}
               <span className="text-xs text-slate-500">
-                {g.vmid} op {g.host}
-              </span>
-              {g.unknown && <Badge>geen node</Badge>}
+                {tr("p.risico.op", { vmid: g.vmid, host: g.host })}</span>
+              {g.unknown && <Badge>{tr("common.geen_node")}</Badge>}
             </span>
             <span className="min-w-0 text-slate-500">
               {sentence(g.reason)}
-              {g.outcome === "restarted" && g.restart_host && <> HA start hem op {g.restart_host}.</>}
+              {g.outcome === "restarted" && g.restart_host && <> {" "}{tr("p.risico.ha_start_hem_op", { restart_host: g.restart_host })}</>}
             </span>
           </li>
         ))}

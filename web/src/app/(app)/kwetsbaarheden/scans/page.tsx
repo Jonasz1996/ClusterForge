@@ -36,6 +36,7 @@ import {
   type SecurityScan,
   type SecurityScope,
 } from "@/lib/security";
+import { tr } from "@/lib/tr";
 
 // Netwerkscans (fase 27 M3): een scanner (de scannercontainer of een node
 // met nmap) scant een eigen scope. ClusterForge legt de open poorten naast
@@ -71,31 +72,27 @@ function Scans() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Netwerkscans"
-        description="Een scanner zoekt met nmap welke poorten open staan binnen je eigen scopes, met de versies en de TLS- en SSH-instellingen van wat er luistert. Alleen veilige scripts: geen brute force, geen exploits. ClusterForge vergelijkt het resultaat met wat de agents en de firewall weten."
+        title={tr("p.kwetsbaarheden.scans.netwerkscans")}
+        description={tr("p.kwetsbaarheden.scans.een_scanner_zoekt_met_nmap")}
         actions={
           isAdmin && (
             <>
               <Button variant="secondary" onClick={() => setImporting(true)}>
-                Rapport importeren
-              </Button>
+                {tr("p.kwetsbaarheden.scans.rapport_importeren")}</Button>
               <Button onClick={() => setEdit("new")} disabled={!scopes.data || noScopes}>
-                Scan toevoegen
-              </Button>
+                {tr("p.kwetsbaarheden.scans.scan_toevoegen")}</Button>
             </>
           )
         }
       />
       <Tabs tabs={tabs} value={tab} onChange={(t) => go(t)} />
-      {data.isError && <Alert>Scans laden mislukte.</Alert>}
+      {data.isError && <Alert>{tr("p.kwetsbaarheden.scans.scans_laden_mislukte")}</Alert>}
       {noScopes && (
         <Alert kind="info">
-          Maak eerst een{" "}
+          {tr("p.kwetsbaarheden.scans.maak_eerst_een")}{" "}
           <Link href="/kwetsbaarheden/scopes" className="font-medium underline">
-            eigen scope
-          </Link>
-          : een scan gaat nooit buiten je eigen netwerken.
-        </Alert>
+            {tr("p.kwetsbaarheden.scans.eigen_scope")}</Link>
+          {tr("p.kwetsbaarheden.scans.een_scan_gaat_nooit_buiten")}</Alert>
       )}
       {data.data && tab === "scans" && (
         <>
@@ -125,19 +122,17 @@ function Scanners({ o, isAdmin }: { o: ScansOverview; isAdmin: boolean }) {
   const link = useLinkScanner();
   const container = o.scanners.find((s) => s.container);
   return (
-    <Card title="Scanners">
+    <Card title={tr("p.kwetsbaarheden.scans.scanners")}>
       {o.scanners.length === 0 && (
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Nog geen scanner. De scannercontainer draait naast de server en ziet je VLAN&apos;s zoals de server ze ziet. Een eigen VM (bijvoorbeeld
-          Kali) met de agent en nmap verschijnt hier ook vanzelf.
-        </p>
+          {tr("p.kwetsbaarheden.scans.nog_geen_scanner_de_scannercontainer")}</p>
       )}
       {o.scanners.length > 0 && (
         <ul className="divide-y divide-slate-100 dark:divide-slate-800">
           {o.scanners.map((s) => (
             <li key={s.node_id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
               <span className="font-medium">{s.hostname}</span>
-              {s.container && <Badge tone="blue">container</Badge>}
+              {s.container && <Badge tone="blue">{tr("p.kwetsbaarheden.scans.container")}</Badge>}
               <span className="text-sm text-slate-500">{s.address}</span>
               <span className="ml-auto">
                 <Badge tone={s.ready ? "green" : "amber"}>{s.ready ? "klaar" : s.note}</Badge>
@@ -148,24 +143,19 @@ function Scanners({ o, isAdmin }: { o: ScansOverview; isAdmin: boolean }) {
       )}
       {isAdmin && !container && (
         <div className="mt-3 space-y-2 rounded-md bg-slate-50 p-3 text-sm dark:bg-slate-800/50">
-          <div className="font-medium">Scannercontainer koppelen</div>
+          <div className="font-medium">{tr("p.kwetsbaarheden.scans.scannercontainer_koppelen")}</div>
           <p className="text-slate-600 dark:text-slate-400">
-            Zet eenmalig <span className="font-mono">COMPOSE_PROFILES=scanner</span> in de .env van de server en start de stack opnieuw. Klik dan
-            hier: ClusterForge maakt de node cf-scanner en de container meldt zich vanzelf aan.
-          </p>
+            {tr("p.kwetsbaarheden.scans.zet_eenmalig")}{" "}<span className="font-mono">{tr("p.kwetsbaarheden.scans.compose_profiles_scanner")}</span> {" "}{tr("p.kwetsbaarheden.scans.in_de_env_van_de")}</p>
           <Button variant="secondary" onClick={() => link.mutate()} disabled={link.isPending}>
-            Scannercontainer koppelen
-          </Button>
-          {link.isSuccess && <Alert kind="success">Gekoppeld. De container meldt zich binnen een minuut aan.</Alert>}
+            {tr("p.kwetsbaarheden.scans.scannercontainer_koppelen")}</Button>
+          {link.isSuccess && <Alert kind="success">{tr("p.kwetsbaarheden.scans.gekoppeld_de_container_meldt_zich")}</Alert>}
           {link.isError && <Alert>{link.error instanceof Error ? link.error.message : String(link.error)}</Alert>}
         </div>
       )}
       {isAdmin && container && !container.ready && container.note === "offline" && (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
-          De container is nog niet aangemeld of staat uit.
-          <Button variant="secondary" onClick={() => link.mutate()} disabled={link.isPending}>
-            Opnieuw koppelen
-          </Button>
+          {tr("p.kwetsbaarheden.scans.de_container_is_nog_niet")}<Button variant="secondary" onClick={() => link.mutate()} disabled={link.isPending}>
+            {tr("p.kwetsbaarheden.scans.opnieuw_koppelen")}</Button>
         </div>
       )}
     </Card>
@@ -174,9 +164,9 @@ function Scanners({ o, isAdmin }: { o: ScansOverview; isAdmin: boolean }) {
 
 function schedText(s: SecurityScan) {
   const h = `${String(s.hour).padStart(2, "0")}:00`;
-  if (s.schedule === "dagelijks") return `elke dag om ${h}`;
-  if (s.schedule === "wekelijks") return `elke ${weekdays[s.weekday]} om ${h}`;
-  return "alleen met de hand";
+  if (s.schedule === "dagelijks") return tr("p.kwetsbaarheden.scans.elke_dag_om", { h });
+  if (s.schedule === "wekelijks") return tr("p.kwetsbaarheden.scans.elke_om", { v: weekdays[s.weekday], h });
+  return tr("p.kwetsbaarheden.scans.alleen_met_de_hand");
 }
 
 function runTone(r: ScanRun) {
@@ -205,48 +195,45 @@ function ScanList({
             <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
               <div className="font-medium">{s.name}</div>
               <div className="text-sm text-slate-500">
-                {s.scope_name} · {s.profile} · {schedText(s)} · scanner {s.scanner_name || "automatisch"}
+                {s.scope_name} · {s.profile} · {schedText(s)} {" "}{tr("p.kwetsbaarheden.scans.scanner")}{" "}{s.scanner_name || tr("common.automatisch")}
               </div>
               {s.last_run && (
                 <button className="mt-1 text-sm text-blue-600 hover:underline dark:text-blue-400" onClick={() => onRun(s.last_run!.id)}>
-                  Laatst {ago(s.last_run.started_at)}:{" "}
+                  {tr("p.kwetsbaarheden.scans.laatst", { ago: ago(s.last_run.started_at) })}{" "}
                   {s.last_run.status === "klaar"
                     ? `${s.last_run.hosts_up} hosts, ${s.last_run.open_ports} open poorten, ${s.last_run.findings} bevindingen`
                     : s.last_run.status === "mislukt"
                       ? `mislukt: ${s.last_run.error}`
-                      : "bezig…"}
+                      : tr("p.kwetsbaarheden.scans.bezig")}
                 </button>
               )}
               {s.next_run && s.schedule !== "uit" && (
-                <div className="text-xs text-slate-500">Volgende: {new Date(s.next_run).toLocaleString("nl-BE")}</div>
+                <div className="text-xs text-slate-500">{tr("p.kwetsbaarheden.scans.volgende")}{" "}{new Date(s.next_run).toLocaleString("nl-BE")}</div>
               )}
             </div>
-            {s.running && <Badge tone="blue">scant…</Badge>}
+            {s.running && <Badge tone="blue">{tr("p.kwetsbaarheden.scans.scant")}</Badge>}
             {isAdmin && (
               <div className="flex flex-wrap gap-2">
                 <Button
                   onClick={() => run.mutate(s.id, { onSuccess: (r) => onRun(r.run_id) })}
                   disabled={s.running || run.isPending || !o.scanners.some((x) => x.ready)}
                 >
-                  Nu scannen
-                </Button>
+                  {tr("p.kwetsbaarheden.scans.nu_scannen")}</Button>
                 <Button variant="secondary" onClick={() => onEdit(s)}>
-                  Wijzigen
-                </Button>
+                  {tr("common.wijzigen")}</Button>
                 <Button
                   variant="secondary-danger"
                   onClick={async () => {
                     if (
-                      await askConfirm("De uitvoeringen gaan mee weg; de bevindingen blijven tot een volgende scan.", {
-                        title: `Scan ${s.name} verwijderen?`,
+                      await askConfirm(tr("p.kwetsbaarheden.scans.de_uitvoeringen_gaan_mee_weg"), {
+                        title: tr("p.kwetsbaarheden.scans.scan_verwijderen", { name: s.name }),
                         danger: true,
                       })
                     )
                       remove.mutate(s.id);
                   }}
                 >
-                  Verwijderen
-                </Button>
+                  {tr("common.verwijderen")}</Button>
               </div>
             )}
           </div>
@@ -260,9 +247,9 @@ function ScanList({
 function NetworkFindings({ isAdmin }: { isAdmin: boolean }) {
   const list = useSecurityFindings({ kind: "netwerk" });
   const [open, setOpen] = useState<string | null>(null);
-  if (list.isError) return <Alert>Bevindingen laden mislukte.</Alert>;
+  if (list.isError) return <Alert>{tr("p.kwetsbaarheden.scans.bevindingen_laden_mislukte")}</Alert>;
   if (!list.data) return null;
-  if (list.data.length === 0) return <Alert kind="info">Geen open bevindingen uit netwerkscans.</Alert>;
+  if (list.data.length === 0) return <Alert kind="info">{tr("p.kwetsbaarheden.scans.geen_open_bevindingen_uit_netwerkscans")}</Alert>;
   return (
     <div className="space-y-2">
       {list.data.map((f) => (
@@ -273,7 +260,7 @@ function NetworkFindings({ isAdmin }: { isAdmin: boolean }) {
 }
 
 function Runs({ o, selected, onSelect }: { o: ScansOverview; selected: string | null; onSelect: (id: string) => void }) {
-  if (o.runs.length === 0) return <Alert kind="info">Nog geen scans uitgevoerd.</Alert>;
+  if (o.runs.length === 0) return <Alert kind="info">{tr("p.kwetsbaarheden.scans.nog_geen_scans_uitgevoerd")}</Alert>;
   const current = selected ?? o.runs[0].id;
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[18rem_1fr]">
@@ -304,7 +291,7 @@ function Runs({ o, selected, onSelect }: { o: ScansOverview; selected: string | 
 
 function RunDetail({ id }: { id: string }) {
   const d = useScanRun(id);
-  if (d.isError) return <Alert>Uitvoering laden mislukte.</Alert>;
+  if (d.isError) return <Alert>{tr("p.kwetsbaarheden.scans.uitvoering_laden_mislukte")}</Alert>;
   if (!d.data) return null;
   const r = d.data;
   const dur = r.finished_at ? Math.round((new Date(r.finished_at).getTime() - new Date(r.started_at).getTime()) / 1000) : null;
@@ -315,15 +302,14 @@ function RunDetail({ id }: { id: string }) {
           <span className="font-medium">{r.scan_name}</span>
           <Badge tone={runTone(r)}>{r.status}</Badge>
           <span className="text-sm text-slate-500">
-            {r.trigger === "schema" ? "volgens schema" : r.trigger === "import" ? "ingelezen rapport" : "met de hand"} · {r.scanner_name}
+            {r.trigger === "schema" ? tr("p.kwetsbaarheden.scans.volgens_schema") : r.trigger === "import" ? tr("p.kwetsbaarheden.scans.ingelezen_rapport") : tr("p.kwetsbaarheden.scans.met_de_hand")} · {r.scanner_name}
             {dur !== null && ` · ${dur < 120 ? `${dur} s` : `${Math.round(dur / 60)} min`}`}
           </span>
         </div>
         <div className="mt-1 font-mono text-xs text-slate-500">{(r.targets ?? []).join(", ")}</div>
         {r.status === "klaar" && (
           <div className="mt-2 text-sm">
-            {r.hosts_up} hosts bereikbaar, {r.open_ports} open poorten, {r.findings} bevindingen
-          </div>
+            {tr("p.kwetsbaarheden.scans.hosts_bereikbaar_open_poorten_bevindinge", { hosts_up: r.hosts_up, open_ports: r.open_ports, findings: r.findings })}</div>
         )}
         {r.error && <Alert>{r.error}</Alert>}
         {(r.result?.notes ?? []).map((n) => (
@@ -333,12 +319,12 @@ function RunDetail({ id }: { id: string }) {
         ))}
         {r.result && (
           <details className="mt-2 text-xs text-slate-500">
-            <summary className="cursor-pointer">nmap {r.result.nmap}</summary>
+            <summary className="cursor-pointer">{tr("p.kwetsbaarheden.scans.nmap", { nmap: r.result.nmap })}</summary>
             <code className="block break-all">nmap {(r.result.args ?? []).join(" ")}</code>
           </details>
         )}
       </Card>
-      {r.status === "bezig" && <Alert kind="info">De scan loopt; deze pagina ververst vanzelf.</Alert>}
+      {r.status === "bezig" && <Alert kind="info">{tr("p.kwetsbaarheden.scans.de_scan_loopt_deze_pagina")}</Alert>}
       {(r.result?.hosts ?? []).map((h) => (
         <HostCard key={h.addr} h={h} />
       ))}
@@ -358,20 +344,20 @@ function HostCard({ h }: { h: RunHost }) {
             {h.cluster && <span className="text-slate-500"> · {h.cluster}</span>}
           </span>
         ) : (
-          <Badge tone="slate">geen node in ClusterForge</Badge>
+          <Badge tone="slate">{tr("p.kwetsbaarheden.scans.geen_node_in_clusterforge")}</Badge>
         )}
         {(h.hostname || h.vendor) && <span className="text-xs text-slate-500">{[h.hostname, h.vendor].filter(Boolean).join(" · ")}</span>}
       </div>
       {(h.ports ?? []).length === 0 ? (
-        <p className="mt-2 text-sm text-slate-500">Bereikbaar, geen open poorten gevonden.</p>
+        <p className="mt-2 text-sm text-slate-500">{tr("p.kwetsbaarheden.scans.bereikbaar_geen_open_poorten_gevonden")}</p>
       ) : (
         <div className="mt-2 overflow-x-auto">
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>Poort</th>
-                <th className={thClass}>Dienst</th>
-                <th className={thClass}>Verwacht</th>
+                <th className={thClass}>{tr("common.poort")}</th>
+                <th className={thClass}>{tr("common.dienst")}</th>
+                <th className={thClass}>{tr("common.verwacht")}</th>
               </tr>
             </thead>
             <tbody>
@@ -398,7 +384,7 @@ function HostCard({ h }: { h: RunHost }) {
                       ))}
                       {scripts.length > 0 && (
                         <button className="text-xs text-blue-600 hover:underline dark:text-blue-400" onClick={() => setOpen(open === i ? null : i)}>
-                          {open === i ? "verberg details" : `${scripts.length} details`}
+                          {open === i ? tr("p.kwetsbaarheden.scans.verberg_details") : `${scripts.length} details`}
                         </button>
                       )}
                       {open === i &&
@@ -454,13 +440,13 @@ function ScanForm({ scan, scopes, o, onClose }: { scan: SecurityScan | null; sco
       { onSuccess: onClose },
     );
   return (
-    <Modal title={scan ? `Scan ${scan.name}` : "Nieuwe scan"} onClose={onClose} wide>
+    <Modal title={scan ? tr("p.kwetsbaarheden.scans.scan", { name: scan.name }) : tr("p.kwetsbaarheden.scans.nieuwe_scan")} onClose={onClose} wide>
       <div className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Naam" htmlFor="scan-naam">
-            <Input id="scan-naam" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Servers wekelijks" />
+          <Field label={tr("common.naam")} htmlFor="scan-naam">
+            <Input id="scan-naam" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder={tr("p.kwetsbaarheden.scans.servers_wekelijks")} />
           </Field>
-          <Field label="Eigen scope" htmlFor="scan-scope">
+          <Field label={tr("p.kwetsbaarheden.scans.eigen_scope_2")} htmlFor="scan-scope">
             <Select id="scan-scope" value={scope} onChange={(e) => setScope(e.target.value)}>
               {scopes.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -469,7 +455,7 @@ function ScanForm({ scan, scopes, o, onClose }: { scan: SecurityScan | null; sco
               ))}
             </Select>
           </Field>
-          <Field label="Profiel" htmlFor="scan-profiel">
+          <Field label={tr("p.kwetsbaarheden.scans.profiel")} htmlFor="scan-profiel">
             <Select id="scan-profiel" value={profile} onChange={(e) => setProfile(e.target.value)}>
               {o.profiles.map((p) => (
                 <option key={p} value={p}>
@@ -478,9 +464,9 @@ function ScanForm({ scan, scopes, o, onClose }: { scan: SecurityScan | null; sco
               ))}
             </Select>
           </Field>
-          <Field label="Scanner" htmlFor="scan-scanner">
+          <Field label={tr("p.kwetsbaarheden.scans.scanner_2")} htmlFor="scan-scanner">
             <Select id="scan-scanner" value={scanner} onChange={(e) => setScanner(e.target.value)}>
-              <option value="">Automatisch (de container eerst)</option>
+              <option value="">{tr("p.kwetsbaarheden.scans.automatisch_de_container_eerst")}</option>
               {o.scanners.map((s) => (
                 <option key={s.node_id} value={s.node_id}>
                   {s.hostname}
@@ -489,17 +475,17 @@ function ScanForm({ scan, scopes, o, onClose }: { scan: SecurityScan | null; sco
               ))}
             </Select>
           </Field>
-          <Field label="Schema" htmlFor="scan-schema">
+          <Field label={tr("p.kwetsbaarheden.scans.schema")} htmlFor="scan-schema">
             <Select id="scan-schema" value={schedule} onChange={(e) => setSchedule(e.target.value)}>
-              <option value="wekelijks">Wekelijks</option>
-              <option value="dagelijks">Dagelijks</option>
-              <option value="uit">Alleen met de hand</option>
+              <option value="wekelijks">{tr("p.kwetsbaarheden.scans.wekelijks")}</option>
+              <option value="dagelijks">{tr("p.kwetsbaarheden.scans.dagelijks")}</option>
+              <option value="uit">{tr("p.kwetsbaarheden.scans.alleen_met_de_hand_2")}</option>
             </Select>
           </Field>
           {schedule !== "uit" && (
             <div className="grid grid-cols-2 gap-2">
               {schedule === "wekelijks" && (
-                <Field label="Dag" htmlFor="scan-dag">
+                <Field label={tr("p.kwetsbaarheden.scans.dag")} htmlFor="scan-dag">
                   <Select id="scan-dag" value={weekday} onChange={(e) => setWeekday(e.target.value)}>
                     {weekdays.map((d, i) => (
                       <option key={d} value={i}>
@@ -509,7 +495,7 @@ function ScanForm({ scan, scopes, o, onClose }: { scan: SecurityScan | null; sco
                   </Select>
                 </Field>
               )}
-              <Field label="Uur" htmlFor="scan-uur">
+              <Field label={tr("p.kwetsbaarheden.scans.uur")} htmlFor="scan-uur">
                 <Select id="scan-uur" value={hour} onChange={(e) => setHour(e.target.value)}>
                   {Array.from({ length: 24 }, (_, i) => (
                     <option key={i} value={i}>
@@ -520,32 +506,26 @@ function ScanForm({ scan, scopes, o, onClose }: { scan: SecurityScan | null; sco
               </Field>
             </div>
           )}
-          <Field label="Pakketten per seconde" htmlFor="scan-rate" hint="Lager is rustiger voor je netwerk; 300 is een veilige standaard.">
+          <Field label={tr("p.kwetsbaarheden.scans.pakketten_per_seconde")} htmlFor="scan-rate" hint={tr("p.kwetsbaarheden.scans.lager_is_rustiger_voor_je")}>
             <Input id="scan-rate" type="number" min={10} max={5000} value={rate} onChange={(e) => setRate(e.target.value)} />
           </Field>
         </div>
         <label className="flex items-start gap-2 rounded-md border border-slate-200 p-3 text-sm dark:border-slate-700">
           <input type="checkbox" className="mt-1" checked={defaults} onChange={(e) => setDefaults(e.target.checked)} />
           <span>
-            <span className="font-medium">Standaardwachtwoorden controleren</span>
+            <span className="font-medium">{tr("p.kwetsbaarheden.scans.standaardwachtwoorden_controleren")}</span>
             <span className="block text-slate-500">
-              Per dienst één aanmeldpoging met het bekende standaardwachtwoord (admin/admin bij Grafana en bij een login van de browser). Nooit meer
-              dan één poging, dus geen risico op een vergrendeld account.
-            </span>
+              {tr("p.kwetsbaarheden.scans.per_dienst_een_aanmeldpoging_met")}</span>
           </span>
         </label>
         <p className="text-xs text-slate-500">
-          Scripts die meelopen: {o.scripts.join(", ")}. Daarna spreekt de scanner elke webdienst, Redis en Memcached één keer anoniem aan om panelen
-          en API&apos;s zonder login te vinden.
-        </p>
+          {tr("p.kwetsbaarheden.scans.scripts_die_meelopen_daarna_spreekt", { scripts: o.scripts.join(", ") })}</p>
         {save.isError && <Alert>{save.error instanceof Error ? save.error.message : String(save.error)}</Alert>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button onClick={submit} disabled={save.isPending || !name.trim() || !scope}>
-            Bewaren
-          </Button>
+            {tr("common.bewaren_2")}</Button>
         </div>
       </div>
     </Modal>
@@ -565,24 +545,21 @@ function ImportForm({ onClose, onDone }: { onClose: () => void; onDone: (runId: 
     if (!list) return;
     const arr = Array.from(list).slice(0, 20);
     if (arr.some((f) => f.size > 64 << 20)) {
-      setReadErr("Een bestand is groter dan 64 MB.");
+      setReadErr(tr("p.kwetsbaarheden.scans.een_bestand_is_groter_dan"));
       return;
     }
     setFiles(await Promise.all(arr.map(async (f) => ({ name: f.name, xml: await f.text() }))));
   };
   const submit = () => imp.mutate({ name: name.trim() || undefined, files }, { onSuccess: (r) => onDone(r.id) });
   return (
-    <Modal title="Rapport importeren" onClose={onClose}>
+    <Modal title={tr("p.kwetsbaarheden.scans.rapport_importeren")} onClose={onClose}>
       <div className="space-y-4 text-sm">
         <p className="text-slate-600 dark:text-slate-400">
-          Lees de XML-bestanden van nmap in (gemaakt met <code>-oX</code>), bijvoorbeeld van je Kali-VM. Kies alle bestanden van één pentest samen,
-          zoals 02_tcp.xml, 03_udp.xml en 04_full_servers.xml. Poorten die alleen &quot;open|filtered&quot; zijn, worden overgeslagen; zo vallen de
-          meeste valse UDP-meldingen weg.
-        </p>
-        <Field label="Naam (optioneel)" htmlFor="imp-name">
-          <Input id="imp-name" value={name} placeholder="Pentest Kali" onChange={(e) => setName(e.target.value)} />
+          {tr("p.kwetsbaarheden.scans.lees_de_xml_bestanden_van")}{" "}<code>-oX</code>{tr("p.kwetsbaarheden.scans.bijvoorbeeld_van_je_kali_vm")}</p>
+        <Field label={tr("p.kwetsbaarheden.scans.naam_optioneel")} htmlFor="imp-name">
+          <Input id="imp-name" value={name} placeholder={tr("p.kwetsbaarheden.scans.pentest_kali")} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="XML-bestanden" htmlFor="imp-files">
+        <Field label={tr("p.kwetsbaarheden.scans.xml_bestanden")} htmlFor="imp-files">
           <input id="imp-files" type="file" accept=".xml,text/xml" multiple onChange={(e) => void pick(e.target.files)} />
         </Field>
         {files.length > 0 && <div className="text-xs text-slate-500">{files.map((f) => f.name).join(", ")}</div>}
@@ -591,10 +568,9 @@ function ImportForm({ onClose, onDone }: { onClose: () => void; onDone: (runId: 
         <AutoImport />
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button onClick={submit} disabled={imp.isPending || files.length === 0}>
-            {imp.isPending ? "Bezig met inlezen…" : "Importeren"}
+            {imp.isPending ? tr("p.kwetsbaarheden.scans.bezig_met_inlezen") : tr("common.importeren")}
           </Button>
         </div>
       </div>
@@ -622,30 +598,26 @@ function AutoImport() {
   const cmd = `curl -fsS -H "Authorization: Bearer ${secret ?? "cfi_…"}" ${["02_tcp.xml", "03_udp.xml", "04_full_servers.xml"].map((f) => `-F file=@${f}`).join(" ")} ${origin}${path}`;
   return (
     <details className="rounded border border-slate-200 p-3 dark:border-slate-800">
-      <summary className="cursor-pointer font-medium">Automatisch importeren vanuit je pentestsysteem</summary>
+      <summary className="cursor-pointer font-medium">{tr("p.kwetsbaarheden.scans.automatisch_importeren_vanuit_je_pentest")}</summary>
       <div className="mt-3 space-y-3">
         <p className="text-slate-600 dark:text-slate-400">
-          Maak een importsleutel en laat het pentestsysteem na elke run zijn XML-bestanden sturen. De sleutel kan alleen rapporten inlezen. Elke
-          import staat in het logboek en verschijnt hier onder Uitvoeringen. Na elke import zet ClusterForge vanzelf een publieke .git dicht in de
-          proxy hosts van NPM en vervangt het SNMP-community &quot;public&quot; op een TrueNAS (niet als Zabbix er SNMP leest); wat het deed, staat
-          bij de uitvoering. Firewallregels blijven een eigen klik.
-        </p>
+          {tr("p.kwetsbaarheden.scans.maak_een_importsleutel_en_laat")}</p>
         <div className="flex flex-wrap items-end gap-2">
-          <Field label="Naam van de sleutel" htmlFor="imp-tok">
+          <Field label={tr("p.kwetsbaarheden.scans.naam_van_de_sleutel")} htmlFor="imp-tok">
             <Input id="imp-tok" value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field label="Geldig" htmlFor="imp-days">
+          <Field label={tr("p.kwetsbaarheden.scans.geldig")} htmlFor="imp-days">
             <Select id="imp-days" value={days} onChange={(e) => setDays(Number(e.target.value))} className="w-auto">
-              <option value={90}>90 dagen</option>
-              <option value={365}>1 jaar</option>
-              <option value={730}>2 jaar</option>
-              <option value={0}>Verloopt niet</option>
+              <option value={90}>{tr("common.n90_dagen")}</option>
+              <option value={365}>{tr("common.n1_jaar")}</option>
+              <option value={730}>{tr("p.kwetsbaarheden.scans.n2_jaar")}</option>
+              <option value={0}>{tr("p.kwetsbaarheden.scans.verloopt_niet")}</option>
             </Select>
           </Field>
-          <Field label="Rem" htmlFor="imp-rate">
+          <Field label={tr("p.kwetsbaarheden.scans.rem")} htmlFor="imp-rate">
             <Select id="imp-rate" value={rate} onChange={(e) => setRateChoice(e.target.value as "normal" | "high")} className="w-auto">
-              <option value="normal">Normaal (30 meteen, 1 per seconde)</option>
-              <option value="high">Ruim (300 meteen, 10 per seconde)</option>
+              <option value="normal">{tr("p.kwetsbaarheden.scans.normaal_30_meteen_1_per")}</option>
+              <option value="high">{tr("p.kwetsbaarheden.scans.ruim_300_meteen_10_per")}</option>
             </Select>
           </Field>
           <Button
@@ -656,18 +628,16 @@ function AutoImport() {
               create.mutate({ name, days, rate });
             }}
           >
-            Sleutel maken
-          </Button>
+            {tr("p.kwetsbaarheden.scans.sleutel_maken")}</Button>
         </div>
         {create.isError && <Alert>{(create.error as Error).message}</Alert>}
         {rotate.isError && <Alert>{(rotate.error as Error).message}</Alert>}
         {setRate.isError && <Alert>{(setRate.error as Error).message}</Alert>}
-        {secret && <Alert kind="info">Kopieer de sleutel nu; ClusterForge toont hem niet opnieuw.</Alert>}
+        {secret && <Alert kind="info">{tr("p.kwetsbaarheden.scans.kopieer_de_sleutel_nu_clusterforge")}</Alert>}
         <pre className="overflow-x-auto rounded bg-slate-50 p-2 text-xs whitespace-pre-wrap break-all dark:bg-slate-800">{cmd}</pre>
         <p className="text-xs text-slate-500">
-          Het antwoord geeft een run_id. Met dezelfde sleutel leest het pentestsysteem de stand: <code>GET /api/import/v1/runs/&lt;run_id&gt;</code>{" "}
-          (notities, ook wat de automatische fixes deden, en de bevindingen per status) en <code>GET /api/import/v1/runs</code> (laatste imports).
-        </p>
+          {tr("p.kwetsbaarheden.scans.het_antwoord_geeft_een_run")}{" "}<code>GET /api/import/v1/runs/&lt;run_id&gt;</code>{" "}
+          {tr("p.kwetsbaarheden.scans.notities_ook_wat_de_automatische")}{" "}<code>GET /api/import/v1/runs</code> {" "}{tr("p.kwetsbaarheden.scans.laatste_imports")}</p>
         {list.data && list.data.items.length > 0 && (
           <ul className="divide-y divide-slate-100 text-xs dark:divide-slate-800">
             {list.data.items.map((t) => (
@@ -681,7 +651,7 @@ function AutoImport() {
                     }}
                   >
                     <Input
-                      aria-label="Nieuwe naam"
+                      aria-label={tr("p.kwetsbaarheden.scans.nieuwe_naam")}
                       className="h-7 w-48 text-xs"
                       maxLength={60}
                       value={renaming.name}
@@ -689,31 +659,27 @@ function AutoImport() {
                       autoFocus
                     />
                     <button type="submit" className="text-brand-600 underline" disabled={setRate.isPending || !renaming.name.trim()}>
-                      bewaren
-                    </button>
+                      {tr("p.kwetsbaarheden.scans.bewaren")}</button>
                     <button type="button" className="underline" onClick={() => setRenaming(null)}>
-                      annuleren
-                    </button>
+                      {tr("p.kwetsbaarheden.scans.annuleren")}</button>
                   </form>
                 ) : (
                   <span className="font-medium">{t.name}</span>
                 )}
                 <span className="text-slate-500">
-                  {t.imports} imports
-                  {t.last_used_at ? `, laatst ${new Date(t.last_used_at).toLocaleString("nl-BE")} vanaf ${t.last_used_ip}` : ", nog niet gebruikt"}
+                  {tr("p.kwetsbaarheden.scans.imports", { imports: t.imports })}{t.last_used_at ? tr("p.kwetsbaarheden.scans.laatst_vanaf", { v: new Date(t.last_used_at).toLocaleString("nl-BE"), last_used_ip: t.last_used_ip }) : tr("p.kwetsbaarheden.scans.nog_niet_gebruikt")}
                   {t.rotated_at && `, vernieuwd ${new Date(t.rotated_at).toLocaleDateString("nl-BE")}`}
                 </span>
                 {!!t.limited_24h && (
-                  <span title="Zoveel aanvragen kregen de voorbije 24 uur 429 (te veel aanvragen). Vraagt het pentestsysteem in een lus?">
+                  <span title={tr("p.kwetsbaarheden.scans.zoveel_aanvragen_kregen_de_voorbije")}>
                     <Badge tone="amber">{`${t.limited_24h}× geremd`}</Badge>
                   </span>
                 )}
                 <UsageBars days={t.usage_14d} />
-                {t.rate === "high" && <Badge tone="slate">ruime rem</Badge>}
+                {t.rate === "high" && <Badge tone="slate">{tr("p.kwetsbaarheden.scans.ruime_rem")}</Badge>}
                 {(t.known_ips?.length ?? 0) > 1 && (
-                  <span className="text-xs text-slate-500" title={`Gekende adressen (oudste eerst): ${t.known_ips!.join(", ")}`}>
-                    {t.known_ips!.length} adressen: {t.known_ips!.slice(-5).reverse().join(", ")}
-                    {t.known_ips!.length > 5 && " …"}{" "}
+                  <span className="text-xs text-slate-500" title={tr("p.kwetsbaarheden.scans.gekende_adressen_oudste_eerst", { known_ips: t.known_ips!.join(", ") })}>
+                    {tr("p.kwetsbaarheden.scans.adressen", { count: t.known_ips!.length, v: t.known_ips!.slice(-5).reverse().join(", ") })}{t.known_ips!.length > 5 && " …"}{" "}
                     <button
                       type="button"
                       className="underline"
@@ -721,34 +687,33 @@ function AutoImport() {
                       onClick={async () => {
                         if (
                           await askConfirm(
-                            `De ${t.known_ips!.length} gekende adressen van "${t.name}" wissen? De sleutel blijft werken; het volgende gebruik staat weer als eerste gebruik in het logboek.`,
-                            { confirmLabel: "Wissen" },
+                            tr("p.kwetsbaarheden.scans.de_gekende_adressen_van_wissen", { count: t.known_ips!.length, name: t.name }),
+                            { confirmLabel: tr("p.kwetsbaarheden.scans.wissen") },
                           )
                         )
                           clearIps.mutate(t.id);
                       }}
                     >
-                      wissen
-                    </button>
+                      {tr("p.kwetsbaarheden.scans.wissen_2")}</button>
                   </span>
                 )}
                 {t.expired ? (
-                  <span className="font-medium text-red-600">verlopen</span>
+                  <span className="font-medium text-red-600">{tr("p.kwetsbaarheden.scans.verlopen")}</span>
                 ) : t.expires_at ? (
-                  <span className="text-slate-500">geldig tot {new Date(t.expires_at).toLocaleDateString("nl-BE")}</span>
+                  <span className="text-slate-500">{tr("p.kwetsbaarheden.scans.geldig_tot")}{" "}{new Date(t.expires_at).toLocaleDateString("nl-BE")}</span>
                 ) : (
-                  <span className="text-slate-500">verloopt niet</span>
+                  <span className="text-slate-500">{tr("p.kwetsbaarheden.scans.verloopt_niet_2")}</span>
                 )}
                 <button
                   type="button"
                   className="text-brand-600 underline"
                   disabled={rotate.isPending}
                   onClick={async () => {
-                    const ok = await askConfirm(`Sleutel ${t.name} vernieuwen?`, {
-                      title: "Importsleutel vernieuwen",
-                      confirmLabel: "Vernieuwen",
+                    const ok = await askConfirm(tr("p.kwetsbaarheden.scans.sleutel_vernieuwen", { name: t.name }), {
+                      title: tr("p.kwetsbaarheden.scans.importsleutel_vernieuwen"),
+                      confirmLabel: tr("common.vernieuwen"),
                       what: `Je krijgt een nieuw geheim, geldig ${days === 0 ? "zonder einddatum" : `${days} dagen`} (de keuze bij Geldig). Het oude geheim werkt meteen niet meer.`,
-                      undo: "Nee: zet daarna het nieuwe geheim in het pentestsysteem.",
+                      undo: tr("p.kwetsbaarheden.scans.nee_zet_daarna_het_nieuwe"),
                     });
                     if (ok) {
                       create.reset();
@@ -756,56 +721,53 @@ function AutoImport() {
                     }
                   }}
                 >
-                  vernieuwen
-                </button>
+                  {tr("p.kwetsbaarheden.scans.vernieuwen")}</button>
                 <button
                   type="button"
                   className="text-brand-600 underline"
                   disabled={setRate.isPending}
-                  title="Het geheim blijft; alleen hoeveel aanvragen de sleutel mag doen, verandert."
+                  title={tr("p.kwetsbaarheden.scans.het_geheim_blijft_alleen_hoeveel")}
                   onClick={async () => {
                     const next = t.rate === "high" ? "normal" : "high";
-                    const ok = await askConfirm(`Sleutel ${t.name}: ${next === "high" ? "ruime" : "normale"} rem?`, {
-                      title: "Rem van de importsleutel",
-                      confirmLabel: "Wijzigen",
+                    const ok = await askConfirm(tr("p.kwetsbaarheden.scans.sleutel_rem", { name: t.name, v: next === "high" ? "ruime" : "normale" }), {
+                      title: tr("p.kwetsbaarheden.scans.rem_van_de_importsleutel"),
+                      confirmLabel: tr("common.wijzigen"),
                       what:
                         next === "high"
-                          ? "De sleutel mag 300 aanvragen meteen en daarna 10 per seconde, voor een pentestsysteem dat veel runs opvraagt."
-                          : "De sleutel mag 30 aanvragen meteen en daarna 1 per seconde.",
-                      undo: "Ja: zet de rem gewoon terug.",
+                          ? tr("p.kwetsbaarheden.scans.de_sleutel_mag_300_aanvragen")
+                          : tr("p.kwetsbaarheden.scans.de_sleutel_mag_30_aanvragen"),
+                      undo: tr("p.kwetsbaarheden.scans.ja_zet_de_rem_gewoon"),
                     });
                     if (ok) setRate.mutate({ id: t.id, rate: next });
                   }}
                 >
-                  {t.rate === "high" ? "normale rem" : "ruime rem"}
+                  {t.rate === "high" ? tr("p.kwetsbaarheden.scans.normale_rem") : tr("p.kwetsbaarheden.scans.ruime_rem")}
                 </button>
                 {renaming?.id !== t.id && (
                   <button
                     type="button"
                     className="text-brand-600 underline"
-                    title="Alleen de naam verandert; het geheim blijft."
+                    title={tr("p.kwetsbaarheden.scans.alleen_de_naam_verandert_het")}
                     onClick={() => setRenaming({ id: t.id, name: t.name })}
                   >
-                    hernoemen
-                  </button>
+                    {tr("p.kwetsbaarheden.scans.hernoemen")}</button>
                 )}
                 <button
                   type="button"
                   className="text-red-600 underline"
                   disabled={revoke.isPending}
                   onClick={async () => {
-                    const ok = await askConfirm(`Sleutel ${t.name} intrekken?`, {
-                      title: "Importsleutel intrekken",
-                      confirmLabel: "Intrekken",
+                    const ok = await askConfirm(tr("p.kwetsbaarheden.scans.sleutel_intrekken", { name: t.name }), {
+                      title: tr("p.kwetsbaarheden.scans.importsleutel_intrekken"),
+                      confirmLabel: tr("p.kwetsbaarheden.scans.intrekken"),
                       danger: true,
-                      what: "Het pentestsysteem kan met deze sleutel niets meer sturen.",
-                      undo: "Nee: maak daarna een nieuwe sleutel.",
+                      what: tr("p.kwetsbaarheden.scans.het_pentestsysteem_kan_met_deze"),
+                      undo: tr("p.kwetsbaarheden.scans.nee_maak_daarna_een_nieuwe"),
                     });
                     if (ok) revoke.mutate(t.id);
                   }}
                 >
-                  intrekken
-                </button>
+                  {tr("p.kwetsbaarheden.scans.intrekken_2")}</button>
               </li>
             ))}
           </ul>

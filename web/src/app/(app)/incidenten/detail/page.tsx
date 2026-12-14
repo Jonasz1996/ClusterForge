@@ -22,6 +22,7 @@ import {
 import { useIsAdmin } from "@/lib/inventory";
 import type { IncidentAnalysis, TimelineClass, TimelineEntry } from "@/lib/timeline";
 import { AnalysisCard, ClassFilter, TimelineList, WindowCharts } from "@/components/whatbroke/WhatBroke";
+import { tr } from "@/lib/tr";
 
 export default function IncidentPage() {
   return (
@@ -39,7 +40,7 @@ function IncidentInner() {
   const id = useSearchParams().get("id") ?? "";
   const q = useIncident(id);
   const isAdmin = useIsAdmin();
-  if (id === "") return <Alert>Geen incident opgegeven.</Alert>;
+  if (id === "") return <Alert>{tr("p.incidenten.detail.geen_incident_opgegeven")}</Alert>;
 
   return (
     <QueryState q={q}>
@@ -47,8 +48,7 @@ function IncidentInner() {
         <div className="space-y-6">
           <div className="text-sm">
             <Link href="/incidenten" className="text-slate-500 hover:underline">
-              ← Incidenten
-            </Link>
+              {tr("p.incidenten.detail.incidenten")}</Link>
           </div>
           <PageHeader
             title={
@@ -60,7 +60,7 @@ function IncidentInner() {
               <span className="inline-flex flex-wrap items-center gap-2">
                 <SeverityBadge severity={q.data.incident.severity} />
                 <IncidentState inc={q.data.incident} />
-                {q.data.incident.caused_by_test && <Badge tone="blue">door een failovertest</Badge>}
+                {q.data.incident.caused_by_test && <Badge tone="blue">{tr("p.incidenten.detail.door_een_failovertest")}</Badge>}
               </span>
             }
             actions={<AskButton subject="incident" id={q.data.incident.id} />}
@@ -91,17 +91,15 @@ function TimelineCard({ entries, more, firstSymptom }: { entries: TimelineEntry[
     (e) => shown.includes(e.class) || (e.kind === "heal" && shown.includes("change")) || e.id === firstSymptom,
   );
   return (
-    <Card title="Tijdlijn">
+    <Card title={tr("common.tijdlijn")}>
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-slate-500">
-            Het logboek, het journaal van de nodes, de waarschuwingen van Kubernetes en de afwijkingen in de metrics, oudste
-            eerst.
-          </p>
+            {tr("p.incidenten.detail.het_logboek_het_journaal_van")}</p>
           <ClassFilter value={shown} onChange={setShown} />
         </div>
-        <TimelineList entries={items} firstSymptom={firstSymptom} empty="Niets in de tijdlijn met deze filters." />
-        {more && <p className="text-sm text-slate-500">De tijdlijn had te veel regels; de oudste ontbreken.</p>}
+        <TimelineList entries={items} firstSymptom={firstSymptom} empty={tr("p.incidenten.detail.niets_in_de_tijdlijn_met")} />
+        {more && <p className="text-sm text-slate-500">{tr("p.incidenten.detail.de_tijdlijn_had_te_veel")}</p>}
       </div>
     </Card>
   );
@@ -142,32 +140,30 @@ function Facts({ inc }: { inc: Incident }) {
   return (
     <Card>
       <dl className={dlClass}>
-        <dt className={dtClass}>Begonnen</dt>
+        <dt className={dtClass}>{tr("p.incidenten.detail.begonnen")}</dt>
         <dd className="tabular-nums">
           {auditTimeFmt.format(new Date(inc.started_at))}
-          {late >= 60 && <span className="text-slate-500"> · gezien {formatDuration(late)} later</span>}
+          {late >= 60 && <span className="text-slate-500"> {" "}{tr("p.incidenten.detail.gezien_later", { formatDuration: formatDuration(late) })}</span>}
         </dd>
-        <dt className={dtClass}>{inc.resolved_at ? "Opgelost" : "Einde"}</dt>
+        <dt className={dtClass}>{inc.resolved_at ? tr("common.opgelost") : tr("p.incidenten.detail.einde")}</dt>
         <dd className="tabular-nums">
           {inc.resolved_at ? (
             auditTimeFmt.format(new Date(inc.resolved_at))
           ) : (
-            <span>Loopt nog. Het sluit als alles vijf minuten gezond is.</span>
+            <span>{tr("p.incidenten.detail.loopt_nog_het_sluit_als")}</span>
           )}
         </dd>
-        <dt className={dtClass}>Kaart</dt>
+        <dt className={dtClass}>{tr("common.kaart")}</dt>
         <dd>
           <Link href={`/kaart?incident=${inc.id}`} className={linkClass}>
-            Wat het raakte, op de kaart
-          </Link>
+            {tr("p.incidenten.detail.wat_het_raakte_op_de")}</Link>
         </dd>
         {inc.test_run_id && (
           <>
-            <dt className={dtClass}>Test</dt>
+            <dt className={dtClass}>{tr("common.test")}</dt>
             <dd>
               <Link href={`/tests/detail?id=${inc.test_run_id}`} className={linkClass}>
-                De failovertest die liep
-              </Link>
+                {tr("p.incidenten.detail.de_failovertest_die_liep")}</Link>
             </dd>
           </>
         )}
@@ -191,7 +187,7 @@ function SubjectName({ s }: { s: IncidentSubject }) {
         </Link>
       ) : (
         <span>
-          {s.name} <span className="text-slate-500">(verwijderd)</span>
+          {s.name} <span className="text-slate-500">{tr("p.incidenten.detail.verwijderd")}</span>
         </span>
       )}
       {s.reason && <div className="max-w-md text-xs break-words text-slate-500">{s.reason}</div>}
@@ -201,7 +197,7 @@ function SubjectName({ s }: { s: IncidentSubject }) {
 
 function Subjects({ items }: { items: IncidentSubject[] }) {
   return (
-    <Card title="Wat er geraakt was">
+    <Card title={tr("p.incidenten.detail.wat_er_geraakt_was")}>
       {/* Op een smal scherm een lijst, anders een tabel. */}
       <ul className="divide-y divide-slate-100 text-sm sm:hidden dark:divide-slate-800">
         {items.map((s) => (
@@ -217,11 +213,11 @@ function Subjects({ items }: { items: IncidentSubject[] }) {
                   <StatusChip status={s.worst_status} />
                 </>
               )}
-              <span className="text-slate-400">· laatst</span>
+              <span className="text-slate-400">{tr("p.incidenten.detail.laatst")}</span>
               <StatusChip status={s.last_status} />
             </div>
             <div className="text-xs text-slate-500 tabular-nums">
-              {auditTimeFmt.format(new Date(s.since))} tot {s.until ? auditTimeFmt.format(new Date(s.until)) : "nu"}
+              {auditTimeFmt.format(new Date(s.since))} {" "}{tr("common.tot_2")}{" "}{s.until ? auditTimeFmt.format(new Date(s.until)) : tr("common.nu_2")}
             </div>
           </li>
         ))}
@@ -230,12 +226,12 @@ function Subjects({ items }: { items: IncidentSubject[] }) {
         <table className={tableClass}>
           <thead className="border-b border-slate-200 dark:border-slate-800">
             <tr>
-              <th className={thClass}>Onderwerp</th>
-              <th className={thClass}>Eerst</th>
-              <th className={thClass}>Ergst</th>
-              <th className={thClass}>Laatst</th>
-              <th className={thClass}>Van</th>
-              <th className={thClass}>Tot</th>
+              <th className={thClass}>{tr("common.onderwerp")}</th>
+              <th className={thClass}>{tr("p.incidenten.detail.eerst")}</th>
+              <th className={thClass}>{tr("p.incidenten.detail.ergst")}</th>
+              <th className={thClass}>{tr("common.laatst")}</th>
+              <th className={thClass}>{tr("common.van_2")}</th>
+              <th className={thClass}>{tr("common.tot")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -256,7 +252,7 @@ function Subjects({ items }: { items: IncidentSubject[] }) {
                   </td>
                   <td className={`${tdClass} whitespace-nowrap tabular-nums`}>{auditTimeFmt.format(new Date(s.since))}</td>
                   <td className={`${tdClass} whitespace-nowrap tabular-nums`}>
-                    {s.until ? auditTimeFmt.format(new Date(s.until)) : <span className="text-slate-500">nog bezig</span>}
+                    {s.until ? auditTimeFmt.format(new Date(s.until)) : <span className="text-slate-500">{tr("p.incidenten.detail.nog_bezig")}</span>}
                   </td>
                 </tr>
               );
@@ -277,17 +273,17 @@ function NoteCard({ inc, isAdmin }: { inc: Incident; isAdmin: boolean }) {
   const value = text ?? inc.note;
   if (!isAdmin) {
     return (
-      <Card title="Notitie">
+      <Card title={tr("common.notitie")}>
         {inc.note ? (
           <p className="text-sm whitespace-pre-wrap">{inc.note}</p>
         ) : (
-          <p className="text-sm text-slate-500">Geen notitie.</p>
+          <p className="text-sm text-slate-500">{tr("p.incidenten.detail.geen_notitie")}</p>
         )}
       </Card>
     );
   }
   return (
-    <Card title="Notitie">
+    <Card title={tr("common.notitie")}>
       <form
         className="space-y-3"
         onSubmit={(e) => {
@@ -296,19 +292,19 @@ function NoteCard({ inc, isAdmin }: { inc: Incident; isAdmin: boolean }) {
         }}
       >
         <Textarea
-          aria-label="Notitie"
+          aria-label={tr("common.notitie")}
           rows={4}
           maxLength={10000}
-          placeholder="Wat je zag, wat je deed, wat er nog moet gebeuren."
+          placeholder={tr("p.incidenten.detail.wat_je_zag_wat_je")}
           value={value}
           onChange={(e) => setText(e.target.value)}
         />
-        {save.isError && <Alert>{save.error instanceof Error ? save.error.message : "Opslaan mislukt"}</Alert>}
+        {save.isError && <Alert>{save.error instanceof Error ? save.error.message : tr("common.opslaan_mislukt")}</Alert>}
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={save.isPending || text === null || text === inc.note}>
-            {save.isPending ? "Opslaan…" : "Opslaan"}
+            {save.isPending ? tr("common.opslaan_2") : tr("common.opslaan")}
           </Button>
-          {save.isSuccess && text === null && <span className="text-sm text-slate-500">Opgeslagen.</span>}
+          {save.isSuccess && text === null && <span className="text-sm text-slate-500">{tr("p.incidenten.detail.opgeslagen")}</span>}
         </div>
       </form>
     </Card>

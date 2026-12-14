@@ -15,6 +15,7 @@ import {
   type BaselineNode,
   type BaselineProfile,
 } from "@/lib/security";
+import { tr } from "@/lib/tr";
 
 // Verharding-baseline (plugin, Jonas 13/12): de veilige regels uit
 // Verharding standaard op elke node, ook op nieuwe, zonder per node aan te
@@ -24,15 +25,15 @@ import {
 const modes: { key: BaselineMode; label: string; help: string }[] = [
   {
     key: "auto",
-    label: "Automatisch",
-    help: "ClusterForge zet het goed en herstelt drift.",
+    label: tr("p.kwetsbaarheden.baseline.automatisch"),
+    help: tr("p.kwetsbaarheden.baseline.clusterforge_zet_het_goed_en"),
   },
   {
     key: "voorstel",
-    label: "Alleen voorstel",
-    help: "Toont wat er zou veranderen; niets wordt aangepast.",
+    label: tr("p.kwetsbaarheden.baseline.alleen_voorstel"),
+    help: tr("p.kwetsbaarheden.baseline.toont_wat_er_zou_veranderen"),
   },
-  { key: "uit", label: "Uit", help: "Geen baseline." },
+  { key: "uit", label: tr("common.uit_2"), help: tr("p.kwetsbaarheden.baseline.geen_baseline") },
 ];
 const modeTone: Record<BaselineMode, "green" | "amber" | "slate"> = {
   auto: "green",
@@ -47,23 +48,23 @@ const parts: {
 }[] = [
   {
     key: "sysctl",
-    label: "Kernel en netwerk (sysctl)",
-    help: "redirects, source routing, rp_filter, syncookies, ASLR, BPF, ptrace, … (in een LXC regelt de host de kernel)",
+    label: tr("p.kwetsbaarheden.baseline.kernel_en_netwerk_sysctl"),
+    help: tr("p.kwetsbaarheden.baseline.redirects_source_routing_rp_filter"),
   },
   {
     key: "files",
-    label: "Bestandsrechten",
+    label: tr("p.kwetsbaarheden.baseline.bestandsrechten"),
     help: "/etc/shadow, gshadow, passwd, sshd_config, sudoers: alleen strenger, nooit ruimer",
   },
   {
     key: "ssh",
     label: "SSH",
-    help: "root alleen met sleutel, moderne crypto, MaxAuthTries 3, X11 uit, geen lege wachtwoorden",
+    help: tr("p.kwetsbaarheden.baseline.root_alleen_met_sleutel_moderne"),
   },
   {
     key: "services",
-    label: "Diensten",
-    help: "telnet/rsh uit; fail2ban uit als CrowdSec draait",
+    label: tr("common.diensten"),
+    help: tr("p.kwetsbaarheden.baseline.telnet_rsh_uit_fail2ban_uit"),
   },
 ];
 
@@ -73,10 +74,10 @@ export default function BaselinePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Verharding-baseline"
-        description="De veilige regels uit Verharding staan standaard op elke node, ook op nieuwe, en ClusterForge zet ze vanzelf terug als iemand ze verandert. SSH krijgt eerst een terugdraaitimer; daarna controleert ClusterForge zelf (sshd -t, de agent antwoordt, poort 22 antwoordt) en houdt de wijziging of draait ze meteen terug. Proxmox-hosts staan standaard op voorstel; OPNsense en TrueNAS doen nooit mee."
+        title={tr("p.kwetsbaarheden.baseline.verharding_baseline")}
+        description={tr("p.kwetsbaarheden.baseline.de_veilige_regels_uit_verharding")}
       />
-      {data.isError && <Alert>Baseline laden mislukte.</Alert>}
+      {data.isError && <Alert>{tr("p.kwetsbaarheden.baseline.baseline_laden_mislukte")}</Alert>}
       {data.data && (
         <>
           <Summary nodes={data.data.nodes} />
@@ -96,10 +97,10 @@ function Summary({ nodes }: { nodes: BaselineNode[] }) {
   const blocked = nodes.filter((n) => n.note && n.kind !== "appliance" && n.mode !== "uit").length;
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      <Tile label="Volgens baseline" value={`${ok}/${auto.length}`} tone={ok === auto.length ? "green" : "amber"} />
-      <Tile label="Met fout (oorzaak hieronder)" value={held} tone={held > 0 ? "red" : undefined} />
-      <Tile label="Voorstellen" value={proposals} tone={proposals > 0 ? "amber" : undefined} />
-      <Tile label="Kan niet (offline, oude agent)" value={blocked} tone={blocked > 0 ? "amber" : undefined} />
+      <Tile label={tr("p.kwetsbaarheden.baseline.volgens_baseline")} value={`${ok}/${auto.length}`} tone={ok === auto.length ? "green" : "amber"} />
+      <Tile label={tr("p.kwetsbaarheden.baseline.met_fout_oorzaak_hieronder")} value={held} tone={held > 0 ? "red" : undefined} />
+      <Tile label={tr("p.kwetsbaarheden.baseline.voorstellen")} value={proposals} tone={proposals > 0 ? "amber" : undefined} />
+      <Tile label={tr("p.kwetsbaarheden.baseline.kan_niet_offline_oude_agent")} value={blocked} tone={blocked > 0 ? "amber" : undefined} />
     </div>
   );
 }
@@ -120,11 +121,9 @@ function Profiles({ profiles, isAdmin }: { profiles: BaselineProfile[]; isAdmin:
   const have = new Set(profiles.map((p) => p.cluster_id).filter(Boolean));
   const free = clusters.filter((c) => !have.has(c.id));
   return (
-    <Card title="Profielen">
+    <Card title={tr("common.profielen")}>
       <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
-        Een profiel per soort node; een cluster kan een eigen profiel krijgen dat voorgaat. Wachtwoorden uitzetten (PasswordAuthentication no) is een
-        aparte keuze: alleen nodes met een SSH-sleutel krijgen het.
-      </p>
+        {tr("p.kwetsbaarheden.baseline.een_profiel_per_soort_node")}</p>
       <div className="space-y-3">
         {profiles.map((p) => (
           <ProfileRow key={p.scope} p={p} isAdmin={isAdmin} />
@@ -137,7 +136,7 @@ function Profiles({ profiles, isAdmin }: { profiles: BaselineProfile[]; isAdmin:
             value={adding}
             onChange={(e) => setAdding(e.target.value)}
           >
-            <option value="">Eigen profiel voor cluster…</option>
+            <option value="">{tr("p.kwetsbaarheden.baseline.eigen_profiel_voor_cluster")}</option>
             {free.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -172,14 +171,13 @@ function AddCluster({ id, onDone }: { id: string; onDone: () => void }) {
         )
       }
     >
-      Toevoegen
-    </Button>
+      {tr("common.toevoegen")}</Button>
   );
 }
 
 function ProfileRow({ p, isAdmin }: { p: BaselineProfile; isAdmin: boolean }) {
   const save = useSaveBaseline();
-  const title = p.cluster_id ? `Cluster ${p.cluster_name}` : (baselineKindLabel[p.scope as keyof typeof baselineKindLabel] ?? p.scope);
+  const title = p.cluster_id ? tr("p.kwetsbaarheden.baseline.cluster", { cluster_name: p.cluster_name }) : (baselineKindLabel[p.scope as keyof typeof baselineKindLabel] ?? p.scope);
   const put = (patch: Partial<BaselineProfile>) => {
     const n = { ...p, ...patch };
     if (!n.ssh) n.password_auth = false;
@@ -200,12 +198,11 @@ function ProfileRow({ p, isAdmin }: { p: BaselineProfile; isAdmin: boolean }) {
         <span className="font-medium">{title}</span>
         <Badge tone={modeTone[p.mode]}>{modes.find((m) => m.key === p.mode)?.label ?? p.mode}</Badge>
         {p.builtin ? (
-          <span className="text-xs text-slate-500">standaard</span>
+          <span className="text-xs text-slate-500">{tr("p.kwetsbaarheden.baseline.standaard")}</span>
         ) : (
           p.updated_at && (
             <span className="text-xs text-slate-500">
-              aangepast {ago(p.updated_at)}
-              {p.updated_by ? ` door ${p.updated_by}` : ""}
+              {tr("p.kwetsbaarheden.baseline.aangepast", { ago: ago(p.updated_at) })}{p.updated_by ? ` door ${p.updated_by}` : ""}
             </span>
           )
         )}
@@ -234,7 +231,7 @@ function ProfileRow({ p, isAdmin }: { p: BaselineProfile; isAdmin: boolean }) {
                   })
                 }
               >
-                {p.cluster_id ? "Verwijderen" : "Standaard"}
+                {p.cluster_id ? tr("common.verwijderen") : tr("p.kwetsbaarheden.baseline.standaard_2")}
               </Button>
             )}
           </div>
@@ -258,8 +255,7 @@ function ProfileRow({ p, isAdmin }: { p: BaselineProfile; isAdmin: boolean }) {
             onChange={(e) => put({ password_auth: e.target.checked })}
           />
           <span>
-            Wachtwoorden uit (opt-in)
-            <span className="block text-xs text-slate-500">PasswordAuthentication no; alleen op nodes met een authorized_keys</span>
+            {tr("p.kwetsbaarheden.baseline.wachtwoorden_uit_opt_in")}<span className="block text-xs text-slate-500">{tr("p.kwetsbaarheden.baseline.passwordauthentication_no_alleen_op_node")}</span>
           </span>
         </label>
       </div>
@@ -276,23 +272,22 @@ function Nodes({ nodes }: { nodes: BaselineNode[] }) {
     ? nodes
     : nodes.filter((n) => n.pending.length > 0 || n.held.length > 0 || (n.note && n.mode !== "uit" && n.kind !== "appliance"));
   return (
-    <Card title="Per node">
+    <Card title={tr("common.per_node")}>
       <label className="mb-2 flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Ook nodes die al volgens de baseline staan
-      </label>
+        <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> {" "}{tr("p.kwetsbaarheden.baseline.ook_nodes_die_al_volgens")}</label>
       {shown.length === 0 ? (
-        <p className="text-sm text-slate-500">Alle nodes staan volgens hun profiel.</p>
+        <p className="text-sm text-slate-500">{tr("p.kwetsbaarheden.baseline.alle_nodes_staan_volgens_hun")}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>Node</th>
-                <th className={thClass}>Soort</th>
-                <th className={thClass}>Stand</th>
-                <th className={thClass}>Nog te doen</th>
-                <th className={thClass}>Fout met oorzaak</th>
-                <th className={thClass}>Laatste keer</th>
+                <th className={thClass}>{tr("common.node")}</th>
+                <th className={thClass}>{tr("common.soort")}</th>
+                <th className={thClass}>{tr("common.stand")}</th>
+                <th className={thClass}>{tr("p.kwetsbaarheden.baseline.nog_te_doen")}</th>
+                <th className={thClass}>{tr("p.kwetsbaarheden.baseline.fout_met_oorzaak")}</th>
+                <th className={thClass}>{tr("p.kwetsbaarheden.baseline.laatste_keer")}</th>
               </tr>
             </thead>
             <tbody>
@@ -320,7 +315,7 @@ function Nodes({ nodes }: { nodes: BaselineNode[] }) {
                             <span className="font-medium">{h.rule}</span>: {h.cause}
                             <span className="text-slate-500">
                               {" "}
-                              (opnieuw na{" "}
+                              {tr("p.kwetsbaarheden.baseline.opnieuw_na")}{" "}
                               {new Date(h.until).toLocaleTimeString("nl-BE", {
                                 hour: "2-digit",
                                 minute: "2-digit",

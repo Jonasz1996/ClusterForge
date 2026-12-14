@@ -19,6 +19,7 @@ import {
   type ToolsNode,
   type ToolsOverview,
 } from "@/lib/security";
+import { tr } from "@/lib/tr";
 
 // Tools (fase 27 M7): beveiligingstools op de nodes installeren, draaien en
 // plannen via de agents. De agent kent zelf de pakketten en commando's.
@@ -43,17 +44,17 @@ function Tools() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Tools"
-        description="Beveiligingstools op je nodes, zonder in te loggen: installeren, nu draaien of plannen. Alles uit de Debian-bronnen, Trivy uit de bron van Aqua Security. Wat ze vinden, komt als bevinding in het rapport en in Aandacht nodig."
+        title={tr("p.kwetsbaarheden.tools.tools")}
+        description={tr("p.kwetsbaarheden.tools.beveiligingstools_op_je_nodes_zonder")}
       />
-      {data.isError && <Alert>Tools laden mislukte.</Alert>}
+      {data.isError && <Alert>{tr("p.kwetsbaarheden.tools.tools_laden_mislukte")}</Alert>}
       {o && (
         <>
           <Tabs
             tabs={o.tools.map((t) => ({ key: t.id, label: t.name }))}
             value={tool}
             onChange={(t) => router.replace(`/kwetsbaarheden/tools?tool=${t}`)}
-            label="Tools"
+            label={tr("p.kwetsbaarheden.tools.tools")}
           />
           <ToolSection o={o} info={o.tools.find((t) => t.id === tool)!} isAdmin={isAdmin} />
         </>
@@ -83,35 +84,34 @@ function ToolSection({ o, info, isAdmin }: { o: ToolsOverview; info: ToolInfo; i
         /* de rij toont de fout bij de volgende stand */
       }
     }
-    setBulk(`${ok} van ${list.length} in de wachtrij: ClusterForge start ze gespreid (hoogstens 5 tegelijk, 2 per Proxmox-host).`);
+    setBulk(tr("p.kwetsbaarheden.tools.van_in_de_wachtrij_clusterforge", { ok, count: list.length }));
   };
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-600 dark:text-slate-400">{info.description}</p>
       {old > 0 && (
         <Alert kind="info">
-          {old} {old === 1 ? "node heeft" : "nodes hebben"} een agent ouder dan protocol {o.protocol}. Werk ze bij via{" "}
+          {old} {old === 1 ? "node heeft" : tr("common.nodes_hebben")} {" "}{tr("p.kwetsbaarheden.tools.een_agent_ouder_dan_protocol", { protocol: o.protocol })}{" "}
           <Link href="/nodes" className="font-medium underline">
-            Nodes → Agents bijwerken
-          </Link>
+            {tr("common.nodes_agents_bijwerken")}</Link>
           .
         </Alert>
       )}
       {(info.no_lxc || info.docker) && (
         <p className="text-xs text-slate-500">
-          {info.no_lxc && "Niet in LXC-containers (de kernel is van de Proxmox-host); zet het op de VM's en de Proxmox-hosts. "}
-          {info.docker && "Alleen op nodes met Docker. "}
+          {info.no_lxc && tr("p.kwetsbaarheden.tools.niet_in_lxc_containers_de")}
+          {info.docker && tr("p.kwetsbaarheden.tools.alleen_op_nodes_met_docker")}
           {o.nodes.length - nodes.length > 0 && `${o.nodes.length - nodes.length} nodes vallen daarom weg.`}
         </p>
       )}
       {isAdmin && (
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" disabled={notInstalled.length === 0 || action.isPending} onClick={() => runAll(notInstalled, "install")}>
-            Installeren op {notInstalled.length} {notInstalled.length === 1 ? "node" : "nodes"}
+            {tr("p.kwetsbaarheden.tools.installeren_op", { count: notInstalled.length })}{" "}{notInstalled.length === 1 ? "node" : tr("common.nodes_2")}
           </Button>
           {info.run && (
             <Button variant="secondary" disabled={installed.length === 0 || action.isPending} onClick={() => runAll(installed, "run")}>
-              Nu draaien op {installed.length} {installed.length === 1 ? "node" : "nodes"}
+              {tr("p.kwetsbaarheden.tools.nu_draaien_op", { count: installed.length })}{" "}{installed.length === 1 ? "node" : tr("common.nodes_2")}
             </Button>
           )}
           {bulk && <span className="text-sm text-slate-500">{bulk}</span>}
@@ -122,17 +122,17 @@ function ToolSection({ o, info, isAdmin }: { o: ToolsOverview; info: ToolInfo; i
       <QueueCard o={o} tool={info.id} />
       <Card>
         {nodes.length === 0 ? (
-          <p className="text-sm text-slate-500">Geen nodes waar {info.name} op past.</p>
+          <p className="text-sm text-slate-500">{tr("p.kwetsbaarheden.tools.geen_nodes_waar_op_past", { name: info.name })}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>Node</th>
-                  <th className={thClass}>Stand</th>
-                  <th className={thClass}>{info.run ? "Laatste run" : "Regels"}</th>
-                  {info.run && <th className={thClass}>Planning</th>}
-                  {isAdmin && <th className={thClass}>Acties</th>}
+                  <th className={thClass}>{tr("common.node")}</th>
+                  <th className={thClass}>{tr("common.stand")}</th>
+                  <th className={thClass}>{info.run ? tr("p.kwetsbaarheden.tools.laatste_run") : tr("common.regels")}</th>
+                  {info.run && <th className={thClass}>{tr("p.kwetsbaarheden.tools.planning")}</th>}
+                  {isAdmin && <th className={thClass}>{tr("p.kwetsbaarheden.tools.acties")}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -162,17 +162,15 @@ function OffCard({ o, info, isAdmin }: { o: ToolsOverview; info: ToolInfo; isAdm
   return (
     <Card>
       <div className="space-y-2 text-sm">
-        <div className="font-medium">{info.name} uitzetten</div>
+        <div className="font-medium">{tr("p.kwetsbaarheden.tools.uitzetten", { name: info.name })}</div>
         <p className="text-xs text-slate-500">
-          Uit: ClusterForge installeert, draait en plant {info.name} daar niet meer, wachtende acties vallen weg en een lopende run stopt. Wat al
-          geïnstalleerd is, blijft staan (verwijderen kan apart).
-        </p>
+          {tr("p.kwetsbaarheden.tools.uit_clusterforge_installeert_draait_en", { name: info.name })}</p>
         {offs.length > 0 && (
           <ul className="flex flex-wrap gap-2">
             {offs.map((x) => (
               <li key={(x.cluster_id ?? "") + (x.node_id ?? "")} className="flex items-center gap-1">
                 <Badge tone="amber">
-                  uit: {x.cluster_id ? "cluster " : "node "}
+                  {tr("p.kwetsbaarheden.tools.uit")}{" "}{x.cluster_id ? tr("p.kwetsbaarheden.tools.cluster") : "node "}
                   {x.name}
                 </Badge>
                 {isAdmin && (
@@ -181,8 +179,7 @@ function OffCard({ o, info, isAdmin }: { o: ToolsOverview; info: ToolInfo; isAdm
                     disabled={off.isPending}
                     onClick={() => off.mutate({ tool: info.id, cluster_id: x.cluster_id, node_id: x.node_id, off: false })}
                   >
-                    Aanzetten
-                  </Button>
+                    {tr("common.aanzetten")}</Button>
                 )}
               </li>
             ))}
@@ -191,12 +188,12 @@ function OffCard({ o, info, isAdmin }: { o: ToolsOverview; info: ToolInfo; isAdm
         {isAdmin && free.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <select
-              aria-label="Cluster"
+              aria-label={tr("common.cluster")}
               className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
               value={cluster}
               onChange={(e) => setCluster(e.target.value)}
             >
-              <option value="">Kies een cluster…</option>
+              <option value="">{tr("p.kwetsbaarheden.tools.kies_een_cluster")}</option>
               {free.map(([id, name]) => (
                 <option key={id} value={id}>
                   {name}
@@ -208,8 +205,7 @@ function OffCard({ o, info, isAdmin }: { o: ToolsOverview; info: ToolInfo; isAdm
               disabled={!cluster || off.isPending}
               onClick={() => off.mutate({ tool: info.id, cluster_id: cluster, off: true }, { onSuccess: () => setCluster("") })}
             >
-              Uitzetten voor dit cluster
-            </Button>
+              {tr("p.kwetsbaarheden.tools.uitzetten_voor_dit_cluster")}</Button>
           </div>
         )}
         {off.isError && <Alert>{(off.error as Error).message}</Alert>}
@@ -231,28 +227,28 @@ function NodeRow({ o, n, r, info, isAdmin }: { o: ToolsOverview; n: ToolsNode; r
       <td className={tdClass}>
         <div className="font-medium">{n.hostname}</div>
         <div className="text-xs text-slate-500">
-          {n.cluster_name || "geen cluster"}
+          {n.cluster_name || tr("common.geen_cluster")}
           {n.virtualization ? ` · ${n.virtualization}` : ""}
         </div>
       </td>
       <td className={tdClass}>
         {r.running ? (
-          <Badge tone="blue">bezig: {actionLabel[r.running as ToolAction] ?? r.running}</Badge>
+          <Badge tone="blue">{tr("p.kwetsbaarheden.tools.bezig", { v: actionLabel[r.running as ToolAction] ?? r.running })}</Badge>
         ) : r.installed ? (
           <span>
-            <Badge tone="green">geïnstalleerd</Badge> <span className="text-xs text-slate-500">{r.version}</span>
+            <Badge tone="green">{tr("p.kwetsbaarheden.tools.geinstalleerd")}</Badge> <span className="text-xs text-slate-500">{r.version}</span>
           </span>
         ) : (
-          <span className="text-slate-500">niet geïnstalleerd</span>
+          <span className="text-slate-500">{tr("p.kwetsbaarheden.tools.niet_geinstalleerd")}</span>
         )}
         {installFailed && (
           <details className="mt-1 text-xs text-red-600">
-            <summary className="cursor-pointer">installeren mislukte (exit {install.exit})</summary>
+            <summary className="cursor-pointer">{tr("p.kwetsbaarheden.tools.installeren_mislukte_exit")}{" "}{install.exit})</summary>
             <pre className="mt-1 max-w-md overflow-x-auto whitespace-pre-wrap text-slate-600 dark:text-slate-400">{install.tail}</pre>
           </details>
         )}
         {!ready && (
-          <div className="text-xs text-amber-700 dark:text-amber-400">{n.online ? `agent ouder dan protocol ${o.protocol}` : "offline"}</div>
+          <div className="text-xs text-amber-700 dark:text-amber-400">{n.online ? tr("p.kwetsbaarheden.tools.agent_ouder_dan_protocol", { protocol: o.protocol }) : tr("common.offline")}</div>
         )}
         {n.error && <div className="text-xs text-red-600">{n.error}</div>}
         {r.off && (
@@ -268,39 +264,33 @@ function NodeRow({ o, n, r, info, isAdmin }: { o: ToolsOverview; n: ToolsNode; r
           <div className="flex flex-wrap gap-1">
             {!r.off ? (
               <Button variant="ghost" disabled={off.isPending} onClick={() => off.mutate({ tool: info.id, node_id: n.node_id, off: true })}>
-                Uitzetten
-              </Button>
+                {tr("common.uitzetten")}</Button>
             ) : (
               (o.off ?? []).some((x) => x.tool === info.id && x.node_id === n.node_id) && (
                 <Button variant="ghost" disabled={off.isPending} onClick={() => off.mutate({ tool: info.id, node_id: n.node_id, off: false })}>
-                  Aanzetten
-                </Button>
+                  {tr("common.aanzetten")}</Button>
               )
             )}
             {!r.installed && (
               <Button variant="secondary" disabled={!ready || busy} onClick={() => act("install")}>
-                Installeren
-              </Button>
+                {tr("p.kwetsbaarheden.tools.installeren")}</Button>
             )}
             {r.installed && info.run && (
               <Button variant="secondary" disabled={!ready || busy} onClick={() => act("run")}>
-                Nu draaien
-              </Button>
+                {tr("p.kwetsbaarheden.tools.nu_draaien")}</Button>
             )}
             {r.installed && info.baseline && (
               <Button
                 variant="secondary"
                 disabled={!ready || busy}
                 onClick={() => act("baseline")}
-                title="Na een verwachte wijziging, zoals een update"
+                title={tr("p.kwetsbaarheden.tools.na_een_verwachte_wijziging_zoals")}
               >
-                Basislijn bijwerken
-              </Button>
+                {tr("p.kwetsbaarheden.tools.basislijn_bijwerken")}</Button>
             )}
             {r.installed && (
               <Button variant="secondary" disabled={!ready || busy} onClick={() => act("remove")}>
-                Verwijderen
-              </Button>
+                {tr("common.verwijderen")}</Button>
             )}
           </div>
           {action.isError && <div className="mt-1 text-xs text-red-600">{(action.error as Error).message}</div>}
@@ -310,13 +300,13 @@ function NodeRow({ o, n, r, info, isAdmin }: { o: ToolsOverview; n: ToolsNode; r
   );
 }
 
-const actionLabel: Record<ToolAction, string> = { install: "installeren", run: "draait", baseline: "basislijn", remove: "verwijderen" };
+const actionLabel: Record<ToolAction, string> = { install: tr("p.kwetsbaarheden.tools.installeren_2"), run: tr("p.kwetsbaarheden.tools.draait"), baseline: tr("p.kwetsbaarheden.tools.basislijn"), remove: tr("p.kwetsbaarheden.tools.verwijderen") };
 
 function LastRun({ r, tool }: { r: ToolRow; tool: ToolID }) {
   const last = r.state.last?.run;
   const base = r.state.last?.baseline;
-  if (!last?.started) return <span className="text-slate-500">nog niet</span>;
-  if (!last.ended) return <span className="text-slate-500">gestart {ago(last.started)}</span>;
+  if (!last?.started) return <span className="text-slate-500">{tr("common.nog_niet")}</span>;
+  if (!last.ended) return <span className="text-slate-500">{tr("p.kwetsbaarheden.tools.gestart", { ago: ago(last.started) })}</span>;
   const items = last.items ?? [];
   const images = (last.images ?? []).filter((i) => (i.counts.critical ?? 0) + (i.counts.high ?? 0) > 0 || i.error);
   const failed = tool === "aide" ? (last.exit ?? 0) >= 14 : tool === "lynis" || tool === "trivy" ? last.exit !== 0 : (last.exit ?? 0) > 1;
@@ -325,17 +315,16 @@ function LastRun({ r, tool }: { r: ToolRow; tool: ToolID }) {
       <div className="text-xs text-slate-500">{ago(last.ended)}</div>
       {failed ? (
         <details className="text-xs text-red-600">
-          <summary className="cursor-pointer">mislukt (exit {last.exit})</summary>
+          <summary className="cursor-pointer">{tr("p.kwetsbaarheden.tools.mislukt_exit")}{" "}{last.exit})</summary>
           <pre className="mt-1 max-w-md overflow-x-auto whitespace-pre-wrap text-slate-600 dark:text-slate-400">{last.tail}</pre>
         </details>
       ) : tool === "trivy" ? (
         images.length === 0 ? (
-          <Badge tone="green">{(last.images ?? []).length} images, niets hoog of kritiek</Badge>
+          <Badge tone="green">{tr("p.kwetsbaarheden.tools.images_niets_hoog_of_kritiek", { count: (last.images ?? []).length })}</Badge>
         ) : (
           <details>
             <summary className="cursor-pointer text-sm">
-              {images.length} van {(last.images ?? []).length} images met hoge of kritieke kwetsbaarheden
-            </summary>
+              {tr("p.kwetsbaarheden.tools.van_images_met_hoge_of", { count: images.length, count2: (last.images ?? []).length })}</summary>
             <ul className="mt-1 space-y-1 text-xs">
               {images.map((i) => (
                 <li key={i.image}>
@@ -344,8 +333,7 @@ function LastRun({ r, tool }: { r: ToolRow; tool: ToolID }) {
                     <span className="text-red-600">{i.error}</span>
                   ) : (
                     <>
-                      {i.counts.critical ?? 0} kritiek, {i.counts.high ?? 0} hoog
-                      <span className="block text-slate-500">
+                      {tr("p.kwetsbaarheden.tools.kritiek_hoog", { critical: i.counts.critical ?? 0, high: i.counts.high ?? 0 })}<span className="block text-slate-500">
                         {i.vulns
                           .slice(0, 5)
                           .map((v) => `${v.id} (${v.pkg}${v.fixed ? ` → ${v.fixed}` : ""})`)
@@ -360,18 +348,17 @@ function LastRun({ r, tool }: { r: ToolRow; tool: ToolID }) {
         )
       ) : tool === "lynis" ? (
         <span className="text-xs">
-          Rapport bij de node onder{" "}
+          {tr("p.kwetsbaarheden.tools.rapport_bij_de_node_onder")}{" "}
           <Link href="/kwetsbaarheden/verharding" className="underline">
-            Verharding
-          </Link>
+            {tr("common.verharding")}</Link>
         </span>
       ) : items.length === 0 ? (
-        <Badge tone="green">niets gevonden</Badge>
+        <Badge tone="green">{tr("p.kwetsbaarheden.tools.niets_gevonden")}</Badge>
       ) : (
         <details>
           <summary className="cursor-pointer text-sm">
             <Badge tone={tool === "aide" ? "amber" : tool === "chkrootkit" && !items.some((i) => i.includes("INFECTED")) ? "slate" : "red"}>
-              {items.length} {items.length === 1 ? "vondst" : "vondsten"}
+              {items.length} {items.length === 1 ? tr("p.kwetsbaarheden.tools.vondst") : tr("p.kwetsbaarheden.tools.vondsten")}
             </Badge>
           </summary>
           <ul className="mt-1 max-w-lg space-y-0.5 font-mono text-xs">
@@ -383,7 +370,7 @@ function LastRun({ r, tool }: { r: ToolRow; tool: ToolID }) {
           </ul>
         </details>
       )}
-      {base?.ended && <div className="text-xs text-slate-500">basislijn {ago(base.ended)}</div>}
+      {base?.ended && <div className="text-xs text-slate-500">{tr("p.kwetsbaarheden.tools.basislijn_2", { ago: ago(base.ended) })}</div>}
     </div>
   );
 }
@@ -392,18 +379,17 @@ function AuditdState({ r }: { r: ToolRow }) {
   if (!r.installed) return <span className="text-slate-500">–</span>;
   return (
     <span className="text-sm">
-      <Badge tone={r.state.active ? "green" : "red"}>{r.state.active ? "actief" : "staat stil"}</Badge>{" "}
-      <span className="text-xs text-slate-500">{r.state.rules ?? 0} regels geladen</span>
+      <Badge tone={r.state.active ? "green" : "red"}>{r.state.active ? tr("p.kwetsbaarheden.tools.actief") : tr("p.kwetsbaarheden.tools.staat_stil")}</Badge>{" "}
+      <span className="text-xs text-slate-500">{tr("p.kwetsbaarheden.tools.regels_geladen", { rules: r.state.rules ?? 0 })}</span>
     </span>
   );
 }
 
 function ScheduleText({ r }: { r: ToolRow }) {
-  if (r.schedule === "uit") return <span className="text-slate-500">niet gepland</span>;
+  if (r.schedule === "uit") return <span className="text-slate-500">{tr("p.kwetsbaarheden.tools.niet_gepland")}</span>;
   return (
     <span className="text-sm">
-      {r.schedule === "dagelijks" ? "dagelijks" : `elke ${days[r.weekday]}`} om {r.hour}:00
-    </span>
+      {r.schedule === "dagelijks" ? "dagelijks" : tr("p.kwetsbaarheden.tools.elke", { v: days[r.weekday] })} {" "}{tr("p.kwetsbaarheden.tools.om_00", { hour: r.hour })}</span>
   );
 }
 
@@ -414,13 +400,13 @@ function Schedule({ n, r }: { n: ToolsNode; r: ToolRow }) {
   const sel = "rounded border border-slate-300 bg-white px-1 py-0.5 text-sm dark:border-slate-700 dark:bg-slate-900";
   return (
     <div className="flex flex-wrap items-center gap-1">
-      <select className={sel} value={r.schedule} onChange={(e) => set({ schedule: e.target.value as ToolRow["schedule"] })} aria-label="Planning">
-        <option value="uit">niet gepland</option>
-        <option value="dagelijks">dagelijks</option>
-        <option value="wekelijks">wekelijks</option>
+      <select className={sel} value={r.schedule} onChange={(e) => set({ schedule: e.target.value as ToolRow["schedule"] })} aria-label={tr("p.kwetsbaarheden.tools.planning")}>
+        <option value="uit">{tr("p.kwetsbaarheden.tools.niet_gepland")}</option>
+        <option value="dagelijks">{tr("p.kwetsbaarheden.tools.dagelijks")}</option>
+        <option value="wekelijks">{tr("p.kwetsbaarheden.tools.wekelijks")}</option>
       </select>
       {r.schedule === "wekelijks" && (
-        <select className={sel} value={r.weekday} onChange={(e) => set({ weekday: Number(e.target.value) })} aria-label="Dag">
+        <select className={sel} value={r.weekday} onChange={(e) => set({ weekday: Number(e.target.value) })} aria-label={tr("p.kwetsbaarheden.tools.dag")}>
           {days.map((d, i) => (
             <option key={d} value={i}>
               {d}
@@ -429,7 +415,7 @@ function Schedule({ n, r }: { n: ToolsNode; r: ToolRow }) {
         </select>
       )}
       {r.schedule !== "uit" && (
-        <select className={sel} value={r.hour} onChange={(e) => set({ hour: Number(e.target.value) })} aria-label="Uur">
+        <select className={sel} value={r.hour} onChange={(e) => set({ hour: Number(e.target.value) })} aria-label={tr("p.kwetsbaarheden.tools.uur")}>
           {Array.from({ length: 24 }, (_, h) => (
             <option key={h} value={h}>
               {h}:00
@@ -440,7 +426,7 @@ function Schedule({ n, r }: { n: ToolsNode; r: ToolRow }) {
       {save.isError && <span className="text-xs text-red-600">{(save.error as Error).message}</span>}
       {r.next_run_at && (
         <span className={cx("text-xs text-slate-500")}>
-          volgende {new Date(r.next_run_at).toLocaleString("nl-BE", { weekday: "short", hour: "2-digit", minute: "2-digit" })}
+          {tr("p.kwetsbaarheden.tools.volgende")}{" "}{new Date(r.next_run_at).toLocaleString("nl-BE", { weekday: "short", hour: "2-digit", minute: "2-digit" })}
         </span>
       )}
     </div>
@@ -456,17 +442,15 @@ function QueueCard({ o, tool }: { o: ToolsOverview; tool: string }) {
   return (
     <Card>
       <p className="mb-2 text-sm font-medium">
-        Wachtrij: {waiting.length} wachtend, {list.length - waiting.length} net gestart
-      </p>
+        {tr("p.kwetsbaarheden.tools.wachtrij_wachtend_net_gestart", { count: waiting.length, v: list.length - waiting.length })}</p>
       <p className="mb-2 text-xs text-slate-500">
-        Hoogstens 5 tegelijk, 2 per Proxmox-host en 1 per cluster; AIDE-basislijnen alleen &apos;s nachts en één per host; ClusterForge zelf als laatste.
-      </p>
+        {tr("p.kwetsbaarheden.tools.hoogstens_5_tegelijk_2_per")}</p>
       <ul className="space-y-1 text-sm">
         {list.map((q) => (
           <li key={q.node_id + q.tool}>
             <span className="font-medium">{q.hostname}</span> · {q.action}
             {q.host ? <span className="text-slate-500"> · {q.host}</span> : null}
-            <span className="text-slate-500"> · {q.started_at ? "gestart" : (q.why ?? "wacht")}</span>
+            <span className="text-slate-500"> · {q.started_at ? tr("p.kwetsbaarheden.tools.gestart_2") : (q.why ?? tr("p.kwetsbaarheden.tools.wacht"))}</span>
           </li>
         ))}
       </ul>

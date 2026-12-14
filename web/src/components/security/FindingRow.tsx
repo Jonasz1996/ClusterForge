@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ago, tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { Alert, Badge, Button, Field, Select, Textarea, cx } from "@/components/ui";
 import { isCVEDetail, severityTone, urgencyLabel, useAcceptFinding, useReopenFinding, type CVEDetail, type SecurityFinding } from "@/lib/security";
+import { tr } from "@/lib/tr";
 
 // Eén beveiligingsbevinding, open te klappen, met aanvaarden en heropenen.
 // Kwetsbaarheden (pakketten) en Scans (netwerk) tonen ze allebei.
@@ -36,7 +37,7 @@ export function FindingRow({
     >
       <button className="flex w-full flex-wrap items-start gap-x-3 gap-y-1 p-3 text-left" onClick={toggle} aria-expanded={open}>
         <Badge tone={severityTone[f.severity]}>{f.severity}</Badge>
-        {d && d.kev > 0 && <Badge tone="red">actief misbruikt</Badge>}
+        {d && d.kev > 0 && <Badge tone="red">{tr("c.security.findingrow.actief_misbruikt")}</Badge>}
         {f.status !== "open" && <Badge tone={f.status === "opgelost" ? "green" : "slate"}>{f.status}</Badge>}
         <span className="min-w-0 basis-full sm:basis-0 sm:flex-1">
           {compact ? (
@@ -59,22 +60,22 @@ export function FindingRow({
       {open && (
         <div className="space-y-4 border-t border-slate-200 p-3 text-sm dark:border-slate-800">
           <div className={cx(compact && "hidden")}>
-            <div className="font-medium">Oplossing</div>
+            <div className="font-medium">{tr("common.oplossing")}</div>
             <p className="text-slate-700 dark:text-slate-300">{f.fix}</p>
             {d && d.fixable > 0 && f.node_id && (
               <Link href={`/updates`} className="text-sm font-medium text-blue-600 hover:underline dark:text-blue-400">
-                Naar Updates →
+                {tr("c.security.findingrow.naar_updates")}
               </Link>
             )}
           </div>
           {d && !compact && <CVETable d={d} />}
           <div className="text-xs text-slate-500">
-            Eerst gezien {ago(f.first_seen)}, laatst {ago(f.last_seen)}
+            {tr("c.security.findingrow.eerst_gezien_laatst", { ago: ago(f.first_seen), ago2: ago(f.last_seen) })}
             {f.resolved_at && `, opgelost ${ago(f.resolved_at)}`}
           </div>
           {f.status === "aanvaard" && (
             <Alert kind="info">
-              Aanvaard door {f.accepted_by || "?"} {ago(f.accepted_at)}: {f.accepted_note}
+              {tr("c.security.findingrow.aanvaard_door", { accepted_by: f.accepted_by || "?", ago: ago(f.accepted_at), accepted_note: f.accepted_note })}
               {f.accepted_until && ` (tot ${new Date(f.accepted_until).toLocaleDateString("nl-BE")})`}
             </Alert>
           )}
@@ -95,7 +96,7 @@ function FindingActions({ f }: { f: SecurityFinding }) {
     return (
       <div>
         <Button variant="secondary" onClick={() => reopen.mutate(f.id)} disabled={reopen.isPending}>
-          Heropenen
+          {tr("c.security.findingrow.heropenen")}
         </Button>
         {reopen.isError && <Alert>{String(reopen.error)}</Alert>}
       </div>
@@ -103,20 +104,18 @@ function FindingActions({ f }: { f: SecurityFinding }) {
   }
   return (
     <div className="space-y-2 rounded-md bg-slate-50 p-3 dark:bg-slate-800/50">
-      <div className="font-medium">Aanvaarden</div>
-      <p className="text-xs text-slate-500">
-        Een aanvaarde bevinding blijft zichtbaar maar telt niet meer mee. Schrijf waarom, bijvoorbeeld &quot;alleen intern bereikbaar&quot;.
-      </p>
+      <div className="font-medium">{tr("c.security.findingrow.aanvaarden")}</div>
+      <p className="text-xs text-slate-500">{tr("c.security.findingrow.een_aanvaarde_bevinding_blijft_zichtbaar")}</p>
       <div className="grid gap-2 sm:grid-cols-[1fr_10rem_auto] sm:items-end">
-        <Field label="Reden" htmlFor={`note-${f.id}`}>
+        <Field label={tr("common.reden")} htmlFor={`note-${f.id}`}>
           <Textarea id={`note-${f.id}`} rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
         </Field>
-        <Field label="Weer open na" htmlFor={`days-${f.id}`}>
+        <Field label={tr("c.security.findingrow.weer_open_na")} htmlFor={`days-${f.id}`}>
           <Select id={`days-${f.id}`} value={days} onChange={(e) => setDays(e.target.value)}>
-            <option value="30">30 dagen</option>
-            <option value="90">90 dagen</option>
-            <option value="365">een jaar</option>
-            <option value="">nooit</option>
+            <option value="30">{tr("common.n30_dagen")}</option>
+            <option value="90">{tr("common.n90_dagen")}</option>
+            <option value="365">{tr("c.security.findingrow.een_jaar")}</option>
+            <option value="">{tr("common.nooit")}</option>
           </Select>
         </Field>
         <Button
@@ -129,7 +128,7 @@ function FindingActions({ f }: { f: SecurityFinding }) {
           }
           disabled={accept.isPending || note.trim().length < 3}
         >
-          Aanvaarden
+          {tr("c.security.findingrow.aanvaarden")}
         </Button>
       </div>
       {accept.isError && <Alert>{accept.error instanceof Error ? accept.error.message : String(accept.error)}</Alert>}
@@ -144,10 +143,10 @@ export function CVETable({ d }: { d: CVEDetail }) {
         <thead>
           <tr>
             <th className={thClass}>CVE</th>
-            <th className={thClass}>Ernst</th>
-            <th className={thClass}>Debian</th>
-            <th className={thClass}>Opgelost in</th>
-            <th className={thClass}>Omschrijving</th>
+            <th className={thClass}>{tr("common.ernst")}</th>
+            <th className={thClass}>{tr("c.security.findingrow.debian")}</th>
+            <th className={thClass}>{tr("c.security.findingrow.opgelost_in")}</th>
+            <th className={thClass}>{tr("common.omschrijving")}</th>
           </tr>
         </thead>
         <tbody>
@@ -173,16 +172,21 @@ export function CVETable({ d }: { d: CVEDetail }) {
               </td>
               <td className={cx(tdClass, "whitespace-nowrap")}>
                 {urgencyLabel[c.urgency] ?? c.urgency}
-                {c.scope === "remote" && <div className="text-xs text-slate-500">van op afstand</div>}
+                {c.scope === "remote" && <div className="text-xs text-slate-500">{tr("c.security.findingrow.van_op_afstand")}</div>}
               </td>
-              <td className={cx(tdClass, "whitespace-nowrap font-mono text-xs")}>{c.fixable ? c.fixed_version : "nog geen fix"}</td>
+              <td className={cx(tdClass, "whitespace-nowrap font-mono text-xs")}>{c.fixable ? c.fixed_version : tr("c.security.findingrow.nog_geen_fix")}</td>
               <td className={cx(tdClass, "text-slate-600 dark:text-slate-400")}>{c.description}</td>
             </tr>
           ))}
         </tbody>
       </table>
       <p className="mt-2 text-xs text-slate-500">
-        Geïnstalleerd: {d.package} {d.version} ({d.release}) · binaire pakketten: {d.binaries.join(", ")}
+        {tr("c.security.findingrow.geinstalleerd_binaire_pakketten", {
+          package: d.package,
+          version: d.version,
+          release: d.release,
+          binaries: d.binaries.join(", "),
+        })}
       </p>
     </div>
   );
