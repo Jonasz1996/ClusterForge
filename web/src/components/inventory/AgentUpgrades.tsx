@@ -41,7 +41,7 @@ function Started({
         <>
           {result.jobs.length === 1
             ? tr("c.inventory.agentupgrades.taak_gestart")
-            : `${result.jobs.length} taken gestart: `}
+            : tr("c.inventory.agentupgrades.taken_gestart", { length: result.jobs.length })}
           {result.jobs.map((j, i) => (
             <span key={j.id}>
               {i > 0 && ", "}
@@ -112,7 +112,7 @@ function AutoSwitches({ ov, isAdmin }: { ov: AgentUpgradeOverview; isAdmin: bool
         <span>
           {tr("c.inventory.agentupgrades.alleen_s_nachts_02_00")}<span className="block text-slate-500">
             {tr("c.inventory.agentupgrades.elke_agentupdate_verbreekt_even_de")}{ov.night_only && ov.next_window && new Date(ov.next_window) > new Date()
-              ? ` Volgende keer: ${new Date(ov.next_window).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" })}.`
+              ? tr("c.inventory.agentupgrades.volgende_keer", { v: new Date(ov.next_window).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" }) })
               : ""}
           </span>
         </span>

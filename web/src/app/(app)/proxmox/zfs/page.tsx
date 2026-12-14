@@ -161,7 +161,7 @@ function HostRow({
           {h.zfs && (
             <span className="flex flex-wrap items-center gap-2">
               <Input
-                aria-label={`dnode-limiet voor ${h.hostname}`}
+                aria-label={tr("p.proxmox.zfs.dnode_limiet_voor", { hostname: h.hostname })}
                 type="number"
                 min={view.min}
                 max={view.max}

@@ -236,7 +236,7 @@ function FirewallsCard({ firewalls, admin, onPick }: { firewalls: CbFirewall[]; 
                       <Button
                         variant="ghost"
                         onClick={() => {
-                          if (window.confirm(`${f.name} en zijn ${f.versions} versies verwijderen?`)) del.mutate(f.id);
+                          if (window.confirm(tr("p.config_backup.en_zijn_versies_verwijderen", { name: f.name, versions: f.versions }))) del.mutate(f.id);
                         }}
                       >
                         {tr("common.verwijderen")}</Button>
@@ -278,7 +278,7 @@ function FirewallDialog({ f, onClose }: { f: CbFirewall | null; onClose: () => v
           <Input id="fw-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://192.168.10.1" />
         </div>
         <div>
-          <Label htmlFor="fw-key">{tr("p.config_backup.api_sleutel")}{" "}{f && "(leeg = ongewijzigd)"}</Label>
+          <Label htmlFor="fw-key">{tr("p.config_backup.api_sleutel")}{" "}{f && tr("p.config_backup.leeg_ongewijzigd")}</Label>
           <Input id="fw-key" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" />
         </div>
         <div>
@@ -405,7 +405,7 @@ function VersionsCard({ t, admin, onClose }: { t: CbTarget; admin: boolean; onCl
                       <Button
                         variant="ghost"
                         onClick={() => {
-                          const note = v.pinned ? v.note : (window.prompt("Notitie bij deze versie (mag leeg)", v.note) ?? v.note);
+                          const note = v.pinned ? v.note : (window.prompt(tr("p.config_backup.notitie_bij_deze_versie_mag"), v.note) ?? v.note);
                           pin.mutate({ id: v.id, pinned: !v.pinned, note });
                         }}
                       >

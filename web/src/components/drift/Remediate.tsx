@@ -33,7 +33,7 @@ function candidates(r: DriftReport): Pick[] {
 
 // blocked zegt waarom op een node nu niet hersteld kan worden, of null.
 function blocked(n: DriftNode): string | null {
-  if (n.agent_too_old) return "agent te oud";
+  if (n.agent_too_old) return tr("c.drift.remediate.agent_te_oud");
   if (n.skipped) return n.skipped;
   if (n.status === "error") return tr("c.drift.remediate.de_laatste_controle_mislukte");
   return null;

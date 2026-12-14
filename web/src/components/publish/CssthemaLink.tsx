@@ -247,7 +247,7 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
           <Field
             label={
               st.has_key
-                ? `API-key (leeg laten = de bewaarde ${st.key_hint ? `${st.key_hint}… ` : ""}houden)`
+                ? tr("c.publish.cssthemalink.api_key_leeg_laten_de", { v: st.key_hint ? `${st.key_hint}… ` : "" })
                 : tr("c.publish.cssthemalink.api_key")
             }
             htmlFor="ct-key"
@@ -404,10 +404,10 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
 
 // Statusfilter boven de tabel; "uit" zijn hosts die je uitzette.
 const filters = [
-  ["alle", "Alle"],
-  ["fout", "Fout"],
-  ["overgeslagen", "Overgeslagen"],
-  ["uit", "Uit"],
+  [tr("c.publish.cssthemalink.alle"), tr("common.alle_2")],
+  [tr("common.fout_2"), tr("c.publish.cssthemalink.fout")],
+  [tr("c.publish.cssthemalink.overgeslagen_2"), tr("c.publish.cssthemalink.overgeslagen")],
+  [tr("common.uit"), tr("common.uit_2")],
 ] as const;
 type Filter = (typeof filters)[number][0];
 

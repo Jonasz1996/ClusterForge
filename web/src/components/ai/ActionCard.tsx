@@ -115,7 +115,7 @@ export function ExecuteDialog({ a, onClose }: { a: AiAction; onClose: () => void
       {
         onSuccess: (res) => {
           const snap = res.backup ? " " + t("aidiag.action.snapshot", { name: res.backup }) : "";
-          toast((res.status < 300 ? "Uitgevoerd." : tr("c.ai.actioncard.uitgevoerd_maar_de_knop_gaf", { status: res.status })) + snap, res.status < 300 ? "success" : "error");
+          toast((res.status < 300 ? tr("c.ai.actioncard.uitgevoerd_2") : tr("c.ai.actioncard.uitgevoerd_maar_de_knop_gaf", { status: res.status })) + snap, res.status < 300 ? "success" : "error");
           onClose();
         },
         onError: (e) => {

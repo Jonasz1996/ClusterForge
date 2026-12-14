@@ -29,9 +29,9 @@ import {
 import { tr } from "@/lib/tr";
 
 const tabs = [
-  { id: "bevindingen", label: "Bevindingen" },
+  { id: "bevindingen", label: tr("p.risico.bevindingen") },
   { id: "spof", label: "SPOF's" },
-  { id: "wat-als", label: "Wat als" },
+  { id: "wat-als", label: tr("p.risico.wat_als") },
 ] as const;
 type Tab = (typeof tabs)[number]["id"];
 

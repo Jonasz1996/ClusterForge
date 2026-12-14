@@ -12,8 +12,8 @@ import { tr } from "@/lib/tr";
 export const nodeTabs = [
   { key: "status", label: "Status" },
   { key: "software", label: "Software" },
-  { key: "netwerk", label: "Netwerk" },
-  { key: "geschiedenis", label: "Geschiedenis" },
+  { key: "netwerk", label: tr("common.netwerk") },
+  { key: "geschiedenis", label: tr("c.inventory.nodeproblems.geschiedenis") },
 ] as const;
 
 export type NodeTab = (typeof nodeTabs)[number]["key"];

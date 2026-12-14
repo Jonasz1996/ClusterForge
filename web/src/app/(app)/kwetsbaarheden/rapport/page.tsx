@@ -83,7 +83,7 @@ function ReportBody({ r }: { r: SecurityReport }) {
           <Stat label={tr("p.kwetsbaarheden.rapport.open_bevindingen")} value={s.open} tone={s.counts.kritiek || s.counts.hoog ? "red" : s.open ? "amber" : "green"} />
           <Stat label={tr("p.kwetsbaarheden.rapport.actief_misbruikt_kev")} value={s.kev} tone={s.kev ? "red" : "green"} />
           <Stat label={tr("p.kwetsbaarheden.rapport.gemiddelde_verharding")} value={s.hardening_avg === null ? "–" : `${s.hardening_avg}%`} tone={scoreTone(s.hardening_avg)} />
-          <Stat label={tr("p.kwetsbaarheden.rapport.bereikbare_hosts")} value={r.last_run ? `${s.hosts_up} (${s.unknown_hosts} onbekend)` : tr("p.kwetsbaarheden.rapport.nog_niet_gescand")} />
+          <Stat label={tr("p.kwetsbaarheden.rapport.bereikbare_hosts")} value={r.last_run ? tr("p.kwetsbaarheden.rapport.onbekend", { hosts_up: s.hosts_up, unknown_hosts: s.unknown_hosts }) : tr("p.kwetsbaarheden.rapport.nog_niet_gescand")} />
         </dl>
         <div className="mt-4 flex flex-wrap gap-2">
           {severities

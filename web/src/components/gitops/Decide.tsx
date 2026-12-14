@@ -64,7 +64,7 @@ export function ApproveDialog({ c, onClose }: { c: GitChangeDetail; onClose: () 
             {tr("c.gitops.decide.clusterforge_schrijft_revisie_van_met", { v: p.base_revision + 1, name })}{" "}
             <code className="text-xs">{shortSha(c.commit.sha)}</code>
             {p.metadata.length > 0 && <>{tr("c.gitops.decide.en_zet")}{" "}{p.metadata.map((f) => tr("c.gitops.decide.op", { label: f.label.toLowerCase(), to: f.to || "leeg" })).join(", ")}</>}
-            {grow.length > 0 && <>{tr("c.gitops.decide.en_zet")}{" "}{grow.join(" en ")} {" "}{tr("c.gitops.decide.in_provisioning_in_de_inventory")}</>}.
+            {grow.length > 0 && <>{tr("c.gitops.decide.en_zet")}{" "}{grow.join(tr("c.gitops.decide.en"))} {" "}{tr("c.gitops.decide.in_provisioning_in_de_inventory")}</>}.
           </p>
         )}
         {c.kind === "create" ? null : noJob ? (
@@ -93,7 +93,7 @@ export function ApproveDialog({ c, onClose }: { c: GitChangeDetail; onClose: () 
             </ol>
             {grow.length > 0 && (
               <p className="text-slate-600 dark:text-slate-400">
-                {tr("c.gitops.decide.de_bestaande_nodes_komen_eerst")}{" "}{grow.join(" en ")} {" "}{tr("c.gitops.decide.als_peer_kennen_voor_die")}{" "}{grow.join(" en ")}{" "}
+                {tr("c.gitops.decide.de_bestaande_nodes_komen_eerst")}{" "}{grow.join(tr("c.gitops.decide.en"))} {" "}{tr("c.gitops.decide.als_peer_kennen_voor_die")}{" "}{grow.join(tr("c.gitops.decide.en"))}{" "}
                 {grow.length === 1 ? tr("c.gitops.decide.telt_pas_mee_voor_de") : tr("c.gitops.decide.tellen_pas_mee_voor_de")}
               </p>
             )}

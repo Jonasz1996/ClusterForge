@@ -186,7 +186,7 @@ export function CommandPalette({ onClose, isAdmin }: { onClose: () => void; isAd
                 {h.sub && <span className="block truncate text-xs text-slate-500">{h.sub}</span>}
               </span>
               <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] tracking-wide text-slate-600 uppercase dark:bg-slate-800 dark:text-slate-400">
-                {h.kind}
+                {{ Actie: tr("c.shell.commandpalette.kind_actie"), Pagina: tr("c.shell.commandpalette.kind_pagina"), Cluster: tr("common.cluster"), Node: tr("common.node") }[h.kind]}
               </span>
             </li>
           ))}

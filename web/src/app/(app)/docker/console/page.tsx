@@ -100,7 +100,8 @@ function DockerConsole() {
         }
         description={
           <>
-            docker exec in de container, via de agent op de node. Wat je typt, komt niet in ClusterForge; alleen het openen staat in het logboek.{" "}
+            
+            {tr("p.docker.console.docker_exec_in_de_container")}{" "}
             <Link className="text-brand-600 hover:underline" href={back}>
               {tr("p.docker.console.terug_naar_de_container")}</Link>
           </>

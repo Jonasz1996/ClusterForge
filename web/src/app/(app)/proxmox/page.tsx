@@ -143,7 +143,7 @@ function ConnectionSection({ conn, isAdmin }: { conn: ProxmoxConnection; isAdmin
         </Alert>
       )}
       {editing && (
-        <Card title={`${conn.name} bewerken`}>
+        <Card title={tr("p.proxmox.bewerken", { name: conn.name })}>
           <ConnectionForm
             initial={conn}
             submitLabel={tr("common.opslaan")}

@@ -22,7 +22,7 @@ export function pciFit(d: PCI, hw: PveHardware): { tone: "green" | "amber" | "re
   if (!hw.iommu) return { tone: "red", text: tr("c.pve.guest.passthrough.iommu_staat_uit_op_de") };
   if (d.host_use) return { tone: "red", text: tr("c.pve.guest.passthrough.de_host_gebruikt_het", { host_use: d.host_use }) };
   if (d.iommu_group < 0) return { tone: "red", text: tr("c.pve.guest.passthrough.geen_iommu_groep") };
-  if (d.driver === "vfio-pci") return d.group_size > 1 ? { tone: "amber", text: tr("c.pve.guest.passthrough.klaar_deelt_groep_met_ander", { v: d.group_size - 1 }) } : { tone: "green", text: "klaar (vfio-pci)" };
+  if (d.driver === "vfio-pci") return d.group_size > 1 ? { tone: "amber", text: tr("c.pve.guest.passthrough.klaar_deelt_groep_met_ander", { v: d.group_size - 1 }) } : { tone: "green", text: tr("c.pve.guest.passthrough.klaar_vfio_pci") };
   if (d.group_size > 1) return { tone: "amber", text: tr("c.pve.guest.passthrough.deelt_iommu_groep_met_ander", { v: d.group_size - 1 }) };
   return { tone: "amber", text: d.driver ? tr("c.pve.guest.passthrough.driver_eerst_vfio_instellen_op", { driver: d.driver }) : tr("c.pve.guest.passthrough.geen_driver_kan_meestal_zo") };
 }

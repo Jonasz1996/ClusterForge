@@ -109,7 +109,7 @@ function Component({ c, comp, isAdmin }: { c: ClusterDetail; comp: ClusterCompon
           <Badge tone={st.tone}>{st.label}</Badge>
           {health && <Badge tone={health.tone}>{health.label}</Badge>}
           <span className="text-slate-500">
-            {tr("c.databases.clusterdatabase.revisie", { revision: comp.revision })}{comp.applied_revision !== null && comp.applied_revision !== comp.revision && `, toegepast ${comp.applied_revision}`}
+            {tr("c.databases.clusterdatabase.revisie", { revision: comp.revision })}{comp.applied_revision !== null && comp.applied_revision !== comp.revision && tr("c.databases.clusterdatabase.toegepast", { applied_revision: comp.applied_revision })}
           </span>
         </span>
         {(isAdmin || applied) && (
@@ -247,13 +247,13 @@ function Component({ c, comp, isAdmin }: { c: ClusterDetail; comp: ClusterCompon
       {comp.vip && pg && (
         <p className="text-slate-600 dark:text-slate-400">
           {tr("c.databases.clusterdatabase.eigen_vip")}{" "}<span className="font-mono">{comp.vip.address}</span>
-          {comp.vip.owner ? ` staat op ${comp.vip.owner}, de primary` : tr("c.databases.clusterdatabase.staat_op_geen_enkele_node")}{tr("c.databases.clusterdatabase.keepalived_zet_het_op")}{" "}
+          {comp.vip.owner ? tr("c.databases.clusterdatabase.staat_op_de_primary", { owner: comp.vip.owner }) : tr("c.databases.clusterdatabase.staat_op_geen_enkele_node")}{tr("c.databases.clusterdatabase.keepalived_zet_het_op")}{" "}
           {tr("c.databases.clusterdatabase.alleen_op_de_node_die", { nodes: comp.vip.nodes.join(", ") })}</p>
       )}
       {comp.vip && !pg && (
         <p className="text-slate-600 dark:text-slate-400">
           {comp.vip.own ? tr("c.databases.clusterdatabase.eigen_vip") : "VIP"} <span className="font-mono">{comp.vip.address}</span>
-          {comp.vip.owner ? ` staat op ${comp.vip.owner}` : tr("c.databases.clusterdatabase.staat_op_geen_enkele_node")} {" "}{tr("c.databases.clusterdatabase.en_volgt_de_database_op")}{" "}
+          {comp.vip.owner ? tr("c.databases.clusterdatabase.staat_op", { owner: comp.vip.owner }) : tr("c.databases.clusterdatabase.staat_op_geen_enkele_node")} {" "}{tr("c.databases.clusterdatabase.en_volgt_de_database_op")}{" "}
           {tr("c.databases.clusterdatabase.keepalived_zet_het_alleen_op", { nodes: comp.vip.nodes.join(", ") })}</p>
       )}
       {settings.length > 0 && (

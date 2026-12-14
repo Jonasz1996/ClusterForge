@@ -28,27 +28,27 @@ export function seaweedWarnings(s: Seaweed): string[] {
   Object.keys(s.volume?.replications ?? {}).forEach((r) => replications.add(r));
   if (replications.has("000")) {
     out.push(
-      "Replicatie 000: elk bestand staat maar op één volume server. Valt die weg, dan is die data weg. Voor 3 nodes in één rack: 002 (of 001 voor 2 kopieën).",
+      tr("c.seaweed.seaweedcard.replicatie_000_elk_bestand_staat"),
     );
   }
   const peers = Math.max(s.master?.peers?.length ?? 0, ...masters.map((p) => p.peers?.length ?? 0));
   if (masters.length > 0 && peers < 3) {
-    out.push("Eén master zonder raft-peers: valt deze node weg, dan kan niemand nog schrijven. Voor HA 3 masters met -peers.");
+    out.push(tr("c.seaweed.seaweedcard.een_master_zonder_raft_peers"));
   }
   const dataNodes = s.master?.data_nodes?.length ?? 0;
   if (s.master && dataNodes > 0 && dataNodes < 3) {
-    out.push(`De master kent ${dataNodes} volume server${dataNodes === 1 ? "" : "s"}; replicatie 002 vraagt er minstens 3.`);
+    out.push(tr("c.seaweed.seaweedcard.de_master_kent_volume_server", { dataNodes, v: dataNodes === 1 ? "" : "s" }));
   }
   const filerCfg = s.configs?.find((c) => c.kind === "filer");
   const store = filerCfg?.enabled?.[0];
   if (filers.length > 0 && (!store || localStores.includes(store))) {
     out.push(
-      `De filer bewaart zijn metadata lokaal (${store ?? "leveldb2, de standaard"}). Met meer filers is een gedeelde store nodig, zoals mysql2 op Galera of postgres2 op Patroni.`,
+      tr("c.seaweed.seaweedcard.de_filer_bewaart_zijn_metadata", { v: store ?? tr("c.seaweed.seaweedcard.leveldb2_de_standaard") }),
     );
   }
   for (const p of s.processes) {
     for (const d of p.disks ?? []) {
-      if (d.total > 0 && d.free / d.total < 0.1) out.push(`${d.dir} heeft nog maar ${formatBytes(d.free)} vrij.`);
+      if (d.total > 0 && d.free / d.total < 0.1) out.push(tr("c.seaweed.seaweedcard.heeft_nog_maar_vrij", { dir: d.dir, v: formatBytes(d.free) }));
     }
   }
   return out;

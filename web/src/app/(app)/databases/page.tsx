@@ -277,7 +277,7 @@ function ServerRow({ s }: { s: DatabaseServer }) {
         )}
       </td>
       <td className={`${tdClass} whitespace-nowrap text-slate-500`}>
-        {!s.error_kind ? ago(s.synced_at) : s.ok_at ? `laatst gelukt ${ago(s.ok_at)}` : tr("p.databases.nog_nooit")}
+        {!s.error_kind ? ago(s.synced_at) : s.ok_at ? tr("p.databases.laatst_gelukt", { v: ago(s.ok_at) }) : tr("p.databases.nog_nooit")}
       </td>
     </tr>
   );

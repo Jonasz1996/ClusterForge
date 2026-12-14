@@ -97,10 +97,10 @@ function Tiles({ items, conns }: { items: BackupItem[]; conns: BackupConnection[
   const last = rejected.data?.[0];
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Tile label={tr("p.back_ups.verse_back_up")} value={`${fresh} van ${items.length}`} tone={fresh === items.length ? "good" : "plain"} />
+      <Tile label={tr("p.back_ups.verse_back_up")} value={tr("p.back_ups.van_2", { fresh, length: items.length })} tone={fresh === items.length ? "good" : "plain"} />
       <Tile
         label={tr("p.back_ups.gecontroleerd_laatste_30_dagen")}
-        value={`${verified} van ${eligible.length}`}
+        value={tr("p.back_ups.van", { verified, length: eligible.length })}
         tone={eligible.length > 0 && verified === eligible.length ? "good" : "plain"}
       />
       <Tile

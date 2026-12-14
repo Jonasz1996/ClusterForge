@@ -299,10 +299,10 @@ export function firewallState(n: FirewallNode): { label: string; tone: Tone } {
   const st = n.status;
   if (!st) return { label: tr("l.firewall.stand_ophalen"), tone: "slate" };
   if (n.mode === "preview") {
-    if (!st.installed) return { label: "voorbeeld · ufw ontbreekt", tone: "slate" };
+    if (!st.installed) return { label: tr("l.firewall.voorbeeld_ufw_ontbreekt"), tone: "slate" };
     return { label: st.active ? tr("l.firewall.voorbeeld_ufw_aan") : tr("l.firewall.voorbeeld_ufw_uit"), tone: "slate" };
   }
-  if (!st.active) return { label: "ufw staat uit", tone: "red" };
+  if (!st.active) return { label: tr("l.firewall.ufw_staat_uit"), tone: "red" };
   if (n.plan_hash && n.plan_hash !== n.applied_hash) return { label: tr("l.firewall.wijziging_klaar"), tone: "amber" };
   return { label: tr("common.beschermd"), tone: "green" };
 }
@@ -336,5 +336,5 @@ export const originLabel: Record<string, string> = {
 export function ruleText(r: FirewallRule) {
   const port = r.port ? `${r.port}/${r.proto}` : r.proto;
   const from = r.from === "any" ? "iedereen" : r.from;
-  return `${r.action === "allow" ? "" : r.action + " "}${port} van ${from}${r.app ? ` (${r.app})` : ""}`;
+  return tr("l.firewall.van", { v: r.action === "allow" ? "" : r.action + " ", port, from, v2: r.app ? ` (${r.app})` : "" });
 }

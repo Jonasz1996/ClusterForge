@@ -32,11 +32,11 @@ function rowsOf(host: DockerHost, list: ImageSummary[], containers: ContainerSum
 }
 
 const filters = [
-  { key: "", label: "Alle" },
-  { key: "used", label: "In gebruik" },
-  { key: "unused", label: "Ongebruikt" },
-  { key: "dangling", label: "Zonder tag" },
-  { key: "update", label: "Nieuwer beschikbaar" },
+  { key: "", label: tr("common.alle_2") },
+  { key: "used", label: tr("p.docker.images.in_gebruik") },
+  { key: "unused", label: tr("p.docker.images.ongebruikt_2") },
+  { key: "dangling", label: tr("p.docker.images.zonder_tag") },
+  { key: "update", label: tr("p.docker.images.nieuwer_beschikbaar_2") },
 ] as const;
 type FilterKey = (typeof filters)[number]["key"];
 
@@ -148,7 +148,7 @@ function Images() {
                   return (
                     <tr key={key(r)}>
                       <td className={cx(tdClass, "font-mono text-xs break-all")}>
-                        {r.tag || <span className="text-slate-500">&lt;geen tag&gt;</span>}
+                        {r.tag || <span className="text-slate-500">{tr("p.docker.images.lt_geen_tag_gt")}</span>}
                         {u === "nieuw" && (
                           <span className="ml-2">
                             <Badge tone="amber">{tr("p.docker.images.nieuwer_beschikbaar")}</Badge>

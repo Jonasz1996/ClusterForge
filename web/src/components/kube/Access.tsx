@@ -128,7 +128,7 @@ function IssueCard({ id, server, onIssued }: { id: string; server: string | null
                 <option value="view">{tr("c.kube.access.alleen_lezen")}</option>
               </Select>
             ) : (
-              <Input id="access-role" value="Alleen lezen" disabled />
+              <Input id="access-role" value={tr("c.kube.access.alleen_lezen")} disabled />
             )}
           </Field>
           {!viaOidc && (
@@ -323,7 +323,7 @@ function AccessNote({ a }: { a: KubeAccess }) {
   }
   if (a.state === "revoking") {
     parts.push(
-      `Het ServiceAccount staat er nog${a.remove_error ? `: ${a.remove_error}` : ""}. ClusterForge probeert het elke 30 seconden opnieuw.`,
+      tr("c.kube.access.het_serviceaccount_staat_er_nog", { v: a.remove_error ? `: ${a.remove_error}` : "" }),
     );
   }
   if (parts.length === 0) return null;

@@ -660,7 +660,7 @@ function ProjectDialog({
               <p className="text-xs text-slate-500">{tr("p.updates.clusterforge_past_de_image_regel")}</p>
               <Button
                 disabled={changes.length === 0}
-                onClick={() => onTag({ title: `${project.name} op ${node.hostname}: nieuwe versie`, nodes: [node], prodSlug: refd.prodSlug, tags: changes })}
+                onClick={() => onTag({ title: tr("p.updates.op_nieuwe_versie", { name: project.name, hostname: node.hostname }), nodes: [node], prodSlug: refd.prodSlug, tags: changes })}
               >
                 {tr("p.updates.verder")}</Button>
             </div>
@@ -889,7 +889,7 @@ const envNames: Record<string, string> = { lab: tr("p.updates.lab"), test: tr("c
 function policyText(p: UpdatePolicy) {
   if (!p.enabled) return tr("common.uit");
   const what = [p.apt ? (p.apt_full ? "apt full-upgrade" : "apt upgrade") : "", p.docker ? tr("common.docker") : ""].filter(Boolean).join(tr("common.en"));
-  return `${what}, ${p.window}${p.reboot ? ", herstart als nodig" : ""}${p.snapshot ? ", met snapshot" : ""}`;
+  return `${what}, ${p.window}${p.reboot ? tr("p.updates.herstart_als_nodig") : ""}${p.snapshot ? tr("p.updates.met_snapshot") : ""}`;
 }
 
 function AutoTab() {

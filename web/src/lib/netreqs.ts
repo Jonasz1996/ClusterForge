@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { OpnConfirm } from "./opnsense";
 import type { Job } from "./proxmox";
+import { tr } from "@/lib/tr";
 
 export type NetRule = { proto?: string; port?: string; to?: string; from?: string; target?: string; note?: string };
 
@@ -142,11 +143,11 @@ export function useNetClusterSave(id: string) {
 export function netLines(n: NetBlock): string[] {
   const out: string[] = [];
   const port = (r: NetRule) => `${(r.proto ?? "tcp").toUpperCase()} ${r.port ?? ""}`.trim();
-  if (n.egress_fqdn?.length) out.push(`Uitgaand ${(n.egress_fqdn_ports ?? ["80", "443"]).join("/")} naar ${n.egress_fqdn.join(", ")}`);
-  if (n.egress_nets?.length) out.push(`Uitgaand naar vaste reeksen ${n.egress_nets.join(", ")}`);
-  for (const r of n.egress_ports ?? []) out.push(`Uitgaand ${port(r)} naar ${r.to}${r.note ? ` (${r.note})` : ""}`);
-  for (const r of n.ingress_lan ?? []) out.push(`LAN ${r.from ? `van ${r.from} ` : ""}naar ${port(r)} op ${r.target ?? "VIP"}${r.note ? ` (${r.note})` : ""}`);
-  for (const r of n.wan_forward ?? []) out.push(`Port forward WAN ${port(r)} naar het VIP${r.note ? ` (${r.note})` : ""}`);
+  if (n.egress_fqdn?.length) out.push(tr("l.netreqs.uitgaand_naar_2", { v: (n.egress_fqdn_ports ?? ["80", "443"]).join("/"), v2: n.egress_fqdn.join(", ") }));
+  if (n.egress_nets?.length) out.push(tr("l.netreqs.uitgaand_naar_vaste_reeksen", { v: n.egress_nets.join(", ") }));
+  for (const r of n.egress_ports ?? []) out.push(tr("l.netreqs.uitgaand_naar", { v: port(r), to: r.to, v2: r.note ? ` (${r.note})` : "" }));
+  for (const r of n.ingress_lan ?? []) out.push(tr("l.netreqs.lan_naar_op", { v: r.from ? tr("l.netreqs.van", { from: r.from }) : "", v2: port(r), v3: r.target ?? "VIP", v4: r.note ? ` (${r.note})` : "" }));
+  for (const r of n.wan_forward ?? []) out.push(tr("l.netreqs.port_forward_wan_naar_het", { v: port(r), v2: r.note ? ` (${r.note})` : "" }));
   for (const r of n.publish_npm ?? []) out.push(`Publiceren via NPM: poort ${r.port}`);
   return out;
 }

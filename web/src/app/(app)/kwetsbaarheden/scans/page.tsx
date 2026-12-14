@@ -44,8 +44,8 @@ import { tr } from "@/lib/tr";
 
 const tabs = [
   { key: "scans", label: "Scans" },
-  { key: "bevindingen", label: "Bevindingen" },
-  { key: "uitvoeringen", label: "Uitvoeringen" },
+  { key: "bevindingen", label: tr("p.kwetsbaarheden.scans.bevindingen") },
+  { key: "uitvoeringen", label: tr("p.kwetsbaarheden.scans.uitvoeringen") },
 ] as const;
 type Tab = (typeof tabs)[number]["key"];
 
@@ -203,7 +203,7 @@ function ScanList({
                   {s.last_run.status === "klaar"
                     ? `${s.last_run.hosts_up} hosts, ${s.last_run.open_ports} open poorten, ${s.last_run.findings} bevindingen`
                     : s.last_run.status === "mislukt"
-                      ? `mislukt: ${s.last_run.error}`
+                      ? tr("p.kwetsbaarheden.scans.mislukt", { error: s.last_run.error })
                       : tr("p.kwetsbaarheden.scans.bezig")}
                 </button>
               )}
@@ -712,7 +712,7 @@ function AutoImport() {
                     const ok = await askConfirm(tr("p.kwetsbaarheden.scans.sleutel_vernieuwen", { name: t.name }), {
                       title: tr("p.kwetsbaarheden.scans.importsleutel_vernieuwen"),
                       confirmLabel: tr("common.vernieuwen"),
-                      what: `Je krijgt een nieuw geheim, geldig ${days === 0 ? "zonder einddatum" : `${days} dagen`} (de keuze bij Geldig). Het oude geheim werkt meteen niet meer.`,
+                      what: tr("p.kwetsbaarheden.scans.je_krijgt_een_nieuw_geheim", { v: days === 0 ? "zonder einddatum" : tr("p.kwetsbaarheden.scans.dagen", { days }) }),
                       undo: tr("p.kwetsbaarheden.scans.nee_zet_daarna_het_nieuwe"),
                     });
                     if (ok) {

@@ -176,9 +176,9 @@ const stuckKind: Record<string, string> = {
   restarted: tr("c.databases.heal.mariadb_herstart"),
   alarm: tr("c.databases.heal.alarm_clusterforge_grijpt_niet_meer"),
   resolved: tr("c.databases.heal.zit_niet_meer_vast"),
-  auto_upgrade_off: "automatische mariadb-upgrade bij het starten uitgezet",
+  auto_upgrade_off: tr("c.databases.heal.automatische_mariadb_upgrade_bij_het"),
   upgrade_ran: "mariadb-upgrade gedraaid",
-  upgrade_failed: "mariadb-upgrade mislukt",
+  upgrade_failed: tr("c.databases.heal.mariadb_upgrade_mislukt"),
 };
 
 const stuckTone: Record<string, string> = {

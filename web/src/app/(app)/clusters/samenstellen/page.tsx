@@ -112,7 +112,7 @@ export default function ComposePage() {
     setError(null);
     compose.mutate(toComposition({ ...form, vipRole, dbRole }), {
       onSuccess: (res) => router.push(`/clusters/uitrollen?template=${encodeURIComponent(res.template)}`),
-      onError: (e) => setError(e instanceof ApiError ? e : new ApiError(0, "unknown", "Samenstellen mislukt")),
+      onError: (e) => setError(e instanceof ApiError ? e : new ApiError(0, "unknown", tr("p.clusters.samenstellen.samenstellen_mislukt"))),
     });
   };
 

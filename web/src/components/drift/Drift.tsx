@@ -149,7 +149,7 @@ function DriftCard({
   // ClusterForge bij bestanden alleen een vingerafdruk.
   const canRemediate = isAdmin && src?.kind === "template" && (r?.nodes.some((n) => n.findings.some((f) => !f.ignored)) ?? false);
   const last = r?.nodes.reduce<string | null>((acc, n) => (n.checked_at && (!acc || n.checked_at > acc) ? n.checked_at : acc), null);
-  const lastText = ` · laatste controle ${last ? timeFmt.format(new Date(last)) : "nog niet gedaan"}`;
+  const lastText = ` · laatste controle ${last ? timeFmt.format(new Date(last)) : tr("c.drift.drift.nog_niet_gedaan")}`;
   return (
     <Card
       title={

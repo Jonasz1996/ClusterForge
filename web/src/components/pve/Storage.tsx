@@ -13,7 +13,7 @@ import { tr } from "@/lib/tr";
 // heeft, met het gebruik per host, en toevoegen/wijzigen/weghalen.
 
 const typeWord: Record<string, string> = {
-  dir: "Map",
+  dir: tr("c.pve.storage.map"),
   nfs: "NFS",
   cifs: "SMB/CIFS",
   pbs: tr("c.pve.storage.proxmox_backup_server"),
@@ -116,7 +116,7 @@ export function StorageList({ dc, res }: { dc: Datacenter; res: PveResource[] })
                               .filter(Boolean)
                               .map((c) => contentWord[c] ?? c)
                               .join(", ")}
-                            <span className="block text-slate-500">{s.nodes ? `alleen ${s.nodes.split(",").join(", ")}` : tr("c.pve.storage.alle_hosts")}</span>
+                            <span className="block text-slate-500">{s.nodes ? tr("c.pve.storage.alleen", { v: s.nodes.split(",").join(", ") }) : tr("c.pve.storage.alle_hosts")}</span>
                           </td>
                           <td className={tdClass + " min-w-56"}>
                             {shown.length === 0 ? (

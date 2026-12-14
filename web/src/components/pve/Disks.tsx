@@ -33,7 +33,7 @@ export function DiskHealthSummary({ dc, link = true }: { dc: Datacenter; link?: 
   const bad = [
     ...disks.flatMap((n) => (n.data ?? []).filter((d) => !diskHealthy(d.health)).map((d) => `${n.node}: ${d.devpath} ${d.model ?? ""} SMART ${d.health}`)),
     ...disks.flatMap((n) =>
-      (n.data ?? []).filter((d) => typeof d.wearout === "number" && d.wearout <= 10).map((d) => `${n.node}: ${d.devpath} nog ${d.wearout}% levensduur`),
+      (n.data ?? []).filter((d) => typeof d.wearout === "number" && d.wearout <= 10).map((d) => tr("c.pve.disks.nog_levensduur", { node: n.node, devpath: d.devpath, wearout: d.wearout })),
     ),
     ...pools.flatMap((n) =>
       (n.data ?? []).filter((p) => p.health !== "ONLINE").map((p) => tr("c.pve.disks.zfs_pool_is", { node: n.node, name: p.name, health: p.health })),

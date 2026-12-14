@@ -50,7 +50,7 @@ export function Meta({
     <p className="text-xs text-slate-500">
       {models.map((m) => modelLabel(m, catalog)).join(", ")}
       {" · "}
-      {tr("c.assistant.parts.tokens_in", { tokens: tokens(input + cacheRead) })}{cacheRead > 0 && ` (${tokens(cacheRead)} uit de cache)`}{tr("c.assistant.parts.uit", { tokens: tokens(output) })}{" "}
+      {tr("c.assistant.parts.tokens_in", { tokens: tokens(input + cacheRead) })}{cacheRead > 0 && tr("c.assistant.parts.uit_de_cache", { v: tokens(cacheRead) })}{tr("c.assistant.parts.uit", { tokens: tokens(output) })}{" "}
       {dollars(cost)}
     </p>
   );

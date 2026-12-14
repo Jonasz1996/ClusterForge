@@ -283,7 +283,7 @@ function StartDialog({ t, options, onClose }: { t: FailoverTest; options: Failov
         <p className="text-slate-500">
           {restart
             ? tr("c.failover.failover.afbreken_kan_op_de_rapportpagina")
-            : `Afbreken kan op de rapportpagina; ClusterForge ${vm ? "start de VM" : `zet ${unitOf(t)}`} dan meteen weer aan.`}
+            : tr("c.failover.failover.afbreken_kan_op_de_rapportpagina_2", { v: vm ? tr("c.failover.failover.start_de_vm") : tr("c.failover.failover.zet", { v: unitOf(t) }) })}
         </p>
         {t.vip_owner_id && !restart && (
           <NodeImpact
@@ -337,7 +337,7 @@ export function Checks({ checks }: { checks: TestRunCheck[] }) {
       {checks.map((c, i) => (
         <li key={`${c.name}-${i}`} className="flex gap-2">
           <span
-            aria-label={c.ok ? "in orde" : c.warning ? tr("c.failover.failover.waarschuwing") : tr("common.mislukt")}
+            aria-label={c.ok ? tr("c.failover.failover.in_orde") : c.warning ? tr("c.failover.failover.waarschuwing") : tr("common.mislukt")}
             className={cx("w-3 shrink-0 text-center", c.ok ? "text-emerald-600" : c.warning ? "text-amber-600" : "text-red-600")}
           >
             {c.ok ? "✓" : c.warning ? "!" : "✗"}

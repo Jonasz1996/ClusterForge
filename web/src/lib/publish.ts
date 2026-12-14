@@ -435,7 +435,7 @@ export function useReleaseHost() {
 }
 
 export const akLabel: Record<AKState, string> = {
-  beschermd: "achter Authentik",
+  beschermd: tr("l.publish.achter_authentik"),
   half: tr("l.publish.half_ingesteld"),
   open: "open",
   "": tr("common.onbekend_2"),

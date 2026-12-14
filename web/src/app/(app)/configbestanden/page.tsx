@@ -99,7 +99,7 @@ function ClusterTable({ c, pick, onPick }: { c: CfFilesCluster; pick: Pick | nul
                   <div>
                     {kindLabel[n.kind]} {!n.online && <Badge tone="amber">{tr("common.offline")}</Badge>}
                   </div>
-                  <div title={when(n.last_at)}>{n.last_at ? ago(n.last_at) : "geen back-up"}</div>
+                  <div title={when(n.last_at)}>{n.last_at ? ago(n.last_at) : tr("p.configbestanden.geen_back_up")}</div>
                   {!n.editable && n.why && <div className="text-amber-700 dark:text-amber-300">{n.why}</div>}
                 </th>
               ))}
@@ -354,7 +354,7 @@ function SaveModal({
         ) : (
           <>
             <p>
-              {tr("p.configbestanden.clusterforge_neemt_eerst_een_vastgezette", { hostname: d.hostname })}{d.validator ? ` en controleert het met ${d.validator}` : tr("p.configbestanden.geen_controle_bekend_voor_dit")}{tr("p.configbestanden.faalt_dat_dan_komt_het")}</p>
+              {tr("p.configbestanden.clusterforge_neemt_eerst_een_vastgezette", { hostname: d.hostname })}{d.validator ? tr("p.configbestanden.en_controleert_het_met", { validator: d.validator }) : tr("p.configbestanden.geen_controle_bekend_voor_dit")}{tr("p.configbestanden.faalt_dat_dan_komt_het")}</p>
             {d.reload && (
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={reload} onChange={(e) => setReload(e.target.checked)} />

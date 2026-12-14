@@ -192,7 +192,7 @@ export function AIVSocStrip() {
       </span>
       <span className="text-xs text-slate-500">
         {s.score != null ? `score ${Math.round(s.score)} · ` : ""}
-        {tr("c.aiverslag.lookup.incident_en_hoog_open", { incidenten: s.incidenten, open_hoog: s.open_hoog })}{s.unseen ? ` · ${s.unseen} alarm(en) niet gezien` : ""}
+        {tr("c.aiverslag.lookup.incident_en_hoog_open", { incidenten: s.incidenten, open_hoog: s.open_hoog })}{s.unseen ? tr("c.aiverslag.lookup.alarm_en_niet_gezien", { unseen: s.unseen }) : ""}
       </span>
       <Link href="/aiverslag" className="text-xs underline">
         {tr("common.openen")}</Link>

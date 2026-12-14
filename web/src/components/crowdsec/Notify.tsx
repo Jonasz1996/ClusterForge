@@ -17,7 +17,7 @@ type Row = { id?: string; kind: Kind; name: string; url: string; token: string; 
 
 const kinds: { k: Kind; label: string; url: string; token?: string }[] = [
   { k: "ntfy", label: "ntfy", url: "https://ntfy.sh/mijn-geheim-topic (of je eigen ntfy-server)", token: tr("c.crowdsec.notify.toegangstoken_optioneel") },
-  { k: "discord", label: tr("c.crowdsec.notify.discord"), url: "Webhook-URL van het kanaal" },
+  { k: "discord", label: tr("c.crowdsec.notify.discord"), url: tr("c.crowdsec.notify.webhook_url_van_het_kanaal") },
   { k: "slack", label: tr("c.crowdsec.notify.slack"), url: "Incoming-webhook-URL" },
   { k: "telegram", label: tr("c.crowdsec.notify.telegram"), url: "Chat-id", token: tr("c.crowdsec.notify.bot_token") },
   { k: "webhook", label: tr("c.crowdsec.notify.eigen_webhook_json"), url: "http(s)-adres", token: tr("c.crowdsec.notify.bearer_token_optioneel") },
@@ -56,7 +56,7 @@ export function NotifyTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolea
           {rows.map((r, i) => {
             const k = kinds.find((x) => x.k === r.kind)!;
             return (
-              <div key={r.id ?? `nieuw-${i}`} className="flex flex-wrap items-end gap-2 rounded-md border border-slate-200 p-3 dark:border-slate-700">
+              <div key={r.id ?? tr("c.crowdsec.notify.nieuw", { i })} className="flex flex-wrap items-end gap-2 rounded-md border border-slate-200 p-3 dark:border-slate-700">
                 <Field label={tr("common.soort")} htmlFor={`nf-kind-${i}`}>
                   <Select id={`nf-kind-${i}`} value={r.kind} disabled={!isAdmin || Boolean(r.id)} onChange={(e) => upd(i, { kind: e.target.value as Kind })}>
                     {kinds.map((x) => (
@@ -88,7 +88,7 @@ export function NotifyTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolea
                       className="w-56"
                       type="password"
                       autoComplete="off"
-                      placeholder={r.id ? "leeg = houden" : ""}
+                      placeholder={r.id ? tr("c.crowdsec.notify.leeg_houden") : ""}
                       value={r.token}
                       disabled={!isAdmin}
                       onChange={(e) => upd(i, { token: e.target.value })}

@@ -21,9 +21,9 @@ type Member = { id: string; name: string; ip: string };
 type Row = { host: DockerHost; n: NetworkSummary; members: Member[] };
 
 const filters = [
-  { key: "", label: "Alle" },
-  { key: "own", label: "Eigen" },
-  { key: "empty", label: "Leeg" },
+  { key: "", label: tr("common.alle_2") },
+  { key: "own", label: tr("p.docker.networks.eigen") },
+  { key: "empty", label: tr("p.docker.networks.leeg") },
 ] as const;
 type FilterKey = (typeof filters)[number]["key"];
 

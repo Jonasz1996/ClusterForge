@@ -224,7 +224,7 @@ function Tiles({ o }: { o: SocOverview }) {
         tone={s.attacks > 0 ? "amber" : undefined}
         sub={<Delta now={s.attacks} prev={s.attacks_prev} win={w} />}
       />
-      <Tile href="/crowdsec?tab=bans" label={tr("p.soc.actieve_bans")} value={nf.format(s.active_bans)} sub="eigen bans, zonder de community-lijst" />
+      <Tile href="/crowdsec?tab=bans" label={tr("p.soc.actieve_bans")} value={nf.format(s.active_bans)} sub={tr("p.soc.eigen_bans_zonder_de_community")} />
       <Tile
         href="/firewall?tab=verkeer"
         label={tr("p.soc.tegengehouden")}
@@ -243,7 +243,7 @@ function Tiles({ o }: { o: SocOverview }) {
         label={tr("common.beschermd_2")}
         value={`${s.protected}/${s.nodes}`}
         tone={s.nodes > 0 && s.protected < s.nodes ? "amber" : "green"}
-        sub={s.security_nodes > 0 ? `${s.security_nodes} node${s.security_nodes === 1 ? "" : "s"} met beveiligingsupdates` : tr("p.soc.nodes_zonder_gaten")}
+        sub={s.security_nodes > 0 ? tr("p.soc.node_met_beveiligingsupdates", { security_nodes: s.security_nodes, v: s.security_nodes === 1 ? "" : "s" }) : tr("p.soc.nodes_zonder_gaten")}
       />
     </div>
   );
@@ -309,7 +309,7 @@ function ScoreCard({ o, className }: { o: SocOverview; className?: string }) {
                   {nf.format(p.points)} / {p.max}
                 </span>
               </div>
-              <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800" role="img" aria-label={`${p.label}: ${p.points} van ${p.max}`}>
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800" role="img" aria-label={tr("p.soc.van", { label: p.label, points: p.points, max: p.max })}>
                 <div
                   className={cx("h-full rounded-full", p.points / p.max >= 0.8 ? "bg-emerald-500" : p.points / p.max >= 0.5 ? "bg-amber-400" : "bg-red-500")}
                   style={{ width: `${(p.points / p.max) * 100}%` }}
@@ -348,8 +348,8 @@ function ScoreCard({ o, className }: { o: SocOverview; className?: string }) {
 // een dichte poort zijn er vaak duizend keer meer dan alerts.
 const series = [
   { key: "crowdsec", label: "CrowdSec-alerts", color: "bg-brand-500" },
-  { key: "firewall", label: "Tegengehouden door de firewall", color: "bg-slate-400 dark:bg-slate-500" },
-  { key: "logins", label: "Mislukte logins op ClusterForge", color: "bg-amber-500" },
+  { key: "firewall", label: tr("p.soc.tegengehouden_door_de_firewall"), color: "bg-slate-400 dark:bg-slate-500" },
+  { key: "logins", label: tr("p.soc.mislukte_logins_op_clusterforge"), color: "bg-amber-500" },
 ] as const;
 
 function ActivityCard({ o }: { o: SocOverview }) {
@@ -409,9 +409,9 @@ function ActivityCard({ o }: { o: SocOverview }) {
 // --- aanvallers -------------------------------------------------------------------
 
 const kindFilter = [
-  { key: "alle", label: "Alle" },
-  { key: "extern", label: "Van buiten" },
-  { key: "intern", label: "Intern" },
+  { key: "alle", label: tr("common.alle_2") },
+  { key: "extern", label: tr("p.soc.van_buiten_2") },
+  { key: "intern", label: tr("p.soc.intern_2") },
 ] as const;
 
 const sourceLabel: Record<SocAttacker["sources"][number], string> = { crowdsec: "CrowdSec", firewall: tr("p.soc.firewall"), login: tr("p.soc.login") };
@@ -731,7 +731,7 @@ function AttackerDialog({ ip, o, onClose }: { ip: string; o: SocOverview; onClos
       {
         onSuccess: (r) =>
           toast(
-            `${ip} geband op ${r.nodes.join(", ") || "geen node"}${r.errors.length ? `; niet op: ${r.errors.join("; ")}` : ""}. Het SOC toont de ban na de volgende ophaalronde.`,
+            tr("p.soc.geband_op_het_soc_toont", { ip, v: r.nodes.join(", ") || tr("p.soc.geen_node"), v2: r.errors.length ? tr("p.soc.niet_op", { v: r.errors.join("; ") }) : "" }),
             r.errors.length ? "error" : "success",
           ),
         onError: (e) => toast(errText(e), "error"),

@@ -247,7 +247,7 @@ export function EventList({
                 </span>
               )}
               <span className="text-xs text-slate-500">
-                {e.count > 1 ? `${e.count} keer, ` : ""}
+                {e.count > 1 ? tr("c.kube.kube.keer", { count: e.count }) : ""}
                 {ago(e.last_seen)}
                 {e.source && ` · ${e.source}`}
               </span>

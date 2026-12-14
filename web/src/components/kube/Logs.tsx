@@ -89,7 +89,7 @@ export function Logs({
 
       {current && current.restarts > 0 && !previous && (
         <p className="text-sm text-amber-800 dark:text-amber-300">
-          {tr("c.kube.logs.deze_container_herstartte_keer", { restarts: current.restarts })}{current.last_reason ? ` (de vorige stopte met ${current.last_reason})` : ""}{tr("c.kube.logs.de_reden_staat_meestal_onderaan")}{" "}
+          {tr("c.kube.logs.deze_container_herstartte_keer", { restarts: current.restarts })}{current.last_reason ? tr("c.kube.logs.de_vorige_stopte_met", { last_reason: current.last_reason }) : ""}{tr("c.kube.logs.de_reden_staat_meestal_onderaan")}{" "}
           <button type="button" className="font-medium underline" onClick={() => setPrevious(true)}>
             {tr("c.kube.logs.toon_de_vorige_log")}</button>
         </p>

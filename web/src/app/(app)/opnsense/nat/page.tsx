@@ -77,7 +77,7 @@ const sections: Section[] = [
   {
     title: tr("p.opnsense.nat.uitgaande_nat"),
     ctrl: "source_nat",
-    what: "uitgaande NAT-regel",
+    what: tr("p.opnsense.nat.uitgaande_nat_regel"),
     descr: "description",
     cols: [
       ["interface", tr("common.interface")],
@@ -98,7 +98,7 @@ const sections: Section[] = [
   {
     title: "1:1",
     ctrl: "one_to_one",
-    what: "1:1-regel",
+    what: tr("p.opnsense.nat.n1_1_regel"),
     descr: "description",
     cols: [
       ["interface", tr("common.interface")],
@@ -231,7 +231,7 @@ function SectionCard({ n, s, admin, onChange }: { n: OpnFirewall; s: Section; ad
                               onClick={() =>
                                 onChange({
                                   calls: [{ path: `firewall/${s.ctrl}/delRule/${r.uuid}` }],
-                                  before: say(`${name(r)} verwijderen.`),
+                                  before: say(tr("p.opnsense.nat.verwijderen", { v: name(r) })),
                                 })
                               }
                             >
@@ -250,7 +250,7 @@ function SectionCard({ n, s, admin, onChange }: { n: OpnFirewall; s: Section; ad
       )}
       {edit && s.fields && (
         <EditForm
-          title={edit === "new" ? `${s.what} toevoegen` : `${name(edit)} wijzigen`}
+          title={edit === "new" ? tr("p.opnsense.nat.toevoegen", { what: s.what }) : `${name(edit)} wijzigen`}
           specs={s.fields(n, edit === "new" ? undefined : edit)}
           initial={values(edit === "new" ? undefined : edit)}
           isNew={edit === "new"}

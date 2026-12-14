@@ -31,9 +31,9 @@ const order: CertificateStatus[] = ["expired", "urgent", "soon", "ok", "unknown"
 
 function leftText(c: CertificateItem) {
   if (!c.not_after) return tr("p.certificaten.geen_vervaldatum_bekend");
-  if (c.days < 0) return `${-c.days === 1 ? "1 dag" : `${-c.days} dagen`} geleden verlopen`;
+  if (c.days < 0) return tr("p.certificaten.geleden_verlopen", { v: -c.days === 1 ? "1 dag" : tr("p.certificaten.dagen_2", { v: -c.days }) });
   if (c.days === 0) return tr("p.certificaten.verloopt_vandaag");
-  return `nog ${c.days === 1 ? "1 dag" : `${c.days} dagen`}`;
+  return tr("p.certificaten.nog", { v: c.days === 1 ? "1 dag" : tr("p.certificaten.dagen", { days: c.days }) });
 }
 
 function advice(c: CertificateItem) {

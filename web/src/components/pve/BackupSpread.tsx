@@ -81,7 +81,7 @@ export function BackupOverlapAlert({ res, jobs }: { res: PveResource[]; jobs: Pv
       {seen.length > 0 && (
         <p>
           {tr("c.pve.backupspread.deze_week_gezien_binnen_minuten", { window_minutes: plan.data.window_minutes })}{" "}
-          {seen.map((o) => `${o.cluster_name}: ${o.nodes.join(" en ")} (${o.count}×, laatst ${timeFmt.format(new Date(o.last))})`).join("; ")}.
+          {seen.map((o) => `${o.cluster_name}: ${o.nodes.join(tr("c.pve.backupspread.en"))} (${o.count}×, laatst ${timeFmt.format(new Date(o.last))})`).join("; ")}.
         </p>
       )}
       <p className="mt-1 text-sm">{tr("c.pve.backupspread.spreid_ze_met_clusterleden_gespreid")}</p>
@@ -135,9 +135,9 @@ export function SpreadDialog({
       changes.push({ job: j, params: { exclude: ex.join(",") }, text: `${label}: ${hit.map((m) => m.hostname).join(", ")} overslaan` });
     } else if (j.vmid) {
       const left = j.vmid.split(",").filter((v) => v && !ids.includes(v));
-      if (left.length === 0) untouched.push(`${label} bevat alleen deze nodes; zet hem zelf uit of verwijder hem`);
+      if (left.length === 0) untouched.push(tr("c.pve.backupspread.bevat_alleen_deze_nodes_zet", { label }));
       else changes.push({ job: j, params: { vmid: left.join(",") }, text: `${label}: ${hit.map((m) => m.hostname).join(", ")} eruit` });
-    } else untouched.push(`${label} neemt een pool mee; haal de nodes zelf uit de pool`);
+    } else untouched.push(tr("c.pve.backupspread.neemt_een_pool_mee_haal", { label }));
   }
   const error = !c
     ? tr("c.pve.backupspread.geen_cluster_met_twee_of")
@@ -203,7 +203,7 @@ export function SpreadDialog({
               <option key={`${s.node}/${s.storage}`} value={s.storage}>
                 {s.storage}
                 {s.type ? ` (${s.type})` : ""}
-                {s.shared ? "" : ` – alleen op ${s.node}`}
+                {s.shared ? "" : tr("c.pve.backupspread.alleen_op", { node: s.node })}
               </option>
             ))}
           </Select>

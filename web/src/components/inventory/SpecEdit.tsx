@@ -369,7 +369,7 @@ function LastFailedApply({ clusterId }: { clusterId: string }) {
   const when = new Date(job.finished_at ?? job.created_at).toLocaleString("nl-BE");
   return (
     <Alert kind="info">
-      {tr("c.inventory.specedit.de_vorige_toepassen_op_dit", { when })}{step ? ` bij "${step.name}"` : ""}
+      {tr("c.inventory.specedit.de_vorige_toepassen_op_dit", { when })}{step ? tr("c.inventory.specedit.bij", { name: step.name }) : ""}
       {tr("c.inventory.specedit.kijk_eerst_wat_er_misliep", { v: job.error ? `: ${job.error.slice(0, 200)}` : "." })}{" "}
       <Link href={`/taken/detail?id=${job.id}`} className="underline">
         {tr("c.inventory.specedit.de_taak_openen")}</Link>

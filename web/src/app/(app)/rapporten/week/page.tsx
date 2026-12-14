@@ -371,7 +371,7 @@ function Report({ r }: { r: WeekReport }) {
                   <li key={d.cluster} className={d.alarms > 0 ? "text-red-600 dark:text-red-400" : ""}>
                     {d.cluster || tr("p.rapporten.week.zonder_cluster")}{tr("p.rapporten.week.keer_vastgelopen", { detected: d.detected })}{" "}
                     <span className="text-slate-500">
-                      {tr("p.rapporten.week.query_afgebroken_herstart_alarm", { killed: d.killed, restarted: d.restarted, alarms: d.alarms })}{d.upgrades_failed > 0 && `, ${d.upgrades_failed} mariadb-upgrade mislukt`})
+                      {tr("p.rapporten.week.query_afgebroken_herstart_alarm", { killed: d.killed, restarted: d.restarted, alarms: d.alarms })}{d.upgrades_failed > 0 && tr("p.rapporten.week.mariadb_upgrade_mislukt", { upgrades_failed: d.upgrades_failed })})
                     </span>
                   </li>
                 ))}
@@ -589,8 +589,8 @@ function UpdatesCard({ r }: { r: WeekReport }) {
       {(u.snapshots ?? 0) > 0 && (
         <p className="mt-3 text-sm">
           {u.snapshots === 1
-            ? "1 update-snapshot staat er nog"
-            : `${u.snapshots} update-snapshots staan er nog`}
+            ? tr("p.rapporten.week.n1_update_snapshot_staat_er")
+            : tr("p.rapporten.week.update_snapshots_staan_er_nog", { snapshots: u.snapshots })}
           {(u.snapshots_old ?? 0) > 0 && (
             <span className="text-amber-700 dark:text-amber-300">
               , {u.snapshots_old} {" "}{tr("p.rapporten.week.ouder_dan_twee_weken")}</span>

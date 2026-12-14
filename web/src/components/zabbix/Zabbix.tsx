@@ -276,7 +276,7 @@ export function Tiles({ o }: { o: ZabbixOverview }) {
         label={tr("common.open_problemen")}
         value={nf.format(open)}
         tone={c.disaster > 0 ? "red" : serious > 0 ? "red" : c.average > 0 ? "amber" : "green"}
-        sub={serious > 0 ? tr("c.zabbix.zabbix.ramp_of_hoog_niet_bevestigd", { serious, unacked: c.unacked }) : `${c.unacked} niet bevestigd${c.suppressed ? ` · ${c.suppressed} onderdrukt` : ""}`}
+        sub={serious > 0 ? tr("c.zabbix.zabbix.ramp_of_hoog_niet_bevestigd", { serious, unacked: c.unacked }) : tr("c.zabbix.zabbix.niet_bevestigd_2", { unacked: c.unacked, v: c.suppressed ? ` · ${c.suppressed} onderdrukt` : "" })}
       >
         <Sparkline points={o.trend.map((p) => p.disaster + p.high + p.average + p.warning + p.info)} />
       </Tile>
@@ -285,7 +285,7 @@ export function Tiles({ o }: { o: ZabbixOverview }) {
         label={tr("c.zabbix.zabbix.hosts_bereikbaar")}
         value={`${c.hosts_ok}/${c.hosts}`}
         tone={c.hosts_down > 0 ? "red" : c.hosts_unknown > 0 ? "amber" : "green"}
-        sub={c.hosts_down > 0 ? `${c.hosts_down} onbereikbaar` : c.hosts_unknown > 0 ? `${c.hosts_unknown} onbekend` : tr("c.zabbix.zabbix.alles_bereikbaar")}
+        sub={c.hosts_down > 0 ? `${c.hosts_down} onbereikbaar` : c.hosts_unknown > 0 ? tr("c.zabbix.zabbix.onbekend", { hosts_unknown: c.hosts_unknown }) : tr("c.zabbix.zabbix.alles_bereikbaar")}
       >
         <Sparkline points={o.trend.map((p) => p.hosts_down)} className="text-red-500" />
       </Tile>
@@ -326,7 +326,7 @@ export function Tiles({ o }: { o: ZabbixOverview }) {
         tone={(o.ha.length > 0 && !ha) || offlineProxies > 0 ? "red" : "green"}
         sub={
           o.ha.length > 0
-            ? `${ha ? `actief: ${ha.name}` : "geen actieve HA-node"} · ${offlineProxies > 0 ? `${offlineProxies} proxy offline` : `proxy's online`}`
+            ? `${ha ? tr("c.zabbix.zabbix.actief_2", { name: ha.name }) : tr("c.zabbix.zabbix.geen_actieve_ha_node")} · ${offlineProxies > 0 ? `${offlineProxies} proxy offline` : `proxy's online`}`
             : o.proxies.length > 0
               ? "proxy's online"
               : tr("c.zabbix.zabbix.geen_ha_gegevens")
@@ -498,7 +498,7 @@ export function HostMap({ o, onlyNodes }: { o: ZabbixOverview; onlyNodes?: boole
   const groups = useMemo(() => {
     const m = new Map<string, ZabbixHost[]>();
     for (const h of hosts) {
-      const k = h.node ? h.node.cluster_name || "Losse nodes" : "Overige hosts in Zabbix";
+      const k = h.node ? h.node.cluster_name || "Losse nodes" : tr("c.zabbix.zabbix.overige_hosts_in_zabbix");
       m.set(k, [...(m.get(k) ?? []), h]);
     }
     return [...m.entries()].sort((a, b) => {

@@ -254,7 +254,7 @@ function EdgeList({
                     {" "}
                     · {strengthLabel(e.strength)} · {sources[e.source]}
                     {e.state === "suggested" && " · voorstel"}
-                    {e.observed && ` · ${timesSeen(e.observed.count)} gezien in 24 uur`}
+                    {e.observed && tr("c.deps.panel.gezien_in_24_uur", { v: timesSeen(e.observed.count) })}
                     {e.note && ` · ${e.note}`}
                   </span>
                 </span>
@@ -283,12 +283,12 @@ function DeleteService({ s, arrows, onClose, onDeleted }: { s: DepService; arrow
   const err = remove.error instanceof ApiError ? remove.error.message : null;
   const kept = s.unit !== "" && s.state !== "ignored" && !s.address;
   return (
-    <Modal title={`${s.name} verwijderen?`} onClose={onClose}>
+    <Modal title={tr("c.deps.panel.verwijderen", { name: s.name })} onClose={onClose}>
       <div className="space-y-3 text-sm">
         {err && <Alert>{err}</Alert>}
         <p>
           {arrows > 0
-            ? `De ${arrows === 1 ? "afhankelijkheid verdwijnt" : `${arrows} afhankelijkheden verdwijnen`} mee.`
+            ? tr("c.deps.panel.de_mee", { v: arrows === 1 ? "afhankelijkheid verdwijnt" : `${arrows} afhankelijkheden verdwijnen` })
             : tr("c.deps.panel.er_hangt_niets_van_deze")}
           {kept && tr("c.deps.panel.de_dienst_heeft_een_unit")}
         </p>

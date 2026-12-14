@@ -35,12 +35,12 @@ export const levelLabel: Record<string, string> = {
 // Tijdvakken; "custom" gebruikt from/to.
 export const ranges = [
   { id: "15m", label: "15 min", ms: 15 * 60_000 },
-  { id: "1h", label: "1 uur", ms: 3_600_000 },
-  { id: "6h", label: "6 uur", ms: 6 * 3_600_000 },
-  { id: "24h", label: "24 uur", ms: 24 * 3_600_000 },
-  { id: "7d", label: "7 dagen", ms: 7 * 24 * 3_600_000 },
-  { id: "all", label: "Alles", ms: 0 },
-  { id: "custom", label: "Eigen tijdvak", ms: 0 },
+  { id: "1h", label: tr("l.logs.n1_uur"), ms: 3_600_000 },
+  { id: "6h", label: tr("l.logs.n6_uur"), ms: 6 * 3_600_000 },
+  { id: "24h", label: tr("l.logs.n24_uur"), ms: 24 * 3_600_000 },
+  { id: "7d", label: tr("l.logs.n7_dagen"), ms: 7 * 24 * 3_600_000 },
+  { id: "all", label: tr("common.alles"), ms: 0 },
+  { id: "custom", label: tr("l.logs.eigen_tijdvak"), ms: 0 },
 ] as const;
 export type RangeId = (typeof ranges)[number]["id"];
 

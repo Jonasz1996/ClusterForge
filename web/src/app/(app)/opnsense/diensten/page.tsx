@@ -52,7 +52,7 @@ function Services({ n, admin, onChange }: { n: OpnFirewall; admin: boolean; onCh
     onChange({ calls: [{ path }], before: say(`${s.description || s.name} ${word}.`) });
   };
   return (
-    <Card title={`Diensten${q.data ? ` · ${rows.filter((s) => !s.running).length} gestopt` : ""}`}>
+    <Card title={`Diensten${q.data ? tr("p.opnsense.diensten.gestopt", { length: rows.filter((s) => !s.running).length }) : ""}`}>
       {q.isError ? (
         <p className="text-sm text-red-700 dark:text-red-400">{(q.error as Error).message}</p>
       ) : (
@@ -188,7 +188,7 @@ const logSpecs: ItemSpec[] = [
     base: "syslog/settings",
     x: tr("p.opnsense.diensten.destination"),
     root: "destination",
-    what: "syslog-bestemming",
+    what: tr("p.opnsense.diensten.syslog_bestemming"),
     name: "hostname",
     cols: [
       ["transport", tr("p.opnsense.diensten.transport")],

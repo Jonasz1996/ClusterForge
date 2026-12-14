@@ -27,10 +27,10 @@ type Row = {
 };
 
 const filters = [
-  { key: "", label: "Alle" },
-  { key: "managed", label: "Beheerd" },
-  { key: "free", label: "Niet beheerd" },
-  { key: "down", label: "Niet alles draait" },
+  { key: "", label: tr("common.alle_2") },
+  { key: "managed", label: tr("p.docker.stacks.beheerd") },
+  { key: "free", label: tr("p.docker.stacks.niet_beheerd") },
+  { key: "down", label: tr("p.docker.stacks.niet_alles_draait") },
 ] as const;
 type FilterKey = (typeof filters)[number]["key"];
 

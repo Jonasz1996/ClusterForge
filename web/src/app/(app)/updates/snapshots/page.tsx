@@ -73,7 +73,7 @@ export default function UpdateSnapshotsPage() {
 
   const remove = async (ids: string[]) => {
     const picked = list.filter((s) => ids.includes(s.id));
-    const ok = await askConfirm(`${picked.length === 1 ? "Deze snapshot" : `Deze ${picked.length} snapshots`} verwijderen in Proxmox?`, {
+    const ok = await askConfirm(tr("p.updates.snapshots.verwijderen_in_proxmox", { v: picked.length === 1 ? "Deze snapshot" : `Deze ${picked.length} snapshots` }), {
       danger: true,
       confirmLabel: tr("common.verwijderen"),
       what: (
@@ -140,7 +140,7 @@ export default function UpdateSnapshotsPage() {
             {tr("p.updates.snapshots.er_staan_geen_update_snapshots")}{" "}<Link href="/updates" className={linkClass}>{tr("p.updates.snapshots.updates_automatisch")}</Link> {" "}{tr("p.updates.snapshots.of_vink_eerst_een_snapshot")}</Empty>
         ) : (
           <Card
-            title={`${list.length} ${list.length === 1 ? "snapshot" : "snapshots"}${old.length > 0 ? `, ${old.length} ouder dan ${OLD_DAYS} dagen` : ""}`}
+            title={`${list.length} ${list.length === 1 ? "snapshot" : "snapshots"}${old.length > 0 ? tr("p.updates.snapshots.ouder_dan_dagen", { length: old.length, OLD_DAYS }) : ""}`}
           >
             {admin && (
               <div className="mb-3 flex flex-wrap gap-2">

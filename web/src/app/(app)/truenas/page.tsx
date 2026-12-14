@@ -130,7 +130,7 @@ function scanText(p: TNPool) {
   const sc = p.scan;
   if (!sc || !sc.function) return tr("p.truenas.nog_geen_scrub");
   const what = sc.function === "SCRUB" ? tr("p.truenas.scrub") : sc.function === "RESILVER" ? tr("p.truenas.resilver") : sc.function;
-  if (sc.state === "SCANNING") return `${what} bezig: ${Math.round(sc.percentage ?? 0)}%`;
+  if (sc.state === "SCANNING") return tr("p.truenas.bezig_2", { what, v: Math.round(sc.percentage ?? 0) });
   const end = tnDate(sc.end_time);
   return `${what} ${end ? tnTime.format(end) : ""} · ${sc.errors ?? 0} fouten`;
 }

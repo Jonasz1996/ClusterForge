@@ -171,8 +171,8 @@ export function RunOutput({ id }: { id: string }) {
             <p className="text-sm text-slate-500">{r.result === "running" ? tr("c.cron.managed.nog_geen_uitvoer") : tr("c.cron.managed.geen_uitvoer")}</p>
           ) : (
             <pre className="max-h-96 overflow-auto rounded-md bg-slate-950 p-3 font-mono text-xs whitespace-pre-wrap text-slate-100">
-              {r.live && <span className="text-sky-300">{"Loopt nog; de uitvoer ververst vanzelf.\n"}</span>}
-              {r.output_truncated && <span className="text-slate-400">{"… (alleen de laatste 64 KiB)\n"}</span>}
+              {r.live && <span className="text-sky-300">{tr("c.cron.managed.loopt_nog_de_uitvoer_ververst")}</span>}
+              {r.output_truncated && <span className="text-slate-400">{tr("c.cron.managed.alleen_de_laatste_64_kib")}</span>}
               {r.output}
             </pre>
           )}

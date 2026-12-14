@@ -57,9 +57,9 @@ export default function AIVerslagPage() {
 type TabKey = "overzicht" | "bevindingen" | "vraag";
 
 const tabs = [
-  { key: "overzicht", label: "Overzicht" },
-  { key: "bevindingen", label: "Bevindingen" },
-  { key: "vraag", label: "Vraag het AI-verslag" },
+  { key: "overzicht", label: tr("common.overzicht") },
+  { key: "bevindingen", label: tr("p.aiverslag.bevindingen") },
+  { key: "vraag", label: tr("p.aiverslag.vraag_het_ai_verslag") },
 ] as const;
 
 function Main({ v }: { v: AIVInstance }) {
@@ -594,7 +594,7 @@ function ExtCard({ o, admin }: { o: AIVOverview; admin: boolean }) {
           <dt className="text-slate-500">{tr("common.versie")}</dt>
           <dd>
             {e.version ?? "–"}
-            {e.update || !e.installed ? ` (nieuw: ${e.bundled})` : ""}
+            {e.update || !e.installed ? tr("p.aiverslag.nieuw", { bundled: e.bundled }) : ""}
           </dd>
           {e.installed && (
             <>

@@ -30,14 +30,14 @@ import { useIsAdmin } from "@/lib/inventory";
 import { tr } from "@/lib/tr";
 
 const tabs = [
-  { key: "overzicht", label: "Overzicht" },
+  { key: "overzicht", label: tr("common.overzicht") },
   { key: "alerts", label: "Alerts" },
   { key: "bans", label: "Bans" },
   { key: "blocklists", label: "Blocklists" },
   { key: "nodes", label: "Nodes" },
-  { key: "profielen", label: "Profielen" },
-  { key: "meldingen", label: "Meldingen" },
-  { key: "instellingen", label: "Instellingen" },
+  { key: "profielen", label: tr("common.profielen") },
+  { key: "meldingen", label: tr("p.crowdsec.meldingen") },
+  { key: "instellingen", label: tr("p.crowdsec.instellingen_2") },
 ] as const;
 type Tab = (typeof tabs)[number]["key"];
 
@@ -314,7 +314,7 @@ function BansTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }) {
     decide.mutate(
       { delete: true, scope: scope === "range" ? "range" : "ip", value },
       {
-        onSuccess: (r) => setMsg(`${value} gedeblokkeerd op ${r.nodes.join(", ") || "geen node"}${r.errors.length ? `; niet op: ${r.errors.join("; ")}` : ""}.`),
+        onSuccess: (r) => setMsg(tr("p.crowdsec.gedeblokkeerd_op", { value, v: r.nodes.join(", ") || tr("p.crowdsec.geen_node"), v2: r.errors.length ? tr("p.crowdsec.niet_op", { v: r.errors.join("; ") }) : "" })),
         onError: (e) => setMsg(errText(e)),
       },
     );
@@ -406,7 +406,7 @@ function BanDialog({ o, initial, onClose }: { o: CrowdSecOverview; initial: stri
         permanent: where === "all" && central && permanent,
       },
       {
-        onSuccess: (r) => setResult(`Geblokkeerd op ${r.nodes.join(", ") || "geen node"}${r.errors.length ? `; niet op: ${r.errors.join("; ")}` : ""}.`),
+        onSuccess: (r) => setResult(tr("p.crowdsec.geblokkeerd_op", { v: r.nodes.join(", ") || tr("p.crowdsec.geen_node"), v2: r.errors.length ? tr("p.crowdsec.niet_op", { v: r.errors.join("; ") }) : "" })),
       },
     );
   };

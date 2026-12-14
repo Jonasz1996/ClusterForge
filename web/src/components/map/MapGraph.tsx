@@ -72,7 +72,7 @@ function Handles() {
 }
 
 function title(it: MapItem, mark?: Mark) {
-  return [it.name, it.detail, mark ? `wat-als: ${markInfo[mark].label}` : ""].filter(Boolean).join("\n");
+  return [it.name, it.detail, mark ? tr("c.map.mapgraph.wat_als", { label: markInfo[mark].label }) : ""].filter(Boolean).join("\n");
 }
 
 function Card({ data }: NodeProps<CardNode>) {

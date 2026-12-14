@@ -134,9 +134,9 @@ export default function PublishNPMPage() {
               <Input placeholder={tr("common.zoeken")} value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-xs" />
               {(
                 [
-                  ["", "Alle"],
-                  ["problems", "Met problemen of drift"],
-                  ["unmanaged", "Niet beheerd"],
+                  ["", tr("common.alle_2")],
+                  ["problems", tr("p.publicatie.npm.met_problemen_of_drift")],
+                  ["unmanaged", tr("p.publicatie.npm.niet_beheerd_2")],
                 ] as const
               ).map(([v, l]) => (
                 <label key={v} className="flex items-center gap-1">
@@ -481,7 +481,7 @@ function HostRow({
                 className="text-red-700 underline dark:text-red-400"
                 onClick={() =>
                   onOpen({
-                    title: `${name} verwijderen`,
+                    title: tr("p.publicatie.npm.verwijderen_2", { name }),
                     action: { action: "delete", host_id: h.id },
                   })
                 }

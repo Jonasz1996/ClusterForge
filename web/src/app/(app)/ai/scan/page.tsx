@@ -89,7 +89,7 @@ function ScanView({ scan }: { scan: AiScan }) {
         <Markdown text={scan.summary || tr("p.ai.scan.geen_samenvatting")} />
         <p className="mt-3 text-xs text-slate-500">
           {tr("p.ai.scan.k_tekens_van_de_toestand", { model: scan.model, Math: Math.round(scan.input_chars / 1000) })}
-          {scan.dropped.length > 0 ? ` · niet gelezen (te groot voor de context): ${scan.dropped.join(", ")}` : ""}
+          {scan.dropped.length > 0 ? tr("p.ai.scan.niet_gelezen_te_groot_voor", { v: scan.dropped.join(", ") }) : ""}
         </p>
       </Card>
       {findings.length === 0 && <Empty>{tr("p.ai.scan.de_ai_vond_niets_dat")}</Empty>}

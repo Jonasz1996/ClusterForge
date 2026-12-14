@@ -58,7 +58,7 @@ const specs: ItemSpec[] = [
     base: "unbound/settings",
     x: "DomainOverride",
     root: "domain",
-    what: "domein-override",
+    what: tr("p.opnsense.dhcp_dns.domein_override"),
     name: "domain",
     cols: [
       ["domain", tr("p.opnsense.dhcp_dns.domein")],

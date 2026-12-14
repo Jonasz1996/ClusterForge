@@ -138,7 +138,7 @@ export function SessionsCard() {
                 )}
               </div>
               <div className="text-xs text-slate-500">
-                {s.ip || "onbekend IP"} {" "}{tr("c.settings.sessionscard.ingelogd")}{" "}
+                {s.ip || tr("c.settings.sessionscard.onbekend_ip")} {" "}{tr("c.settings.sessionscard.ingelogd")}{" "}
                 {dateFmt.format(new Date(s.created_at))} {" "}{tr("c.settings.sessionscard.actief")}{" "}
                 {tr("c.settings.sessionscard.verloopt", { ago: ago(s.last_seen_at) })}{" "}
                 {dateFmt.format(new Date(s.expires_at))}

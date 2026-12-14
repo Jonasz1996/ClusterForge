@@ -64,7 +64,7 @@ function AuditRow({ e, compact }: { e: AuditEntry; compact: boolean }) {
               <span className="text-slate-500">
                 {" · "}
                 {e.cluster.deleted ? (
-                  `${e.cluster.name} (verwijderd)`
+                  tr("c.audit.auditlist.verwijderd_2", { name: e.cluster.name })
                 ) : (
                   <Link href={`/clusters/detail?id=${e.cluster.id}`} className="hover:underline">
                     {e.cluster.name}
@@ -118,7 +118,7 @@ function AuditDetails({ e }: { e: AuditEntry }) {
           <>
             <dt className="text-slate-500">{tr("c.audit.auditlist.sessie")}</dt>
             <dd>
-              <code className="text-xs" title="Regels met dezelfde code komen uit dezelfde login">
+              <code className="text-xs" title={tr("c.audit.auditlist.regels_met_dezelfde_code_komen")}>
                 {e.session}
               </code>
             </dd>
@@ -129,7 +129,7 @@ function AuditDetails({ e }: { e: AuditEntry }) {
             <dt className="text-slate-500">{tr("common.node")}</dt>
             <dd>
               {e.node.deleted ? (
-                `${e.node.name} (verwijderd)`
+                tr("c.audit.auditlist.verwijderd_2", { name: e.node.name })
               ) : (
                 <Link href={`/nodes/detail?id=${e.node.id}`} className={linkClass}>
                   {e.node.name}

@@ -177,16 +177,16 @@ export function HostEditor({ host, ov, onClose }: { host: PublishHost | null; ov
       <div className="flex flex-wrap gap-x-5 gap-y-2">
         {(
           [
-            ["sslForced", "SSL afdwingen"],
+            ["sslForced", tr("c.publish.hosteditor.ssl_afdwingen")],
             ["http2", "HTTP/2"],
             ["hsts", "HSTS"],
             ["websockets", "Websockets"],
-            ["blockExploits", "Exploits blokkeren"],
+            ["blockExploits", tr("c.publish.hosteditor.exploits_blokkeren")],
             ...(host
               ? []
               : ([
-                  ["authentik", "Achter Authentik"],
-                  ["theme", "Met sjabloon (css)"],
+                  ["authentik", tr("c.publish.hosteditor.achter_authentik")],
+                  ["theme", tr("c.publish.hosteditor.met_sjabloon_css")],
                 ] as const)),
           ] as const
         ).map(([k, l]) => (
@@ -214,7 +214,7 @@ export function HostEditor({ host, ov, onClose }: { host: PublishHost | null; ov
     </div>
   );
 
-  const title = host ? `${host.domains[0]} bewerken` : tr("c.publish.hosteditor.proxy_host_toevoegen");
+  const title = host ? tr("c.publish.hosteditor.bewerken", { v: host.domains[0] }) : tr("c.publish.hosteditor.proxy_host_toevoegen");
   if (!shown) {
     return (
       <Modal title={title} onClose={onClose} wide>

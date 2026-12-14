@@ -315,7 +315,7 @@ function OverviewTab({ o, onTab }: { o: KubeOverview; onTab: (patch: Record<stri
                 : o.pods.pending > 0
                   ? `${o.pods.pending} wachten`
                   : o.pods.succeeded > 0
-                    ? `${o.pods.succeeded} klaar`
+                    ? tr("p.kubernetes.cluster.klaar", { succeeded: o.pods.succeeded })
                     : tr("p.kubernetes.cluster.geen_problemen")
             }
           />
@@ -424,7 +424,7 @@ function NodeGrowth({ id }: { id: string }) {
         <p>
           {tr("p.kubernetes.cluster.volgens_de_specificatie")}{" "}{servers === 1 ? tr("p.kubernetes.cluster.is_er_1_server") : tr("p.kubernetes.cluster.zijn_er_servers", { servers })} {" "}{tr("common.en_2")}{" "}
           {workers === 1 ? "1 worker" : `${workers} workers`}.
-          {workers >= maxWorkers && ` Meer dan ${maxWorkers} workers kan niet.`}
+          {workers >= maxWorkers && tr("p.kubernetes.cluster.meer_dan_workers_kan_niet", { maxWorkers })}
         </p>
         <span className="flex flex-wrap gap-2">
           <Button
@@ -767,7 +767,7 @@ function PodTable({ id, pods }: { id: string; pods: KubePod[] }) {
                   </div>
                   <div className="text-xs text-slate-500">
                     {p.namespace}
-                    {p.owner_kind && ` · van ${p.owner_kind} ${p.owner_name}`}
+                    {p.owner_kind && tr("p.kubernetes.cluster.van", { owner_kind: p.owner_kind, owner_name: p.owner_name })}
                   </div>
                 </td>
                 <td className={tdClass}>

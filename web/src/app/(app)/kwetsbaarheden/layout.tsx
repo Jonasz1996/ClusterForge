@@ -10,15 +10,15 @@ import { tr } from "@/lib/tr";
 // verharding, netwerkscans, tools op de nodes, de eigen scopes en het rapport. Elk tabblad heeft een eigen adres, zodat
 // een link of de terugknop op het juiste tabblad uitkomt.
 const sections = [
-  { key: "/kwetsbaarheden", label: "Pakketten" },
-  { key: "/kwetsbaarheden/verharding", label: "Verharding" },
+  { key: "/kwetsbaarheden", label: tr("p.kwetsbaarheden.layout.pakketten") },
+  { key: "/kwetsbaarheden/verharding", label: tr("common.verharding") },
   { key: "/kwetsbaarheden/baseline", label: "Baseline" },
   { key: "/kwetsbaarheden/updates", label: "Updates" },
-  { key: "/kwetsbaarheden/ai", label: "AI-advies" },
+  { key: "/kwetsbaarheden/ai", label: tr("p.kwetsbaarheden.layout.ai_advies") },
   { key: "/kwetsbaarheden/scans", label: "Scans" },
   { key: "/kwetsbaarheden/tools", label: "Tools" },
-  { key: "/kwetsbaarheden/scopes", label: "Eigen scopes" },
-  { key: "/kwetsbaarheden/rapport", label: "Rapport" },
+  { key: "/kwetsbaarheden/scopes", label: tr("p.kwetsbaarheden.layout.eigen_scopes") },
+  { key: "/kwetsbaarheden/rapport", label: tr("p.kwetsbaarheden.layout.rapport") },
 ] as const;
 
 type Section = (typeof sections)[number]["key"];

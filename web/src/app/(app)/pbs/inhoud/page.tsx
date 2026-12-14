@@ -341,7 +341,7 @@ function GroupDialog({ id, store, ns, group, onClose }: { id: string; store: str
       )}
       {del && (
         <TypedConfirm
-          title={`${name} verwijderen`}
+          title={tr("p.pbs.inhoud.verwijderen", { name })}
           expect={group["backup-id"]}
           confirmLabel={tr("common.verwijderen")}
           pending={pending}

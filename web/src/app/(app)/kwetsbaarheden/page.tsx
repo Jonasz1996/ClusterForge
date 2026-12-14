@@ -23,9 +23,9 @@ import {
 import { tr } from "@/lib/tr";
 
 const tabs = [
-  { key: "bevindingen", label: "Bevindingen" },
+  { key: "bevindingen", label: tr("p.kwetsbaarheden.bevindingen") },
   { key: "nodes", label: "Nodes" },
-  { key: "feeds", label: "Bronnen" },
+  { key: "feeds", label: tr("p.kwetsbaarheden.bronnen") },
 ] as const;
 type Tab = (typeof tabs)[number]["key"];
 
@@ -228,7 +228,7 @@ function FindingsTab({ o, isAdmin, initialNode }: { o: SecurityOverview; isAdmin
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
             <span>
               {list.length} {list.length === 1 ? tr("p.kwetsbaarheden.bevinding") : "bevindingen"}
-              {findings.data && list.length < findings.data.length ? ` van ${findings.data.length}` : ""}
+              {findings.data && list.length < findings.data.length ? tr("p.kwetsbaarheden.van", { length: findings.data.length }) : ""}
               {grouped && ` in ${groups.length} ${groups.length === 1 ? "pakket" : "pakketten"}`}
             </span>
             <label className="flex items-center gap-2">

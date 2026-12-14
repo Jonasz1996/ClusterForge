@@ -20,7 +20,7 @@ export function ClusterDocsCard({ clusterId }: { clusterId: string }) {
         {c.changed_at
           ? tr("c.docs.clusterdocscard.laatst_bijgewerkt_op", { formatWhen: formatWhen(c.changed_at) })
           : tr("c.docs.clusterdocscard.nog_niet_bewaard_de_pagina")}
-        {c.queued_until && ` Een wijziging komt erin rond ${formatTime(c.queued_until)}.`}
+        {c.queued_until && tr("c.docs.clusterdocscard.een_wijziging_komt_erin_rond", { v: formatTime(c.queued_until) })}
       </p>
       <ul className="flex flex-wrap gap-2">
         {(c.docs.length > 0 ? c.docs.map((d) => d.kind) : chapters).map((k) => (

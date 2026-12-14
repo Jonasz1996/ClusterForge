@@ -297,7 +297,7 @@ function AddForm({ c, templates, taken }: { c: ClusterDetail; templates: Compone
                       tr("p.clusters.database.daarna_komt_het_eigen_vip")}
                     {shown.vip &&
                       !shown.vip.own &&
-                      ` Daarna komt de controle van de database in keepalived, node voor node, met ${shown.vip.owner || "de node met het VIP"} laatst; het VIP verhuist daarbij niet.`}
+                      tr("p.clusters.database.daarna_komt_de_controle_van", { v: shown.vip.owner || tr("p.clusters.database.de_node_met_het_vip") })}
                   </>
                 )}{" "}
                 {tr("p.clusters.database.de_app_verbindt_nog_met")}</p>
@@ -354,7 +354,7 @@ function PlanView({ p }: { p: ComponentPlan }) {
       {p.vip && !p.vip.own && (
         <p>
           {tr("p.clusters.database.het_vip")}{" "}<span className="font-mono">{p.vip.address}</span>
-          {p.vip.owner ? ` staat nu op ${p.vip.owner} en` : ""} {" "}{tr("p.clusters.database.volgt_de_database_op")}{" "}
+          {p.vip.owner ? tr("p.clusters.database.staat_nu_op_en", { owner: p.vip.owner }) : ""} {" "}{tr("p.clusters.database.volgt_de_database_op")}{" "}
           {tr("p.clusters.database.clusterforge_zet_een_track_script", { v: p.nodes
             .filter((n) => n.vip_instance !== "")
             .map((n) => n.hostname)

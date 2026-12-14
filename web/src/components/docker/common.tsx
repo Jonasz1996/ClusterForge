@@ -134,7 +134,7 @@ export function useDockerRun() {
           body: { calls: p.calls, title: p.title, confirm } as never,
         }),
       ) as unknown as Job;
-      toast(`${j.title}: taak gestart`);
+      toast(tr("c.docker.common.taak_gestart", { title: j.title }));
       qc.invalidateQueries({ queryKey: ["jobs"] });
       for (const ms of [1_500, 5_000, 12_000]) setTimeout(() => qc.invalidateQueries({ queryKey: ["docker"] }), ms);
       setPending(null);

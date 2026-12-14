@@ -101,7 +101,7 @@ export function ServiceDialog({
   };
 
   return (
-    <Modal title={editing ? `${service.name} bewerken` : tr("common.dienst_toevoegen")} onClose={onClose}>
+    <Modal title={editing ? tr("c.deps.dialogs.bewerken", { name: service.name }) : tr("common.dienst_toevoegen")} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         {err && <Alert>{err.message}</Alert>}
         {!editing && !scope && (

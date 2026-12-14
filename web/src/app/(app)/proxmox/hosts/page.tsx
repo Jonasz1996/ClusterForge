@@ -576,7 +576,7 @@ function DestroyDialog({ guest, pending, submit, onClose }: { guest: PveGuest; p
   const want = guest.name || String(guest.vmid);
   const ok = confirm.trim() === want || confirm.trim() === String(guest.vmid);
   return (
-    <Modal title={`${title(guest)} verwijderen`} onClose={onClose}>
+    <Modal title={tr("p.proxmox.hosts.verwijderen", { v: title(guest) })} onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={async (e) => {

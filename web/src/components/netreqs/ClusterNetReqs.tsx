@@ -78,7 +78,7 @@ export function ClusterNetReqsCard({ clusterId, isAdmin }: { clusterId: string; 
                     save.mutate(edit.trim() === example.trim() ? "" : edit, {
                       onSuccess: () => {
                         setEdit(null);
-                        toast("Bewaard.");
+                        toast(tr("c.netreqs.clusternetreqs.bewaard"));
                       },
                       onError: (e) => toast(e instanceof ApiError ? e.message : tr("c.netreqs.clusternetreqs.bewaren_mislukte"), "error"),
                     })

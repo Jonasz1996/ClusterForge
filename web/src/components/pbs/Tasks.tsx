@@ -94,7 +94,7 @@ export function PbsTaskLog({ id, task, onClose }: { id: string; task: PbsTask; o
         </div>
         <QueryState q={log}>
           <pre className="max-h-[60vh] overflow-auto rounded-md bg-slate-950 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-slate-100">
-            {(log.data ?? []).map((l) => l.t).join("\n") || "Geen uitvoer."}
+            {(log.data ?? []).map((l) => l.t).join("\n") || tr("c.pbs.tasks.geen_uitvoer")}
           </pre>
         </QueryState>
         <div className="flex justify-between gap-2">

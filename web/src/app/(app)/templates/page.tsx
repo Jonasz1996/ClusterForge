@@ -135,7 +135,7 @@ function Services({ t }: { t: Template }) {
                 </>
               )}
               {port && ` · ${port}`}
-              {s.depends_on.length > 0 && ` · hangt af van ${s.depends_on.join(" en ")}`}
+              {s.depends_on.length > 0 && tr("p.templates.hangt_af_van", { v: s.depends_on.join(" en ") })}
             </span>
           </li>
         );

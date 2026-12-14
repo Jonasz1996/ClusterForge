@@ -360,7 +360,7 @@ function DeployInner() {
       const res = await deploy.mutateAsync(input);
       router.push(`/taken/detail?id=${res.job.id}`);
     } catch (err) {
-      const ae = err instanceof ApiError ? err : new ApiError(0, "unknown", "Uitrollen mislukt");
+      const ae = err instanceof ApiError ? err : new ApiError(0, "unknown", tr("p.clusters.uitrollen.uitrollen_mislukt"));
       setError(ae);
       const el = ae.field ? document.getElementById(fieldId(ae.field)) : null;
       if (el) {
@@ -856,7 +856,7 @@ function FieldRow({
 // in de naam, zoals leren-server-01 en leren-worker-01.
 function slugHint(slug: string, t: Template | undefined) {
   const roles = t?.roles ?? [];
-  if (roles.length > 1) return `De nodes heten ${roles.map((r) => `${slug}-${r.name}-01`).join(", ")}, …`;
+  if (roles.length > 1) return tr("p.clusters.uitrollen.de_nodes_heten", { v: roles.map((r) => `${slug}-${r.name}-01`).join(", ") });
   return tr("p.clusters.uitrollen.de_nodes_heten_01_02", { slug });
 }
 

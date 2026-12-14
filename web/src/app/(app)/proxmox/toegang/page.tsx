@@ -249,7 +249,7 @@ function AccessView({ dc }: { dc: Datacenter }) {
       {dialog?.kind === "password" && <PasswordDialog u={dialog.u} run={run} pending={pending} onClose={close} />}
       {dialog?.kind === "delete" && (
         <TypedConfirm
-          title={`${dialog.u.userid} verwijderen`}
+          title={tr("p.proxmox.toegang.verwijderen", { userid: dialog.u.userid })}
           expect={dialog.u.userid}
           confirmLabel={tr("common.verwijderen")}
           pending={pending}

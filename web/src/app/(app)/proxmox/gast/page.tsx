@@ -175,7 +175,7 @@ function GuestInner({ dc }: { dc: Datacenter }) {
         }
       />
       {banner}
-      {destroyMsg && <Alert kind={destroyMsg.startsWith("Taak") ? "success" : "error"}>{destroyMsg}</Alert>}
+      {destroyMsg && <Alert kind={destroyMsg.startsWith(tr("common.taak_2")) ? "success" : "error"}>{destroyMsg}</Alert>}
       {st?.lock && isAdmin && (
         <Alert kind="info">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -243,7 +243,7 @@ function GuestInner({ dc }: { dc: Datacenter }) {
       )}
       {dialog === "destroy" && hostAgent && (
         <TypedConfirm
-          title={`${guestLabel(type)} ${vmid} verwijderen`}
+          title={tr("p.proxmox.gast.verwijderen", { v: guestLabel(type), vmid })}
           expect={name || String(vmid)}
           confirmLabel={tr("common.definitief_verwijderen")}
           onClose={() => setDialog(null)}
@@ -312,7 +312,7 @@ function Overview({ ctx, colors }: { ctx: GuestCtx; colors: Record<string, strin
           <Stat label={tr("common.geheugen")}>
             {running ? <Meter value={pct(st?.mem ?? 0, st?.maxmem ?? 0)} /> : null}
             <span className="text-xs text-slate-500">
-              {running ? `${formatBytes(st?.mem ?? 0)} van ` : ""}
+              {running ? tr("p.proxmox.gast.van", { v: formatBytes(st?.mem ?? 0) }) : ""}
               {formatBytes(st?.maxmem ?? 0)}
             </span>
           </Stat>

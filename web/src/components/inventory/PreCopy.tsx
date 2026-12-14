@@ -13,7 +13,7 @@ import { tr } from "@/lib/tr";
 export type PreCopyAdvice = components["schemas"]["PreCopyAdvice"];
 
 function size(b: number): string {
-  if (b <= 0) return "grootte onbekend";
+  if (b <= 0) return tr("c.inventory.precopy.grootte_onbekend");
   const u = ["B", "KB", "MB", "GB", "TB"];
   let i = 0;
   let v = b;
@@ -75,11 +75,11 @@ export function PreCopyChoice({
         <span>
           {tr("c.inventory.precopy.dump_vooraf")}<span className="block text-slate-500">
             {dbs.length > 0
-              ? `Eerst een dump van elke database (${dbs
+              ? tr("c.inventory.precopy.eerst_een_dump_van_elke", { v: dbs
                   .map((d) => `${d.name || d.engine}: ${size(d.bytes)}`)
                   .join(
                     ", ",
-                  )}). Lukt die niet, dan begint de update niet. Blijft zo lang als de nachtelijke dumps.`
+                  ) })
               : tr("c.inventory.precopy.geen_database_om_te_dumpen")}
           </span>
           {dump && big && (

@@ -220,7 +220,7 @@ function ActiveTokens() {
               <span className="text-slate-500">
                 {" "}
                 {tr("p.nodes.van_gebruikt_geldig_tot", { uses: t.uses, max_uses: t.max_uses })}{" "}{fmt.format(new Date(t.expires_at))}
-                {t.cluster_name && ` · naar ${t.cluster_name}`}
+                {t.cluster_name && tr("p.nodes.naar", { cluster_name: t.cluster_name })}
               </span>
             </span>
             <Button

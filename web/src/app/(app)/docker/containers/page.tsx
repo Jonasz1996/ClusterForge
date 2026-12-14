@@ -36,10 +36,10 @@ export default function Page() {
 type Row = { host: DockerHost; c: ContainerSummary; name: string; project: string; managed?: { id: string; name: string } };
 
 const filters = [
-  { key: "", label: "Alle" },
-  { key: "running", label: "Draaiend" },
-  { key: "stopped", label: "Gestopt" },
-  { key: "problem", label: "Aandacht" },
+  { key: "", label: tr("common.alle_2") },
+  { key: "running", label: tr("p.docker.containers.draaiend") },
+  { key: "stopped", label: tr("common.gestopt") },
+  { key: "problem", label: tr("common.aandacht") },
 ] as const;
 
 function isProblem(c: ContainerSummary) {

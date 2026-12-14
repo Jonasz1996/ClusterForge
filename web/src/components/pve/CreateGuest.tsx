@@ -168,17 +168,17 @@ export function CreateVMDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
   const tagList = tags.split(/[\s,;]+/).filter(Boolean);
   const idTaken = used.some((g) => String(g.vmid) === c.vmid.trim());
   const errs: string[] = [];
-  if (!/^[1-9]\d{2,8}$/.test(c.vmid.trim())) errs.push("Het VMID is een getal vanaf 100.");
-  else if (idTaken) errs.push(`VMID ${c.vmid} is al in gebruik.`);
-  if (!/^[a-zA-Z0-9]([a-zA-Z0-9.-]{0,61}[a-zA-Z0-9])?$/.test(name)) errs.push("Geef een naam (letters, cijfers, - en .).");
-  if (mode === "iso" && !iso) errs.push("Kies een ISO.");
-  if (mode === "cloud" && !image) errs.push("Kies een cloud-image (storage met inhoud 'import').");
-  if (!store) errs.push("Geen storage voor schijven op deze host.");
+  if (!/^[1-9]\d{2,8}$/.test(c.vmid.trim())) errs.push(tr("c.pve.createguest.het_vmid_is_een_getal"));
+  else if (idTaken) errs.push(tr("c.pve.createguest.vmid_is_al_in_gebruik", { vmid: c.vmid }));
+  if (!/^[a-zA-Z0-9]([a-zA-Z0-9.-]{0,61}[a-zA-Z0-9])?$/.test(name)) errs.push(tr("c.pve.createguest.geef_een_naam_letters_cijfers"));
+  if (mode === "iso" && !iso) errs.push(tr("c.pve.createguest.kies_een_iso"));
+  if (mode === "cloud" && !image) errs.push(tr("c.pve.createguest.kies_een_cloud_image_storage"));
+  if (!store) errs.push(tr("c.pve.createguest.geen_storage_voor_schijven_op"));
   if (ip) {
     const e = checkAddress(ip, gw);
     if (e) errs.push(e);
   }
-  if (tagList.some((t) => !tagRe.test(t))) errs.push("Een tag heeft kleine letters, cijfers en - _ . +.");
+  if (tagList.some((t) => !tagRe.test(t))) errs.push(tr("c.pve.createguest.een_tag_heeft_kleine_letters"));
 
   const submit = async () => {
     const p: Record<string, string> = {
@@ -252,8 +252,8 @@ export function CreateVMDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
           <div className="flex flex-wrap gap-4 text-sm">
             {(
               [
-                ["iso", "Installeren van een ISO"],
-                ["cloud", "Cloud-image met cloud-init"],
+                ["iso", tr("c.pve.createguest.installeren_van_een_iso")],
+                ["cloud", tr("c.pve.createguest.cloud_image_met_cloud_init")],
                 ["empty", "Lege schijf"],
               ] as const
             ).map(([k, l]) => (
@@ -415,18 +415,18 @@ export function CreateCTDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
   const store = disk || rootStores[0]?.storage || "";
   const tagList = tags.split(/[\s,;]+/).filter(Boolean);
   const errs: string[] = [];
-  if (!/^[1-9]\d{2,8}$/.test(c.vmid.trim())) errs.push("Het CTID is een getal vanaf 100.");
-  else if (used.some((g) => String(g.vmid) === c.vmid.trim())) errs.push(`CTID ${c.vmid} is al in gebruik.`);
-  if (!/^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/.test(hostname)) errs.push("Geef een hostname (letters, cijfers en -).");
-  if (!tmpl) errs.push("Kies een containertemplate (download er een bij Hosts en gasten → Containertemplates).");
-  if (!password && !keys.trim()) errs.push("Geef een wachtwoord of een SSH-sleutel voor root.");
-  if (password && password.length < 5) errs.push("Het wachtwoord heeft minstens 5 tekens.");
-  if (!store) errs.push("Geen storage voor containers op deze host.");
+  if (!/^[1-9]\d{2,8}$/.test(c.vmid.trim())) errs.push(tr("c.pve.createguest.het_ctid_is_een_getal"));
+  else if (used.some((g) => String(g.vmid) === c.vmid.trim())) errs.push(tr("c.pve.createguest.ctid_is_al_in_gebruik", { vmid: c.vmid }));
+  if (!/^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/.test(hostname)) errs.push(tr("c.pve.createguest.geef_een_hostname_letters_cijfers"));
+  if (!tmpl) errs.push(tr("c.pve.createguest.kies_een_containertemplate_download_er"));
+  if (!password && !keys.trim()) errs.push(tr("c.pve.createguest.geef_een_wachtwoord_of_een"));
+  if (password && password.length < 5) errs.push(tr("c.pve.createguest.het_wachtwoord_heeft_minstens_5"));
+  if (!store) errs.push(tr("c.pve.createguest.geen_storage_voor_containers_op"));
   if (ip) {
     const e = checkAddress(ip, gw);
     if (e) errs.push(e);
   }
-  if (tagList.some((t) => !tagRe.test(t))) errs.push("Een tag heeft kleine letters, cijfers en - _ . +.");
+  if (tagList.some((t) => !tagRe.test(t))) errs.push(tr("c.pve.createguest.een_tag_heeft_kleine_letters"));
 
   const submit = async () => {
     const net = [`name=eth0`, `bridge=${c.bridge}`];

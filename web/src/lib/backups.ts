@@ -93,8 +93,8 @@ export function useRefreshBackups() {
 export function backupAge(iso: string, now = Date.now()) {
   const h = Math.max(0, (now - new Date(iso).getTime()) / 3_600_000);
   if (h < 1) return tr("l.backups.minder_dan_een_uur");
-  if (h < 48) return `${Math.floor(h)} uur`;
-  return `${Math.floor(h / 24)} dagen`;
+  if (h < 48) return tr("l.backups.uur", { v: Math.floor(h) });
+  return tr("l.backups.dagen", { v: Math.floor(h / 24) });
 }
 
 export const backupTimeFmt = new Intl.DateTimeFormat("nl-BE", {

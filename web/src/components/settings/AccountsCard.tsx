@@ -228,8 +228,8 @@ export function AccountsCard() {
     <Card title={tr("c.settings.accountscard.accounts")}>
       <div className="space-y-3 text-sm">
         <p className="text-slate-600 dark:text-slate-400">
-          {tr("c.settings.accountscard.elk_account_meldt_altijd_lokaal")}{rows.length > 0 && ` ${linked} van ${rows.length} gekoppeld; ${zonder2fa} actief zonder 2FA.`}
-          {oud > 0 && ` ${oud} actief zonder login in 90 dagen: kijk of ze nog nodig zijn.`}
+          {tr("c.settings.accountscard.elk_account_meldt_altijd_lokaal")}{rows.length > 0 && tr("c.settings.accountscard.van_gekoppeld_actief_zonder_2fa", { linked, length: rows.length, zonder2fa })}
+          {oud > 0 && tr("c.settings.accountscard.actief_zonder_login_in_90", { oud })}
         </p>
         {teKoppelen.length > 0 && (
           <Alert kind="info">
@@ -276,7 +276,7 @@ export function AccountsCard() {
                           }
                         >
                           {new Date(a.temp_password_expires_at).getTime() < now
-                            ? "tijdelijk wachtwoord verlopen: Herstellen…"
+                            ? tr("c.settings.accountscard.tijdelijk_wachtwoord_verlopen_herstellen")
                             : tr("c.settings.accountscard.wacht_op_eerste_login_tot", { v: new Date(a.temp_password_expires_at).toLocaleString("nl-BE") })}
                         </span>
                       )}
@@ -297,7 +297,7 @@ export function AccountsCard() {
                           disabled={setNote.isPending}
                           onClick={() => {
                             const v = window.prompt(
-                              `Notitie bij ${a.username} (wie, waarvoor, waar het wachtwoord ligt; max. 500 tekens):`,
+                              tr("c.settings.accountscard.notitie_bij_wie_waarvoor_waar", { username: a.username }),
                               a.note,
                             );
                             if (v !== null && v.trim() !== a.note) setNote.mutate({ id: a.id, note: v });
@@ -370,7 +370,7 @@ export function AccountsCard() {
                           onClick={async () => {
                             const naar = a.role === "admin" ? "viewer" : "admin";
                             if (
-                              await askConfirm(`${a.username} ${naar === "admin" ? "beheerder maken" : "alleen-lezen maken"}?`, {
+                              await askConfirm(`${a.username} ${naar === "admin" ? "beheerder maken" : tr("c.settings.accountscard.alleen_lezen_maken")}?`, {
                                 confirmLabel: tr("c.settings.accountscard.rol_wijzigen"),
                                 what:
                                   naar === "admin"
